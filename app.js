@@ -214,8 +214,11 @@
       v: {}
     };
   }
+  function hasEntry(v) { return v != null && v !== '' && (!Array.isArray(v) || v.length > 0); }
   function cellTotal(arr) {
-    if (!arr || !arr.length) return 0;
+    if (!Array.isArray(arr)) return num(arr);
+    // Read historical entries without changing their saved breakdown.
+    if (!arr.length) return 0;
     var s = 0;
     for (var i = 0; i < arr.length; i++) {
       var p = arr[i] || [];
@@ -244,7 +247,7 @@
       Object.keys(row.v).forEach(function (h) {
         var a = row.v[h];
         if (a == null || a === '') { delete row.v[h]; return; }
-        if (!Array.isArray(a)) a = [[String(a), '']];
+        if (!Array.isArray(a)) { row.v[h] = num(a); return; }
         var out = [];
         for (var i = 0; i < a.length; i++) {
           var p = a[i];
@@ -423,15 +426,15 @@
     var now = new Date();
     var mins = now.getHours() * 60 + now.getMinutes();
     if (!target) return { text: 'No target', state: '', hint: 'Set a target per hour to see pace.' };
-    if (actual >= target) return { text: 'Target met', state: 'good', hint: actual > target ? fmt(actual - target) + ' pieces above target' : 'Day target reached' };
+    if (actual >= target) return { text: 'Target met', state: 'good', hint: actual > target ? fmt(actual - target) + ' above target' : 'Day target reached' };
     var hs = winHours();
     var elapsed = hs.filter(function (h) { return mins >= hourMin(h) + 60; }).length;
     var remaining = hs.length - elapsed;
     var short = target - actual;
-    if (!remaining) return { text: fmt(short) + ' short', state: 'bad', hint: fmt(short) + ' pieces below the day target at shift end' };
+    if (!remaining) return { text: fmt(short) + ' short', state: 'bad', hint: fmt(short) + ' below the day target at shift end' };
     var diff = Math.round(actual - (target / hs.length) * elapsed);
     var needed = Math.ceil(short / remaining);
-    var hint = fmt(needed) + ' pieces/hour needed over ' + remaining + ' remaining ' + (remaining === 1 ? 'hour' : 'hours');
+    var hint = fmt(needed) + '/h needed over ' + remaining + ' remaining ' + (remaining === 1 ? 'hour' : 'hours');
     if (mins < SHIFT_START_MIN || !diff) return { text: fmt(needed) + '/h needed', state: '', hint: hint };
     return { text: fmt(Math.abs(diff)) + (diff > 0 ? ' ahead' : ' behind'), state: diff > 0 ? 'good' : 'bad', hint: (diff > 0 ? 'Ahead of pace. ' : 'Behind pace. ') + hint };
   }
@@ -455,16 +458,6 @@
     panel.hidden = !open;
     $('#stripToggle').setAttribute('aria-expanded', open ? 'true' : 'false');
     $('#stripAct').textContent = open ? 'Done' : 'Edit';
-  }
-
-  /* ---------------- view: hour detail text ---------------- */
-  function detailText(arr) {
-    if (!arr || !arr.length) return '';
-    var parts = arr.map(function (p) {
-      return (p[0] === '' || p[0] == null) ? fmt(p[1]) : (num(p[0]) + '×' + num(p[1]));
-    });
-    if (parts.length === 1) return parts[0];
-    return parts[0] + ' +' + (parts.length - 1);
   }
 
   /* ---------------- view: operation rows ---------------- */
@@ -501,13 +494,12 @@
       var open = !!openRows[i];
       var hours = open ? hs.map(function (h, j) {
         var arr = r.v && r.v[h];
-        var has = !!(arr && arr.length);
+        var has = hasEntry(arr);
         var ex = isExtraHour(h);
         return (j === brk ? '<span class="brk-slot"><i></i><b>' + esc(w.label) + ' break</b><i></i></span>' : '') +
           '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
           '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
-          '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button>';
       }).join('') : '';
       return '<article class="line line-c" data-i="' + i + '" data-open="' + (open ? 1 : 0) + '">' +
@@ -579,14 +571,13 @@
     var html = rep.rows.map(function (r, i) {
       var hours = hs.map(function (h, j) {
         var arr = r.v && r.v[h];
-        var has = !!(arr && arr.length);
+        var has = hasEntry(arr);
         var ex = isExtraHour(h);
         return (j === brk ? '<span class="brk-slot"><i></i><b>' + esc(w.label) + ' break</b><i></i></span>' : '') +
           '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '"' +
           (ex ? ' title="Kept from the other break window"' : '') + '>' +
           '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
-          '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button>';
       }).join('');
 
@@ -643,11 +634,10 @@
       hs.forEach(function (h, j) {
         if (j === brk) cells += '<td class="c-break"></td>';
         var arr = r.v && r.v[h];
-        var has = !!(arr && arr.length);
+        var has = hasEntry(arr);
         cells += '<td class="c-num' + (isExtraHour(h) ? ' c-extra' : '') + '"><button type="button" class="hr" data-view="grid" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
           '<span class="hr-t">' + hourLabel(h) + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '') + '</span>' +
-          '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button></td>';
       });
       return '<tr data-i="' + i + '">' +
@@ -700,7 +690,7 @@
       bt.style.height = t ? Math.max(2, Math.round((t / max) * 58)) + 'px' : '0px';
       ba.style.height = a ? Math.max(2, Math.round((a / max) * 58)) + 'px' : '2px';
       col.dataset.empty = a ? '0' : '1';
-      col.title = hourLabel(h) + ' · ' + fmt(a) + ' pcs' + (t ? ' of ' + fmt(t) : '');
+      col.title = hourLabel(h) + ' · ' + fmt(a) + (t ? ' of ' + fmt(t) : '');
     });
   }
 
@@ -715,17 +705,15 @@
       if (!r) return;
       var h = b.dataset.h;
       var arr = r.v && r.v[h];
-      var has = !!(arr && arr.length);
+      var has = hasEntry(arr);
       var n = cellTotal(arr);
       var tgt = num(r.target);
       b.dataset.empty = has ? '0' : '1';
       var v = b.querySelector('.hr-v');
       if (v) v.textContent = has ? fmt(n) : (b.dataset.view === 'grid' ? '' : '+');
-      var d = b.querySelector('.hr-d');
-      if (d) d.textContent = has ? detailText(arr) : '';
       var s = has && tgt ? (n >= tgt ? 'good' : n >= tgt * 0.8 ? 'warn' : 'bad') : '';
       if (s) b.dataset.state = s; else b.removeAttribute('data-state');
-      b.setAttribute('aria-label', hourLabel(h) + ' · ' + (has ? fmt(n) + ' pieces' : 'no entry') + (tgt ? ', target ' + fmt(tgt) : ''));
+      b.setAttribute('aria-label', hourLabel(h) + ' · ' + (has ? fmt(n) : 'no entry') + (tgt ? ', target ' + fmt(tgt) : ''));
     });
 
     rep.rows.forEach(function (r, i) {
@@ -781,13 +769,13 @@
 
     var hint = $('#kHint');
     if (!T.target) {
-      hint.textContent = 'No target yet. Type pieces per hour on an operation to unlock achievement and pace.';
+      hint.textContent = 'No target yet. Enter an hourly target on an operation to unlock achievement and pace.';
       hint.hidden = false;
     } else if (!T.actual) {
       hint.textContent = 'Tap any hour on an operation to record output. Everything saves on this device.';
       hint.hidden = false;
     } else if (ach !== null && ach < 100) {
-      hint.textContent = fmt(Math.max(0, T.target - T.actual)) + ' pieces to reach the day target.';
+      hint.textContent = fmt(Math.max(0, T.target - T.actual)) + ' to reach the day target.';
       hint.hidden = false;
     } else {
       hint.hidden = true;
@@ -1043,7 +1031,6 @@
 
   /* ---------------- hour dialog ---------------- */
   var hCur = { i: 0, h: '' };
-  var hPairs = [];
 
   function hourIndex(h) { return viewHours().indexOf(h); }
 
@@ -1053,20 +1040,17 @@
     hCur.h = h;
     var row = rep.rows[i];
     var arr = row.v && row.v[h];
-    hPairs = (arr && arr.length ? arr : [['', '']]).map(function (p) {
-      return { c: p[0] == null ? '' : String(p[0]), q: p[1] == null ? '' : String(p[1]) };
-    });
+    $('#hOutput').value = hasEntry(arr) ? String(cellTotal(arr)) : '';
     $('#hTitle').textContent = hourLabel(h);
     $('#hSub').textContent = rowLabel(row, i);
     var tgt = $('#hTarget');
     if (tgt) tgt.value = row.target || '';
     renderStageStrip();
-    renderPairs();
-    $('#hErr').hidden = true;
+    updateHourPreview();
     var dlg = $('#hourDlg');
     if (!dlg.open) dlg.showModal();
     setTimeout(function () {
-      var first = $('#pairs .pn input');
+      var first = $('#hOutput');
       if (first) { first.focus(); first.select && first.select(); }
     }, 180);
   }
@@ -1075,150 +1059,77 @@
     var box = $('#stageStrip');
     if (!box) return;
     box.innerHTML = rep.rows.map(function (r, j) {
-      var n = cellTotal(r.v && r.v[hCur.h]);
+      var value = r.v && r.v[hCur.h];
+      var has = hasEntry(value);
+      var n = cellTotal(value);
       var lbl = '#' + (j + 1) + ' ' + (r.stage || r.line || 'Operation');
-      return '<button type="button" class="strip-chip' + (j === hCur.i ? ' on' : '') + (n ? ' has' : '') + '" data-jump="' + j + '">' +
+      return '<button type="button" class="strip-chip' + (j === hCur.i ? ' on' : '') + (has ? ' has' : '') + '" data-jump="' + j + '">' +
         '<b dir="auto">' + esc(lbl) + '</b>' +
-        '<small>' + (n ? fmt(n) : (num(r.target) ? 'target ' + fmt(num(r.target)) : '—')) + '</small></button>';
+        '<small>' + (has ? fmt(n) : (num(r.target) ? 'target ' + fmt(num(r.target)) : '—')) + '</small></button>';
     }).join('');
     var current = box.querySelector('.on');
     if (current) box.scrollLeft = current.offsetLeft - box.offsetLeft;
   }
 
-  function jumpStage(j) {
-    if (j === hCur.i || readPairs().bad) return;
-    var read = readPairs();
+  function persistHour() {
     var row = rep.rows[hCur.i];
-    if (!read.bad && row) {
-      if (read.pairs.length) row.v[hCur.h] = read.pairs; else delete row.v[hCur.h];
-      save();
-      refresh();
-    }
-    openHour(j, hCur.h);
+    if (!row || !validOutput()) return false;
+    var raw = $('#hOutput').value;
+    var old = row.v[hCur.h];
+    if (raw === '') delete row.v[hCur.h];
+    else if (!hasEntry(old) || Number(raw) !== cellTotal(old)) row.v[hCur.h] = Number(raw);
+    save();
+    refresh();
+    return true;
   }
 
-  function renderPairs() {
-    var html = hPairs.map(function (p, idx) {
-      return '<div class="pair" data-p="' + idx + '">' +
-        '<label class="pn"><span>Cartons</span><input class="pi" data-k="c" inputmode="numeric" autocomplete="off" placeholder="0" value="' + esc(p.c) + '"></label>' +
-        '<span class="px" aria-hidden="true">×</span>' +
-        '<label class="pn"><span>Pieces / ctn</span><input class="pi" data-k="q" inputmode="numeric" autocomplete="off" placeholder="0" value="' + esc(p.q) + '"></label>' +
-        '<span class="pq" data-pq>0</span>' +
-        '<button type="button" class="pair-del" data-pdel="' + idx + '" aria-label="Remove this quantity"' + (hPairs.length < 2 ? ' hidden' : '') + '>' +
-          '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
-        '</button></div>';
-    }).join('');
-    $('#pairs').innerHTML = html;
-    updateHourPreview();
-  }
-
-  function pairValue(p) {
-    var q = num(p.q);
-    if (p.q === '') return 0;
-    var c = p.c === '' ? 1 : num(p.c);
-    return c * q;
-  }
-
-  function readPairs() {
-    var out = [], bad = false;
-    hPairs.forEach(function (p, idx) {
-      var hasC = p.c !== '' && num(p.c) > 0;
-      var hasQ = p.q !== '' && num(p.q) > 0;
-      if (hasC && !hasQ) bad = true;
-      if (hasQ) out.push([p.c === '' ? '' : String(num(p.c)), String(num(p.q))]);
-    });
-    return { pairs: out, bad: bad };
+  function validOutput() {
+    var raw = $('#hOutput').value;
+    return raw === '' || (/^\d+(?:\.\d+)?$/.test(raw) && Number(raw) <= Number.MAX_SAFE_INTEGER);
   }
 
   function updateHourPreview() {
-    var read = readPairs();
-    var thisHour = read.pairs.reduce(function (s, p) {
-      var c = p[0] === '' ? 1 : num(p[0]);
-      return s + c * num(p[1]);
-    }, 0);
     var row = rep.rows[hCur.i];
-    var before = row ? cellTotal(row.v && row.v[hCur.h]) : 0;
     var T = totals();
-    var after = T.actual - before + thisHour;
-
-    $$('#pairs .pair').forEach(function (el, idx) {
-      var p = hPairs[idx];
-      var v = el.querySelector('[data-pq]');
-      if (v) v.textContent = fmt(pairValue(p));
-      var ci = el.querySelector('[data-k="c"]');
-      if (ci) ci.dataset.bad = (p.c !== '' && num(p.c) > 0 && !(p.q !== '' && num(p.q) > 0)) ? '1' : '0';
-    });
-
-    $('#hTotal').textContent = fmt(thisHour);
-    $('#hShift').textContent = fmt(after);
+    var input = $('#hOutput');
+    var after = T.actual - cellTotal(row.v[hCur.h]) + num(input.value);
+    var valid = validOutput();
+    $('#hShift').textContent = valid ? fmt(after) : '—';
     var small = $('#hAch');
-    if (T.target) {
-      var p2 = Math.round((after / T.target) * 100);
-      small.textContent = p2 + '% of the day target';
-      small.dataset.state = achState(after, T.target);
-    } else {
-      small.textContent = 'no target set';
-      small.removeAttribute('data-state');
-    }
-    var err = $('#hErr');
-    if (read.bad) {
-      err.textContent = 'Enter pieces per carton, or clear the cartons.';
-      err.hidden = false;
-    } else {
-      err.hidden = true;
-    }
-    $('#hSave').disabled = read.bad;
-    $('#hSaveNext').disabled = read.bad;
+    small.textContent = valid && T.target ? Math.round(after / T.target * 100) + '% of the day target' : '';
+    if (valid && T.target) small.dataset.state = achState(after, T.target);
+    else small.removeAttribute('data-state');
+    $('#hErr').hidden = valid;
+    input.setAttribute('aria-invalid', valid ? 'false' : 'true');
+    $('#hSave').disabled = !valid;
+    $('#hSaveNext').disabled = !valid;
     $('#hSaveNext').hidden = hCur.i + 1 >= rep.rows.length;
-    $('#hClear').disabled = !before && !read.pairs.length;
+    $('#hClear').disabled = !hasEntry(row.v[hCur.h]) && input.value === '';
+  }
+
+  function jumpStage(j) {
+    if (j !== hCur.i && persistHour()) openHour(j, hCur.h);
   }
 
   function saveHour(advance) {
-    var read = readPairs();
-    if (read.bad) return;
-    var row = rep.rows[hCur.i];
-    if (!row) return;
-    if (read.pairs.length) row.v[hCur.h] = read.pairs;
-    else delete row.v[hCur.h];
-    save();
-    refresh();
+    if (!persistHour()) return;
     var next = hCur.i + 1;
     if (advance === true && rep.rows[next]) { openHour(next, hCur.h); return; }
     $('#hourDlg').close();
-    var label = hourLabel(hCur.h);
-    if (read.pairs.length && rep.rows[next]) {
-      toast('Saved ' + label + ' · ' + fmt(rowTotal(row)) + ' pcs on this operation', {
-        action: 'Next: ' + (rep.rows[next].stage || 'Operation ' + (next + 1)),
-        onAction: function () { openHour(next, hCur.h); }
-      });
-    } else {
-      toast(read.pairs.length ? 'Saved ' + label + ' · ' + fmt(rowTotal(row)) + ' pcs on this operation' : 'Cleared ' + label, { duration: 2200 });
-    }
+    toast('Saved ' + hourLabel(hCur.h), { duration: 1700 });
   }
 
   function clearHour() {
-    var row = rep.rows[hCur.i];
-    if (!row) return;
-    delete row.v[hCur.h];
-    hPairs = [{ c: '', q: '' }];
-    renderPairs();
-    save();
-    refresh();
+    $('#hOutput').value = '';
+    persistHour();
+    updateHourPreview();
+    renderStageStrip();
   }
 
   function stepHour(dir) {
     var hs = viewHours();
     var idx = hourIndex(hCur.h) + dir;
-    if (idx < 0 || idx >= hs.length || readPairs().bad) return;
-    // keep whatever is typed
-    var read = readPairs();
-    if (!read.bad) {
-      var row = rep.rows[hCur.i];
-      if (read.pairs.length) row.v[hCur.h] = read.pairs; else delete row.v[hCur.h];
-      save();
-      refresh();
-    }
-    openHour(hCur.i, hs[idx]);
+    if (idx >= 0 && idx < hs.length && persistHour()) openHour(hCur.i, hs[idx]);
   }
 
   /* ---------------- strip / meta ---------------- */
@@ -1318,10 +1229,7 @@
         var cells = {};
         viewHours().forEach(function (h) {
           var a = r.v && r.v[h];
-          cells[h] = a && a.length ? {
-            total: cellTotal(a),
-            pairs: a.map(function (p) { return [p[0] === '' ? '' : String(num(p[0])), String(num(p[1]))]; })
-          } : null;
+          cells[h] = hasEntry(a) ? { total: cellTotal(a) } : null;
         });
         return {
           no: i + 1,
@@ -1390,7 +1298,7 @@
     push(['Break', snap.breakLabel]);
     if (snap.hours.length > snap.winCount) push(['* Kept entries outside the selected schedule are included in actual output.']);
     push(['Department', snap.dept || '', 'PG', snap.pg || '', 'Name', snap.name || '']);
-    push(['Actual pieces', snap.totals.actual, 'Day target', snap.totals.target,
+    push(['Actual output', snap.totals.actual, 'Day target', snap.totals.target,
       'Achievement', snap.totals.attain == null ? 'no target' : Math.round(snap.totals.attain * 100) + '%']);
     push([]);
     push(['Operation', 'Stage', 'Operator', 'Target / hour'].concat(
@@ -1406,20 +1314,6 @@
       snap.hours.map(function (h) { return snap.totals.perHour[h]; }),
       [snap.totals.actual, snap.totals.target || '', snap.totals.attain == null ? '' : Math.round(snap.totals.attain * 100)]
     ));
-    push([]);
-    push(['Entry detail']);
-    push(['Operation', 'Hour', 'Cartons', 'Pieces / carton', 'Pieces']);
-    snap.rows.forEach(function (r) {
-      snap.hours.forEach(function (h) {
-        var c = r.cells[h];
-        if (!c) return;
-        c.pairs.forEach(function (p) {
-          var cartons = p[0] === '' ? 1 : num(p[0]);
-          var pieces = num(p[1]);
-          push([operationName(r), snap.labels[h], cartons, pieces, cartons * pieces]);
-        });
-      });
-    });
     push([]);
     push(['Operation summary']);
     push(['Operation', 'Total', 'Target', 'Attainment %']);
@@ -1624,42 +1518,17 @@
       save();
       refresh();
       renderStageStrip();
-    });
-
-    $('#pairs').addEventListener('input', function (e) {
-      var el = e.target;
-      if (!el.classList.contains('pi')) return;
-      var box = el.closest('.pair');
-      var idx = +box.dataset.p;
-      var k = el.dataset.k;
-      var v = digits(el.value);
-      if (v !== el.value) el.value = v;
-      if (hPairs[idx]) hPairs[idx][k] = v;
       updateHourPreview();
     });
 
-    $('#pairs').addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      var inputs = $$('#pairs .pi');
-      var at = inputs.indexOf(e.target);
-      if (at > -1 && at < inputs.length - 1) { inputs[at + 1].focus(); return; }
-      saveHour();
+    $('#hOutput').addEventListener('input', function () {
+      // Convert Arabic numerals without silently rewriting punctuation or signs.
+      this.value = this.value.replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; })
+        .replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 1776; }).replace(/٫/g, '.');
+      updateHourPreview();
     });
-
-    $('#pairs').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-pdel]');
-      if (!b) return;
-      hPairs.splice(+b.dataset.pdel, 1);
-      if (!hPairs.length) hPairs.push({ c: '', q: '' });
-      renderPairs();
-    });
-
-    $('#addPair').addEventListener('click', function () {
-      hPairs.push({ c: '', q: '' });
-      renderPairs();
-      var inputs = $$('#pairs .pn input');
-      if (inputs.length) inputs[inputs.length - 2].focus();
+    $('#hOutput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveHour(hCur.i + 1 < rep.rows.length); }
     });
 
     $('#hSave').addEventListener('click', saveHour);
