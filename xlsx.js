@@ -217,7 +217,7 @@ window.XLSXBuilder = (function () {
   function sheetReport(snap, ctx) {
     var rows = [];
     var merges = [];
-    var nCols = 17; /* A..Q */
+    var nCols = 8 + snap.hours.length;
     var dyn = [];
 
     function hourStyle(note) {
@@ -283,13 +283,13 @@ window.XLSXBuilder = (function () {
 
     /* table header — same columns, same order as the app */
     var head = [
-      { v: 'Line', s: S.head },
+      { v: 'Operation', s: S.head },
       { v: 'Stage', s: S.head },
       { v: 'Operator', s: S.head },
       { v: 'Target / hour', s: S.head }
     ];
     snap.hours.forEach(function (h, i) {
-      if (i === 5) head.push({ v: 'Break', s: S.head });
+      if (i === snap.breakIndex) head.push({ v: snap.breakLabel, s: S.head });
       head.push({ v: snap.labels[h], s: S.head });
     });
     head.push({ v: 'Total', s: S.head }, { v: 'Target total', s: S.head }, { v: 'Attain %', s: S.head });
@@ -299,13 +299,13 @@ window.XLSXBuilder = (function () {
     var first = 9;
     snap.rows.forEach(function (rd, i) {
       var cells = [
-        { v: rd.line, s: S.text },
+        { v: '#' + rd.no + (rd.line ? ' ' + rd.line : ''), s: S.text },
         { v: rd.stage, s: S.text },
         { v: rd.worker, s: S.text },
         { v: rd.target || '', s: S.num }
       ];
       snap.hours.forEach(function (h, j) {
-        if (j === 5) cells.push({ v: '', s: S.center });
+        if (j === snap.breakIndex) cells.push({ v: '', s: S.center });
         var c = rd.cells[h];
         if (!c) { cells.push({ v: '', s: S.num }); return; }
         cells.push({ v: c.total, s: hourStyle(c.note) });
@@ -325,7 +325,7 @@ window.XLSXBuilder = (function () {
       { v: '', s: S.totNum }
     ];
     snap.hours.forEach(function (h, j) {
-      if (j === 5) totCells.push({ v: '', s: S.totNum });
+      if (j === snap.breakIndex) totCells.push({ v: '', s: S.totNum });
       totCells.push({ v: snap.totals.perHour[h], s: S.totNum });
     });
     totCells.push({ v: snap.totals.actual, s: S.totNum });
@@ -338,7 +338,7 @@ window.XLSXBuilder = (function () {
     rows.push(rowXml(r2, [{ v: 'Cartons × pieces entered', s: S.h2 }], 22));
     var h2 = r2 + 1;
     rows.push(rowXml(h2, [
-      { v: 'Line', s: S.head }, { v: 'Hour', s: S.head }, { v: 'Cartons', s: S.head },
+      { v: 'Operation', s: S.head }, { v: 'Hour', s: S.head }, { v: 'Cartons', s: S.head },
       { v: 'Pieces / carton', s: S.head }, { v: 'Pieces', s: S.head }
     ], 24));
 
@@ -351,7 +351,7 @@ window.XLSXBuilder = (function () {
           var cartons = p[0] === '' ? 1 : Number(p[0]);
           var pieces = Number(p[1]);
           rows.push(rowXml(rr, [
-            { v: rd.line, s: S.text },
+            { v: '#' + rd.no + (rd.line ? ' ' + rd.line : ''), s: S.text },
             { v: snap.labels[h], s: S.center },
             { v: cartons, s: S.num },
             { v: pieces, s: S.num },
@@ -368,16 +368,16 @@ window.XLSXBuilder = (function () {
 
     /* line summary */
     rr += 1;
-    rows.push(rowXml(rr, [{ v: 'Line summary', s: S.h2 }], 22));
+    rows.push(rowXml(rr, [{ v: 'Operation summary', s: S.h2 }], 22));
     rr++;
     rows.push(rowXml(rr, [
-      { v: 'Line', s: S.head }, { v: 'Stage', s: S.head }, { v: 'Operator', s: S.head },
+      { v: 'Operation', s: S.head }, { v: 'Stage', s: S.head }, { v: 'Operator', s: S.head },
       { v: 'Total', s: S.head }, { v: 'Target', s: S.head }, { v: 'Attain %', s: S.head }
     ], 24));
     rr++;
     snap.rows.forEach(function (rd) {
       rows.push(rowXml(rr, [
-        { v: rd.line || 'Line ' + rd.no, s: S.text },
+        { v: '#' + rd.no + (rd.line ? ' ' + rd.line : ''), s: S.text },
         { v: rd.stage, s: S.text },
         { v: rd.worker, s: S.text },
         { v: rd.total, s: S.num },
@@ -390,17 +390,15 @@ window.XLSXBuilder = (function () {
     var noteRow = rr + 1;
     rows.push(rowXml(noteRow, [{ v: 'Generated ' + stamp(snap) + ' · Alex Apparels hourly production', s: S.note }], 16));
 
-    var cols = '<cols>' +
-      '<col min="1" max="1" width="9" customWidth="1"/>' +
-      '<col min="2" max="2" width="17" customWidth="1"/>' +
-      '<col min="3" max="3" width="19" customWidth="1"/>' +
-      '<col min="4" max="4" width="10" customWidth="1"/>' +
-      '<col min="5" max="9" width="13" customWidth="1"/>' +
-      '<col min="10" max="10" width="7" customWidth="1"/>' +
-      '<col min="11" max="14" width="13" customWidth="1"/>' +
-      '<col min="15" max="16" width="11" customWidth="1"/>' +
-      '<col min="17" max="17" width="10" customWidth="1"/>' +
-      '</cols>';
+    var widths = [14, 20, 19, 10];
+    snap.hours.forEach(function (h, i) {
+      if (i === snap.breakIndex) widths.push(13);
+      widths.push(13);
+    });
+    widths.push(11, 11, 10);
+    var cols = '<cols>' + widths.map(function (width, i) {
+      return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + width + '" customWidth="1"/>';
+    }).join('') + '</cols>';
 
     var mergeXml = '<mergeCells count="' + merges.length + '">' +
       merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
@@ -496,7 +494,7 @@ window.XLSXBuilder = (function () {
       cols +
       '<sheetData>' + rows.join('') + '</sheetData>' +
       '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
-      '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>' +
+      '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>' +
       '</worksheet>';
   }
 
@@ -539,7 +537,7 @@ window.XLSXBuilder = (function () {
       '<sheets>' +
       '<sheet name="Hourly report" sheetId="1" r:id="rId1"/>' +
       '<sheet name="Summary" sheetId="2" r:id="rId2"/>' +
-      '</sheets></workbook>';
+      '</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">&apos;Hourly report&apos;!$8:$8</definedName></definedNames></workbook>';
 
     var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
