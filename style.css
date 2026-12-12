@@ -1152,3 +1152,6 @@ table.grid td.op-grid input{height:26px}
   .paper-grid thead,.paper-grid tfoot,.paper-break,.paper-grid tbody tr:nth-child(even){background:#edf0f3;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .paper-grid tfoot,.paper-grid tbody td:last-child{font-weight:bold}
 }
+
+/* Closed sheets are removed from layout, including at the end of long reports. */
+dialog.sheet:not([open]){display:none}
