@@ -143,17 +143,17 @@ window.XLSXBuilder = (function () {
     /* 3 meta    */ '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>',
     /* 4 head    */ '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>',
     /* 5 text    */ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
-    /* 6 num     */ '<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+    /* 6 num     */ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
     /* 7 center  */ '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
     /* 8 totText */ '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
-    /* 9 totNum  */ '<xf numFmtId="3" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+    /* 9 totNum  */ '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
     /* 10 pct    */ '<xf numFmtId="9" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
     /* 11 totPct */ '<xf numFmtId="9" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
     /* 12 h2     */ '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>',
     /* 13 note   */ '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>',
     /* 14 sub    */ '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
-    /* 15 bigNum */ '<xf numFmtId="3" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>',
-    /* 16 boldNum*/ '<xf numFmtId="3" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+    /* 15 bigNum */ '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>',
+    /* 16 boldNum*/ '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>',
     /* 17 bigPct */ '<xf numFmtId="9" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
   ];
 
@@ -220,13 +220,6 @@ window.XLSXBuilder = (function () {
     var nCols = 8 + snap.hours.length;
     var dyn = [];
 
-    function hourStyle(note) {
-      var code = '#,##0' + (note ? '" · ' + String(note).replace(/"/g, "'") + '"' : '');
-      var at = dyn.indexOf(code);
-      if (at < 0) { dyn.push(code); at = dyn.length - 1; }
-      return BASE + at;
-    }
-
     function place(spans, cells) {
       var out = new Array(nCols);
       for (var i = 0; i < out.length; i++) out[i] = null;
@@ -264,7 +257,7 @@ window.XLSXBuilder = (function () {
 
     /* shift summary */
     var kpis = [
-      ['Actual pieces', snap.totals.actual, S.bigNum],
+      ['Actual output', snap.totals.actual, S.bigNum],
       ['Day target', snap.totals.target || 0, S.bigNum],
       ['Achievement', snap.totals.attain == null ? '—' : snap.totals.attain, snap.totals.attain == null ? S.bigNum : S.bigPct],
       ['Remaining', snap.totals.target ? Math.max(0, snap.totals.target - snap.totals.actual) : '—', S.bigNum],
@@ -308,7 +301,7 @@ window.XLSXBuilder = (function () {
         if (j === snap.breakIndex) cells.push({ v: '', s: S.center });
         var c = rd.cells[h];
         if (!c) { cells.push({ v: '', s: S.num }); return; }
-        cells.push({ v: c.total, s: hourStyle(c.note) });
+        cells.push({ v: c.total, s: S.num });
       });
       cells.push({ v: rd.total, s: S.num });
       cells.push({ v: rd.targetTotal || '', s: S.num });
@@ -333,41 +326,7 @@ window.XLSXBuilder = (function () {
     totCells.push({ v: snap.totals.attain == null ? '' : snap.totals.attain, s: snap.totals.attain == null ? S.totNum : S.totPct });
     rows.push(rowXml(totRow, totCells, 20));
 
-    /* entry detail */
-    var r2 = totRow + 2;
-    rows.push(rowXml(r2, [{ v: 'Cartons × pieces entered', s: S.h2 }], 22));
-    var h2 = r2 + 1;
-    rows.push(rowXml(h2, [
-      { v: 'Operation', s: S.head }, { v: 'Hour', s: S.head }, { v: 'Cartons', s: S.head },
-      { v: 'Pieces / carton', s: S.head }, { v: 'Pieces', s: S.head }
-    ], 24));
-
-    var rr = h2 + 1;
-    snap.rows.forEach(function (rd) {
-      snap.hours.forEach(function (h) {
-        var c = rd.cells[h];
-        if (!c) return;
-        c.pairs.forEach(function (p) {
-          var cartons = p[0] === '' ? 1 : Number(p[0]);
-          var pieces = Number(p[1]);
-          rows.push(rowXml(rr, [
-            { v: '#' + rd.no + (rd.line ? ' ' + rd.line : ''), s: S.text },
-            { v: snap.labels[h], s: S.center },
-            { v: cartons, s: S.num },
-            { v: pieces, s: S.num },
-            { v: cartons * pieces, s: S.num }
-          ], 16));
-          rr++;
-        });
-      });
-    });
-    if (rr === h2 + 1) {
-      rows.push(rowXml(rr, [{ v: 'No hourly entries yet', s: S.note }], 16));
-      rr++;
-    }
-
-    /* line summary */
-    rr += 1;
+    var rr = totRow + 2;
     rows.push(rowXml(rr, [{ v: 'Operation summary', s: S.h2 }], 22));
     rr++;
     rows.push(rowXml(rr, [
@@ -500,19 +459,6 @@ window.XLSXBuilder = (function () {
 
   /* ---------- package ---------- */
   function build(snap) {
-    /* attach the cartons × pieces note to every hour cell first */
-    snap.rows.forEach(function (rd) {
-      snap.hours.forEach(function (h) {
-        var c = rd.cells[h];
-        if (!c) return;
-        if (!c.pairs || !c.pairs.length) { c.note = ''; return; }
-        var parts = c.pairs.map(function (p) {
-          return (p[0] === '' ? '1' : p[0]) + '×' + p[1];
-        });
-        c.note = parts.length === 1 ? parts[0] : parts[0] + ' +' + (parts.length - 1);
-      });
-    });
-
     var report = sheetReport(snap, {});
     var summary = sheetSummary(snap);
 
