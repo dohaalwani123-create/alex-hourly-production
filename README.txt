@@ -46,6 +46,7 @@ HOW TO USE IT
   when no target is set.
 - Everything saves by itself. The dot on the report strip shows the state.
 - Deleting an operation or a report can be undone for a few seconds.
+- Use Open PG on the report strip to switch to a separate report for that PG.
 - The report picker (top right) switches between saved reports,
   starts a new one, or duplicates the current one to another date or hall.
 
@@ -63,7 +64,7 @@ The PDF and Excel files are generated on the device. No upload.
 
 GOOD TO KNOW
 - Reports live in this browser's local storage under the key alexReport_v2,
-  one report per date + hall. Reports saved by the previous version of this
+  one report per date + hall + PG. Reports saved by the previous version of this
   file retain their entries and totals.
 - Clearing site data, or "clear browser data", deletes them. Export a backup
   (Excel or CSV) from time to time.
