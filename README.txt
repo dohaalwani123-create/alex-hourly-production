@@ -39,10 +39,9 @@ HOW TO USE IT
 - Date, Hall, Department, PG, Name: tap "Edit" on the report strip.
 - Each numbered operation has a stage, operator and target per hour.
 - Choose Enter by hour, then use Save & next to work through the operations.
-- Tap any hour square to edit cartons x pieces per carton.
+- Tap any hour square to enter or edit one output number.
 - Pick a break for each report. Previously entered hours outside the chosen
   schedule are marked with an asterisk and still count towards actual output.
-  Enter with no cartons = loose pieces.
 - The summary at the top updates as you type; achievement stays honest
   when no target is set.
 - Everything saves by itself. The dot on the report strip shows the state.
@@ -53,7 +52,7 @@ HOW TO USE IT
 
 EXPORTS
   Excel workbook   .xlsx, laid out like the report: header block, hourly
-                   columns, cartons x pieces in each hour cell, totals row,
+                   columns with one number per hour, a totals row,
                    plus a summary sheet.
   PDF document     A4 landscape vector PDF, same layout, prints cleanly.
   CSV              plain text for any spreadsheet.
