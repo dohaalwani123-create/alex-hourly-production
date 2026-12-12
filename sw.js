@@ -5,7 +5,7 @@ var VERSION = 'alex-report-v8';
 var CORE = [
   './',
   './index.html',
-  './style.css',
+  './style.css?v=8',
   './app.js?v=8',
   './xlsx.js?v=8',
   './pdf.js?v=8',
