@@ -73,6 +73,12 @@
       </div>
     </section>
 
+    <section class="breakbar" aria-label="Break window">
+      <span class="bb-k">Break</span>
+      <div class="bb-opts" id="breakOpts" role="radiogroup" aria-label="Break window"></div>
+      <span class="bb-meta" id="breakMeta"></span>
+    </section>
+
     <section class="hero" id="hero" aria-labelledby="heroHead">
       <div class="hero-top">
         <h2 class="eyebrow" id="heroHead">Shift summary</h2>
@@ -117,10 +123,16 @@
 
     <section class="lines-sec">
       <div class="sec-head">
-        <h2>Lines</h2>
+        <h2>Operations</h2>
         <span class="count" id="lineCount">0</span>
       </div>
 
+      <div class="operation-tools">
+        <label class="fld"><span>Enter by hour</span><select id="entryHour"></select></label>
+        <label class="fld"><span>Find operation</span><input id="jumpInput" type="search" placeholder="No. or stage"></label>
+        <button type="button" class="btn" id="jumpGo">Go</button>
+        <button type="button" class="btn" id="viewToggle">Compact</button>
+      </div>
       <div class="cards" id="cards"></div>
 
       <div class="grid-wrap" id="gridWrap">
@@ -136,7 +148,7 @@
           <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </div>
         <b>No production yet</b>
-        <p>Add a line, then tap an hour to enter cartons × pieces.</p>
+        <p>Choose an hour, then tap an operation to enter cartons × pieces.</p>
       </div>
     </section>
 
@@ -156,7 +168,7 @@
     <div class="actionbar-in">
       <button class="btn btn-primary" id="btnAdd">
         <svg class="bi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        Add line
+        Add operation
       </button>
       <button class="btn" id="btnExport">
         <svg class="bi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13.5V3.6M6.6 10.2 10 13.6l3.4-3.4M4 15.2v1.2h12v-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -184,7 +196,7 @@
     </button>
     <div class="hour-title">
       <b id="hTitle">08:30</b>
-      <span id="hSub">Line 1</span>
+      <span id="hSub">Operation 1</span>
     </div>
     <button class="nav-btn" id="hNext" aria-label="Next hour">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5 10.5 8l-4 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -192,6 +204,10 @@
   </div>
 
   <div class="hour-body">
+    <div class="stage-strip" id="stageStrip" aria-label="Stages in this report"></div>
+    <div class="h-target-row">
+      <label class="fld fld-inline"><span>Target / hour for this stage</span><input id="hTarget" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+    </div>
     <p class="hour-note">Cartons × pieces per carton. For loose pieces leave cartons empty.</p>
     <div class="pairs" id="pairs"></div>
     <button class="link-btn" id="addPair">
@@ -217,6 +233,7 @@
     <button class="btn btn-ghost" id="hClear">Clear</button>
     <button class="btn btn-ghost" id="hCancel">Cancel</button>
     <button class="btn btn-primary" id="hSave">Save</button>
+    <button class="btn btn-primary" id="hSaveNext">Save &amp; next</button>
   </div>
 </dialog>
 
@@ -276,6 +293,32 @@
       <span class="opt-go" aria-hidden="true">›</span>
     </button>
     <p class="opt-note" id="expNote">Files are created on this device. No internet needed.</p>
+  </div>
+</dialog>
+
+<!-- ============ stage picker ============ -->
+<dialog class="sheet st-sheet" id="stageDlg" dir="rtl" aria-labelledby="stageHead">
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head st-head">
+    <h2 id="stageHead">المرحلة</h2>
+    <span class="st-sub" id="stageSub"></span>
+    <button type="button" class="st-clear" id="stageClear" hidden>مسح</button>
+    <button type="button" class="icon-btn" id="stageClose" aria-label="Close">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="sheet-scroll">
+    <div class="st-foot">
+      <button type="button" class="link-btn" id="stageAdd">+ إضافة مرحلة جديدة</button>
+      <button type="button" class="link-btn" id="stageEdit">تعديل</button>
+    </div>
+    <div class="st-form" id="stageForm" hidden>
+      <input id="stageInput" dir="auto" placeholder="اسم المرحلة" autocomplete="off">
+      <button type="button" class="btn btn-primary" id="stageSave">حفظ</button>
+    </div>
+    <div id="stageQuick"></div>
+    <div id="stageGroups"></div>
+
   </div>
 </dialog>
 
