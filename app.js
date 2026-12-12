@@ -283,31 +283,49 @@
     if (r.name || r.pg || (r.break && r.break !== DEFAULT_BREAK)) return true;
     if (r.dept && r.dept !== 'CARTON') return true;
     return r.rows.some(function (row) {
-      return !!(row.line || row.stage || row.worker || row.target) || rowTotal(row) > 0;
+      return !!(row.line || row.stage || row.worker || row.target || row.pg) || Object.keys(row.v || {}).some(function (h) { return hasEntry(row.v[h]); });
     });
   }
 
   /* ---------------- state ---------------- */
-  var all = {};
+  var all = Object.create(null);
   var rep = null;
   var curKey = '';
   var storageBroken = false;
   var saveTimer = null;
   var lastSavedAt = 0;
 
-  function key() {
-    return ($('#date').value || '') + '|' + ($('#hall').value || '').trim();
+  function reportKey(date, hall, pg) {
+    return JSON.stringify([date || '', (hall || '').trim(), (pg || '').trim()]);
   }
-  function keyOf(r) { return (r.date || '') + '|' + (r.hall || '').trim(); }
+  function key() { return reportKey($('#date').value, $('#hall').value, rep.pg); }
+  function keyOf(r) { return reportKey(r.date, r.hall, r.pg); }
 
   function loadAll() {
     try {
       var raw = localStorage.getItem(DB);
       var parsed = raw ? JSON.parse(raw) : {};
-      all = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-      Object.keys(all).forEach(function (k) { all[k] = normalizeReport(all[k]); });
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      var migrated = false;
+      Object.keys(parsed).sort(function (a, b) { return Number(b[0] === '[') - Number(a[0] === '['); }).forEach(function (oldKey) {
+        var source = parsed[oldKey];
+        if (!source || typeof source !== 'object') return;
+        var r = normalizeReport(source);
+        r.pg = r.pg.trim();
+        var next = keyOf(r);
+        var serialized = JSON.stringify(r);
+        if (Object.keys(all).some(function (k) { return (k === next || k.indexOf(next + '#') === 0) && JSON.stringify(all[k]) === serialized; })) { migrated = true; return; }
+        if (all[next]) {
+          // If two different reports converge, keep both accessible rather than overwriting data.
+          var suffix = 2;
+          while (all[next + '#' + suffix]) suffix++;
+          next += '#' + suffix;
+        }
+        if (next !== oldKey) migrated = true;
+        all[next] = r;
+      });
+      if (migrated) localStorage.setItem(DB, JSON.stringify(all));
     } catch (e) {
-      all = {};
       storageBroken = true;
     }
   }
@@ -350,12 +368,13 @@
     rep.date = $('#date').value;
     rep.hall = ($('#hall').value || '').trim();
     rep.dept = $('#dept').value;
-    rep.pg = $('#pg').value;
     rep.name = $('#name').value;
-    var k = keyOf(rep);
+    var canonical = keyOf(rep);
+    var k = curKey && all[curKey] === rep && curKey.indexOf(canonical + '#') === 0 ? curKey : canonical;
     if (hasContent(rep)) all[k] = rep; else delete all[k];
     if (curKey && curKey !== k && !hasContent(all[curKey])) delete all[curKey];
     curKey = k;
+    try { localStorage.setItem('alexCurrentReport_v1', k); } catch (e) {}
     persist(false);
   }
 
@@ -368,36 +387,32 @@
     $('#date').value = rep.date || '';
     $('#hall').value = rep.hall || '';
     $('#dept').value = rep.dept || 'CARTON';
-    $('#pg').value = rep.pg || firstRowPg(rep);
+    openRows = {};
+    try { localStorage.setItem('alexCurrentReport_v1', k); } catch (e) {}
     $('#name').value = rep.name || '';
     renderAll();
   }
 
-  function firstRowPg(r) {
-    for (var i = 0; i < r.rows.length; i++) if (r.rows[i].pg) return r.rows[i].pg;
-    return '';
-  }
-
-  function startReport(date, hall, rows) {
+  function startReport(date, hall, pg) {
     rep = blankReport(date, hall);
-    if (rows) rep.rows = rows;
+    rep.pg = (pg || '').trim();
     curKey = keyOf(rep);
+    openRows = {};
     $('#date').value = rep.date;
     $('#hall').value = rep.hall;
     $('#dept').value = rep.dept;
-    $('#pg').value = '';
     $('#name').value = '';
     renderAll();
   }
 
-  function moveReport(fromKey, toKey) {
-    if (!rep) return;
-    if (fromKey && all[fromKey]) delete all[fromKey];
-    rep.date = $('#date').value;
-    rep.hall = ($('#hall').value || '').trim();
-    all[toKey] = rep;
-    curKey = toKey;
-    persist(true);
+  function switchPg(pg) {
+    pg = pg.trim();
+    if (pg === rep.pg) { $('#pg').value = rep.pg; return; }
+    flush();
+    var k = reportKey(rep.date, rep.hall, pg);
+    if (all[k]) openReport(k);
+    else { startReport(rep.date, rep.hall, pg); if (pg) save(); }
+    toast(pg ? 'Opened PG ' + pg : 'Opened report without a PG', { duration: 1800 });
   }
 
   /* ---------------- hour helpers ---------------- */
@@ -453,12 +468,19 @@
   function renderStrip() {
     var parts = [];
     parts.push(rep.dept ? esc(rep.dept) : '<em>No department</em>');
-    if (rep.pg) parts.push('PG ' + esc(rep.pg));
     parts.push(rep.name ? esc(rep.name) : '<em>No name</em>');
     $('#stripText').innerHTML = parts.join(' <span class="sep">·</span> ');
 
     $('#repPickDate').textContent = rep.date ? fmtDate(rep.date) : 'No date';
-    $('#repPickHall').textContent = rep.hall || 'No hall';
+    $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.pg ? ' · PG ' + rep.pg : '');
+    $('#pg').value = rep.pg;
+    var seenPG = {};
+    $('#pgOptions').innerHTML = Object.keys(all).filter(function (k) {
+      var r = all[k];
+      if (!r.pg || r.date !== rep.date || r.hall !== rep.hall || Object.prototype.hasOwnProperty.call(seenPG, r.pg)) return false;
+      seenPG[r.pg] = true;
+      return true;
+    }).map(function (k) { return '<option value="' + esc(all[k].pg) + '"></option>'; }).join('');
     $('#heroDate').textContent = rep.date ? fmtDate(rep.date, true) : '';
   }
 
@@ -1142,12 +1164,12 @@
   function onIdentityChange() {
     if (!rep) return;
     var target = key();
-    if (target === curKey) { save(); renderStrip(); return; }
+    if (target === curKey || target === keyOf(rep)) { save(); renderStrip(); return; }
     var existing = all[target];
     if (existing && existing !== rep && hasContent(existing)) {
       persist(true);
       openReport(target);
-      toast('Opened the saved report for this date and hall');
+      toast('Opened the saved report for this date, hall and PG');
       return;
     }
     delete all[curKey];
@@ -1166,7 +1188,7 @@
     keys.sort(function (a, b) {
       var da = all[a].date || '', db = all[b].date || '';
       if (da !== db) return da < db ? 1 : -1;
-      return (all[a].hall || '') < (all[b].hall || '') ? 1 : -1;
+      return all[a].hall.localeCompare(all[b].hall) || all[a].pg.localeCompare(all[b].pg, 'en', { numeric: true });
     });
     if (!keys.length) {
       $('#repList').innerHTML = '<p class="rep-empty">No saved reports yet. Everything you type is saved automatically.</p>';
@@ -1181,7 +1203,7 @@
       return '<div class="rep" data-cur="' + (k === curKey ? 1 : 0) + '">' +
         '<button type="button" class="rep-main" data-open="' + esc(k) + '">' +
           '<span class="rep-d">' + esc(fmtDate(r.date, true)) + '</span>' +
-          '<span class="rep-h">' + esc(r.hall || 'No hall') + (r.dept ? ' · ' + esc(r.dept) : '') + '</span>' +
+          '<span class="rep-h">' + esc(r.hall || 'No hall') + (r.pg ? ' · PG ' + esc(r.pg) : ' · No PG') + (r.dept ? ' · ' + esc(r.dept) : '') + '</span>' +
           '<span class="rep-n"><b>' + fmt(a) + '</b><small' + (st ? ' data-state="' + st + '"' : '') + '>' + (p === null ? 'no target' : p + '%') + '</small></span>' +
         '</button>' +
         '<button type="button" class="rep-del" data-rdel="' + esc(k) + '" aria-label="Delete report">' +
@@ -1240,7 +1262,7 @@
         return {
           no: i + 1,
           line: r.line,
-          pg: r.pg || rep.pg,
+          pg: rep.pg || r.pg,
           stage: r.stage,
           worker: r.worker,
           target: num(r.target),
@@ -1265,7 +1287,8 @@
   function fileName(ext) {
     var d = (rep.date || todayISO()).replace(/[^\d-]/g, '');
     var h = (rep.hall || 'report').replace(/[^\w\u0600-\u06FF-]+/g, '_').replace(/^_+|_+$/g, '') || 'report';
-    return 'Alex_' + d + '_' + h + '.' + ext;
+    var p = rep.pg.replace(/[^\w\u0600-\u06FF-]+/g, '_');
+    return 'Alex_' + d + '_' + h + (p ? '_PG_' + p : '') + '.' + ext;
   }
 
   function saveBlob(blob, name) {
@@ -1342,7 +1365,7 @@
   function preparePrint() {
     var snap = snapshot();
     $('#phMeta').innerHTML = [
-      ['CARTON', ''], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
+      ['CARTON', ''], ['#PG', snap.pg], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
     ].map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
     var headers = ['Line', '#PG', 'Worker name', 'Operation', 'Target / hour'];
     snap.hours.forEach(function (h, i) {
@@ -1411,7 +1434,8 @@
       setMetaOpen($('#metaPanel').hidden);
     });
 
-    ['dept', 'pg', 'name'].forEach(function (id) {
+    $('#pgSwitch').addEventListener('submit', function (e) { e.preventDefault(); switchPg($('#pg').value); });
+    ['dept', 'name'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () {
         save();
         renderStrip();
@@ -1574,10 +1598,10 @@
     $('#repNew').addEventListener('click', function () {
       var d = todayISO();
       var h = (rep.hall || '').trim() || 'ALEX - 1';
-      var k = d + '|' + h;
+      var k = reportKey(d, h, '');
       if (all[k] && hasContent(all[k])) {
         openReport(k);
-        toast('A report for today already exists');
+        toast('Opened today’s report without a PG');
       } else {
         startReport(d, h);
         toast('Started a new report for today');
@@ -1591,6 +1615,7 @@
       if (panel.hidden) {
         $('#dupDate').value = rep.date || todayISO();
         $('#dupHall').value = rep.hall || '';
+        $('#dupPg').value = rep.pg;
         panel.hidden = false;
         $('#dupDate').focus();
       } else {
@@ -1602,11 +1627,14 @@
       var d = $('#dupDate').value || todayISO();
       var h = ($('#dupHall').value || '').trim();
       if (!h) { $('#dupHall').focus(); return; }
-      var k = d + '|' + h;
-      if (all[k] && hasContent(all[k])) { toast('A report already exists for that date and hall', { duration: 5000 }); return; }
+      var pg = $('#dupPg').value.trim();
+      var k = reportKey(d, h, pg);
+      if (all[k] && hasContent(all[k])) { toast('A report already exists for that date, hall and PG', { duration: 5000 }); return; }
       var copy = JSON.parse(JSON.stringify(rep));
       copy.date = d;
       copy.hall = h;
+      if (pg !== copy.pg) copy.rows.forEach(function (r) { r.pg = ''; });
+      copy.pg = pg;
       all[k] = normalizeReport(copy);
       persist(true);
       openReport(k);
@@ -1648,6 +1676,7 @@
         pick = keys[keys.length - 1];
       }
     }
+    try { var lastKey = localStorage.getItem('alexCurrentReport_v1'); if (lastKey && all[lastKey]) pick = lastKey; } catch (e) {}
     if (pick) openReport(pick);
     else startReport(todayISO(), 'ALEX - 1');
 
