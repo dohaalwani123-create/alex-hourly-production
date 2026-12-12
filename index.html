@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Production">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -63,11 +63,15 @@
         <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5 8 10.5 12 6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
 
+      <form class="pg-switch" id="pgSwitch">
+        <label class="fld"><span>Report PG</span><input id="pg" dir="auto" list="pgOptions" autocomplete="off" placeholder="No PG"></label>
+        <datalist id="pgOptions"></datalist>
+        <button class="btn" type="submit">Open PG</button>
+      </form>
       <div class="meta-panel" id="metaPanel" hidden>
         <label class="fld"><span>Date</span><input id="date" type="date" autocomplete="off"></label>
         <label class="fld"><span>Hall</span><input id="hall" dir="auto" autocomplete="off" placeholder="Hall"></label>
         <label class="fld"><span>Department</span><input id="dept" dir="auto" autocomplete="off" placeholder="Department"></label>
-        <label class="fld"><span>PG</span><input id="pg" dir="auto" inputmode="numeric" autocomplete="off" placeholder="PG"></label>
         <label class="fld fld-wide"><span>Name</span><input id="name" dir="auto" autocomplete="off" placeholder="Supervisor name"></label>
       </div>
     </section>
@@ -243,6 +247,7 @@
     <div class="dup-row">
       <label class="fld"><span>Date</span><input type="date" id="dupDate"></label>
       <label class="fld"><span>Hall</span><input id="dupHall" dir="auto" placeholder="Hall"></label>
+      <label class="fld"><span>PG</span><input id="dupPg" dir="auto" placeholder="No PG"></label>
     </div>
     <button class="btn btn-primary" id="dupGo">Create copy</button>
   </div>
@@ -316,8 +321,8 @@
 
 <noscript><p style="padding:24px;font:16px system-ui">This report needs JavaScript enabled.</p></noscript>
 
-<script src="xlsx.js?v=9"></script>
-<script src="pdf.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="xlsx.js?v=10"></script>
+<script src="pdf.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
