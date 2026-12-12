@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<meta name="color-scheme" content="light">
+<title>Hourly Production · Alex Apparels</title>
+<meta name="description" content="Hourly production report for Alex Apparels. Works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Production">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ print header ============ -->
+  <header class="print-head" id="printHead">
+    <div class="ph-brand">
+      <strong>ALEX APPARELS</strong>
+      <span>Hourly Production Report</span>
+    </div>
+    <div class="ph-meta" id="phMeta"></div>
+  </header>
+  <div class="print-kpi" id="printKpi"></div>
+
+  <header class="appbar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#182532"/>
+        <rect x="8.4" y="18.2" width="3.6" height="6.4" rx="1.4" fill="#fff"/>
+        <rect x="14.2" y="14.4" width="3.6" height="10.2" rx="1.4" fill="#fff"/>
+        <rect x="20" y="10.4" width="3.6" height="14.2" rx="1.4" fill="#5b9dff"/>
+      </svg>
+      <span class="brand-txt">
+        <strong>ALEX APPARELS</strong>
+        <small>Hourly production</small>
+      </span>
+    </div>
+
+    <button class="rep-pick" id="repPick" aria-haspopup="dialog" aria-label="Switch report">
+      <span class="rep-pick-in">
+        <small id="repPickDate">—</small>
+        <b id="repPickHall">—</b>
+      </span>
+      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5 8 10.5 12 6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </header>
+
+  <main class="main" id="main">
+
+    <section class="strip" aria-label="Report details">
+      <button class="strip-btn" id="stripToggle" aria-expanded="false" aria-controls="metaPanel">
+        <span class="dot" id="saveDot" data-state="saved" aria-hidden="true"></span>
+        <span class="strip-txt" id="stripText">Report details</span>
+        <span class="strip-act" id="stripAct">Edit</span>
+        <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5 8 10.5 12 6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <div class="meta-panel" id="metaPanel" hidden>
+        <label class="fld"><span>Date</span><input id="date" type="date" autocomplete="off"></label>
+        <label class="fld"><span>Hall</span><input id="hall" dir="auto" autocomplete="off" placeholder="Hall"></label>
+        <label class="fld"><span>Department</span><input id="dept" dir="auto" autocomplete="off" placeholder="Department"></label>
+        <label class="fld"><span>PG</span><input id="pg" dir="auto" inputmode="numeric" autocomplete="off" placeholder="PG"></label>
+        <label class="fld fld-wide"><span>Name</span><input id="name" dir="auto" autocomplete="off" placeholder="Supervisor name"></label>
+      </div>
+    </section>
+
+    <section class="hero" id="hero" aria-labelledby="heroHead">
+      <div class="hero-top">
+        <h2 class="eyebrow" id="heroHead">Shift summary</h2>
+        <span class="hero-date" id="heroDate">—</span>
+      </div>
+
+      <div class="hero-nums">
+        <div class="hero-block">
+          <span class="hero-val" id="kActual">0</span>
+          <span class="hero-lbl">pieces actual</span>
+        </div>
+        <div class="hero-block hero-block-r">
+          <span class="hero-val hero-val-sm" id="kAch">—</span>
+          <span class="hero-lbl">achievement</span>
+        </div>
+      </div>
+
+      <div class="meter" id="kMeter" role="img" aria-label="Achievement against day target">
+        <div class="meter-fill" id="kBar"></div>
+        <div class="meter-cap" id="kCap"></div>
+      </div>
+
+      <div class="hero-foot">
+        <div class="hf"><span>Day target</span><b id="kTarget">0</b></div>
+        <div class="hf"><span>Remaining</span><b id="kRemain">0</b></div>
+        <div class="hf"><span>Pace</span><b id="kPace">—</b></div>
+      </div>
+
+      <p class="hero-hint" id="kHint" hidden></p>
+    </section>
+
+    <section class="card chart-card">
+      <div class="card-head">
+        <h2>Output by hour</h2>
+        <div class="legend">
+          <span><i class="lg lg-a"></i>Actual</span>
+          <span><i class="lg lg-t"></i>Target</span>
+        </div>
+      </div>
+      <div class="chart" id="chart"></div>
+    </section>
+
+    <section class="lines-sec">
+      <div class="sec-head">
+        <h2>Lines</h2>
+        <span class="count" id="lineCount">0</span>
+      </div>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="grid-wrap" id="gridWrap">
+        <table class="grid" id="grid">
+          <thead id="gridHead"></thead>
+          <tbody id="gridBody"></tbody>
+          <tfoot id="gridFoot"></tfoot>
+        </table>
+      </div>
+
+      <div class="empty" id="empty" hidden>
+        <div class="empty-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <b>No production yet</b>
+        <p>Add a line, then tap an hour to enter cartons × pieces.</p>
+      </div>
+    </section>
+
+    <div class="print-sign" aria-hidden="true">
+      <div>Supervisor</div>
+      <div>Production manager</div>
+      <div>Quality control</div>
+    </div>
+    <p class="print-note" id="printNote" aria-hidden="true"></p>
+
+    <footer class="page-foot">
+      <span id="footNote">Saved on this device</span>
+    </footer>
+  </main>
+
+  <nav class="actionbar" aria-label="Report actions">
+    <div class="actionbar-in">
+      <button class="btn btn-primary" id="btnAdd">
+        <svg class="bi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Add line
+      </button>
+      <button class="btn" id="btnExport">
+        <svg class="bi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13.5V3.6M6.6 10.2 10 13.6l3.4-3.4M4 15.2v1.2h12v-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Export
+      </button>
+      <button class="btn btn-ico" id="btnPrint" aria-label="Print report">
+        <svg class="bi" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 7.5V3.5h8v4M6 15.5H4.5v-6h11v6H14M6 12h8v4.5H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <div class="banner" id="banner" hidden>
+    <b id="bannerTitle">Storage problem</b>
+    <span id="bannerText">This device refused to save. Export a backup now.</span>
+    <button class="banner-x" id="bannerX" aria-label="Dismiss">×</button>
+  </div>
+</div>
+
+<!-- ============ hour entry ============ -->
+<dialog class="sheet" id="hourDlg" aria-labelledby="hTitle">
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="hour-head">
+    <button class="nav-btn" id="hPrev" aria-label="Previous hour">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3.5 5.5 8l4 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="hour-title">
+      <b id="hTitle">08:30</b>
+      <span id="hSub">Line 1</span>
+    </div>
+    <button class="nav-btn" id="hNext" aria-label="Next hour">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5 10.5 8l-4 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <div class="hour-body">
+    <p class="hour-note">Cartons × pieces per carton. For loose pieces leave cartons empty.</p>
+    <div class="pairs" id="pairs"></div>
+    <button class="link-btn" id="addPair">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      Add quantity
+    </button>
+
+    <div class="hour-sum">
+      <div class="hs">
+        <span>This hour</span>
+        <b id="hTotal">0</b>
+      </div>
+      <div class="hs">
+        <span>Shift after saving</span>
+        <b id="hShift">0</b>
+        <small id="hAch"></small>
+      </div>
+    </div>
+    <p class="err" id="hErr" role="alert" hidden></p>
+  </div>
+
+  <div class="sheet-actions">
+    <button class="btn btn-ghost" id="hClear">Clear</button>
+    <button class="btn btn-ghost" id="hCancel">Cancel</button>
+    <button class="btn btn-primary" id="hSave">Save</button>
+  </div>
+</dialog>
+
+<!-- ============ saved reports ============ -->
+<dialog class="sheet" id="repDlg" aria-labelledby="repHead">
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="repHead">Saved reports</h2>
+    <button class="icon-btn" id="repClose" aria-label="Close">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="sheet-scroll">
+    <div class="rep-list" id="repList"></div>
+  </div>
+  <div class="dup" id="dupPanel" hidden>
+    <div class="dup-row">
+      <label class="fld"><span>Date</span><input type="date" id="dupDate"></label>
+      <label class="fld"><span>Hall</span><input id="dupHall" dir="auto" placeholder="Hall"></label>
+    </div>
+    <button class="btn btn-primary" id="dupGo">Create copy</button>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn" id="repNew">New report</button>
+    <button class="btn btn-primary" id="repDup">Duplicate this one</button>
+  </div>
+</dialog>
+
+<!-- ============ export ============ -->
+<dialog class="sheet" id="expDlg" aria-labelledby="expHead">
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="expHead">Export</h2>
+    <button class="icon-btn" id="expClose" aria-label="Close">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="sheet-scroll">
+    <button class="opt" data-exp="xlsx">
+      <span class="opt-ico opt-xls" aria-hidden="true">XLS</span>
+      <span class="opt-txt"><b>Excel workbook</b><small>.xlsx with the hourly grid, totals and a summary sheet</small></span>
+      <span class="opt-go" aria-hidden="true">›</span>
+    </button>
+    <button class="opt" data-exp="pdf">
+      <span class="opt-ico opt-pdf" aria-hidden="true">PDF</span>
+      <span class="opt-txt"><b>PDF document</b><small>A4 landscape, ready to send or print</small></span>
+      <span class="opt-go" aria-hidden="true">›</span>
+    </button>
+    <button class="opt" data-exp="csv">
+      <span class="opt-ico opt-csv" aria-hidden="true">CSV</span>
+      <span class="opt-txt"><b>CSV file</b><small>Plain text, opens in any spreadsheet app</small></span>
+      <span class="opt-go" aria-hidden="true">›</span>
+    </button>
+    <button class="opt" data-exp="print">
+      <span class="opt-ico opt-prt" aria-hidden="true">PRN</span>
+      <span class="opt-txt"><b>Print</b><small>Paper copy from a phone or a computer</small></span>
+      <span class="opt-go" aria-hidden="true">›</span>
+    </button>
+    <p class="opt-note" id="expNote">Files are created on this device. No internet needed.</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript><p style="padding:24px;font:16px system-ui">This report needs JavaScript enabled.</p></noscript>
+
+<script src="xlsx.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
