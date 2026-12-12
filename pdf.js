@@ -285,7 +285,7 @@ window.PDFBuilder = (function () {
       /* signature block on the last page */
       if (pi === pages.length - 1 && y - 60 > FOOT_Y + 20) {
         var sy = y - 64;
-        var labels = ['Supervisor', 'Production manager', 'Quality control'];
+        var labels = ['Supervisor', 'Production manager', 'Factory manager', 'IE manager'];
         var sw = avail / labels.length;
         labels.forEach(function (l, li) {
           var bx3 = M + li * sw;
