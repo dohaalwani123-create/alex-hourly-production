@@ -1155,3 +1155,7 @@ table.grid td.op-grid input{height:26px}
 
 /* Closed sheets are removed from layout, including at the end of long reports. */
 dialog.sheet:not([open]){display:none}
+.pg-switch{display:flex;align-items:end;gap:8px;padding:0 12px 10px}
+.pg-switch .fld{flex:1;max-width:220px}
+.pg-switch .btn{height:42px}
+@media print{.ph-meta{grid-template-columns:repeat(5,minmax(0,1fr))}}
