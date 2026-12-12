@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Production">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -29,7 +29,6 @@
     </div>
     <div class="ph-meta" id="phMeta"></div>
   </header>
-  <div class="print-kpi" id="printKpi"></div>
 
   <header class="appbar">
     <div class="brand">
@@ -152,6 +151,7 @@
       </div>
     </section>
 
+    <div class="paper-table" id="paperTable"></div>
     <div class="print-sign" aria-hidden="true">
       <div>Supervisor</div>
       <div>Production manager</div>
@@ -287,24 +287,24 @@
 </dialog>
 
 <!-- ============ stage picker ============ -->
-<dialog class="sheet st-sheet" id="stageDlg" dir="rtl" aria-labelledby="stageHead">
+<dialog class="sheet st-sheet" id="stageDlg" aria-labelledby="stageHead">
   <div class="sheet-grab" aria-hidden="true"></div>
   <div class="sheet-head st-head">
-    <h2 id="stageHead">المرحلة</h2>
+    <h2 id="stageHead">Stage</h2>
     <span class="st-sub" id="stageSub"></span>
-    <button type="button" class="st-clear" id="stageClear" hidden>مسح</button>
+    <button type="button" class="st-clear" id="stageClear" hidden>Clear</button>
     <button type="button" class="icon-btn" id="stageClose" aria-label="Close">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
   </div>
   <div class="sheet-scroll">
     <div class="st-foot">
-      <button type="button" class="link-btn" id="stageAdd">+ إضافة مرحلة جديدة</button>
-      <button type="button" class="link-btn" id="stageEdit">تعديل</button>
+      <button type="button" class="link-btn" id="stageAdd">+ Add stage</button>
+      <button type="button" class="link-btn" id="stageEdit">Edit my stages</button>
     </div>
     <div class="st-form" id="stageForm" hidden>
-      <input id="stageInput" dir="auto" placeholder="اسم المرحلة" autocomplete="off">
-      <button type="button" class="btn btn-primary" id="stageSave">حفظ</button>
+      <input id="stageInput" dir="auto" placeholder="اسم Stage" autocomplete="off">
+      <button type="button" class="btn btn-primary" id="stageSave">Save</button>
     </div>
     <div id="stageQuick"></div>
     <div id="stageGroups"></div>
