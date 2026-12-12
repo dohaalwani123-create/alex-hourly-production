@@ -218,7 +218,7 @@ window.PDFBuilder = (function () {
 
         /* KPI strip */
         var kpis = [
-          ['Actual pieces', snap.totals.actual.toLocaleString('en-US')],
+          ['Actual output', snap.totals.actual.toLocaleString('en-US')],
           ['Day target', snap.totals.target ? snap.totals.target.toLocaleString('en-US') : '—'],
           ['Achievement', snap.totals.attain == null ? '—' : Math.round(snap.totals.attain * 100) + '%'],
           ['Remaining', snap.totals.target ? Math.max(0, snap.totals.target - snap.totals.actual).toLocaleString('en-US') : '—'],
@@ -303,16 +303,7 @@ window.PDFBuilder = (function () {
             align: c.align,
             maxW: c.px - 4
           });
-          /* cartons × pieces under the number */
-          if (c.hour && r.cells[c.hour] && r.cells[c.hour].pairs.length) {
-            var det = r.cells[c.hour].pairs.map(function (p) {
-              return (p[0] === '' ? '1' : p[0]) + '×' + p[1];
-            }).join(' + ');
-            T.draw(page, det, {
-              x: c.x, y: ry + 2.2, size: 5, font: regular, color: MUTED,
-              w: c.px, align: 'center', maxW: c.px - 2
-            });
-          }
+
         });
         /* grid line */
         page.drawLine({ start: { x: M, y: ry }, end: { x: M + avail, y: ry }, thickness: 0.5, color: LINE });
