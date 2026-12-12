@@ -1,0 +1,7 @@
+IBM Plex Sans Arabic
+Copyright 2019 IBM Corp. All rights reserved.
+Licensed under the SIL Open Font License, Version 1.1.
+https://github.com/IBM/plex — https://scripts.sil.org/OFL
+
+The two .ttf files here are subsets of IBM Plex Sans Arabic Regular and Bold
+(Latin + Arabic + digits + punctuation) used only to draw exported PDF files.
