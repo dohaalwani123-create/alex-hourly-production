@@ -274,31 +274,6 @@ window.PDFBuilder = (function () {
         y = ry;
       });
 
-      /* Grand totals appear once. */
-      if (pi === pages.length - 1) {
-      var ty = y - ROW_H;
-      page.drawRectangle({ x: M, y: ty, width: avail, height: ROW_H, color: rgb(0.933, 0.945, 0.957) });
-      cols.forEach(function (c) {
-        var text = '';
-        if (c.k === 'line') text = 'TOTAL';
-        else if (c.hour) text = snap.totals.perHour[c.hour] ? snap.totals.perHour[c.hour].toLocaleString('en-US') : '0';
-        else if (c.k === 'total') text = snap.totals.actual.toLocaleString('en-US');
-        if (!text) return;
-        T.draw(page, text, {
-          x: c.x + (c.align === 'left' ? 4 : 0),
-          y: ty + ROW_H / 2 - 3,
-          size: c.k === 'line' ? 6.6 : 7.6,
-          font: bold,
-          color: INK,
-          w: c.align === 'left' ? c.px - 6 : c.px,
-          align: c.align,
-          maxW: c.px - 4
-        });
-      });
-      page.drawLine({ start: { x: M, y: ty }, end: { x: M + avail, y: ty }, thickness: 0.7, color: LINE });
-      y = ty;
-      }
-
       /* vertical grid */
       var top = tableTop;
       cols.forEach(function (c, ci2) {
