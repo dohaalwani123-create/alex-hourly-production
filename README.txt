@@ -37,13 +37,16 @@ installed app and offline mode. Publish it on HTTPS first.
 
 HOW TO USE IT
 - Date, Hall, Department, PG, Name: tap "Edit" on the report strip.
-- Each line: stage, operator and target per hour.
-- Tap any hour square to enter cartons x pieces per carton.
+- Each numbered operation has a stage, operator and target per hour.
+- Choose Enter by hour, then use Save & next to work through the operations.
+- Tap any hour square to edit cartons x pieces per carton.
+- Pick a break for each report. Previously entered hours outside the chosen
+  schedule are marked with an asterisk and still count towards actual output.
   Enter with no cartons = loose pieces.
 - The summary at the top updates as you type; achievement stays honest
   when no target is set.
 - Everything saves by itself. The dot on the report strip shows the state.
-- Deleting a line or a report can be undone for a few seconds.
+- Deleting an operation or a report can be undone for a few seconds.
 - The report picker (top right) switches between saved reports,
   starts a new one, or duplicates the current one to another date or hall.
 
@@ -62,7 +65,7 @@ The PDF and Excel files are generated on the device. No upload.
 GOOD TO KNOW
 - Reports live in this browser's local storage under the key alexReport_v2,
   one report per date + hall. Reports saved by the previous version of this
-  file load unchanged.
+  file retain their entries and totals.
 - Clearing site data, or "clear browser data", deletes them. Export a backup
   (Excel or CSV) from time to time.
 - Reports do not sync between devices.
