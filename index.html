@@ -88,7 +88,7 @@
       <div class="hero-nums">
         <div class="hero-block">
           <span class="hero-val" id="kActual">0</span>
-          <span class="hero-lbl">pieces actual</span>
+          <span class="hero-lbl">actual output</span>
         </div>
         <div class="hero-block hero-block-r">
           <span class="hero-val hero-val-sm" id="kAch">—</span>
@@ -148,7 +148,7 @@
           <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </div>
         <b>No production yet</b>
-        <p>Choose an hour, then tap an operation to enter cartons × pieces.</p>
+        <p>Choose an hour, then tap an operation to enter its output.</p>
       </div>
     </section>
 
@@ -208,25 +208,15 @@
     <div class="h-target-row">
       <label class="fld fld-inline"><span>Target / hour for this stage</span><input id="hTarget" inputmode="numeric" placeholder="0" autocomplete="off"></label>
     </div>
-    <p class="hour-note">Cartons × pieces per carton. For loose pieces leave cartons empty.</p>
-    <div class="pairs" id="pairs"></div>
-    <button class="link-btn" id="addPair">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      Add quantity
-    </button>
-
+    <label class="pn"><span>Hourly output</span><input id="hOutput" inputmode="decimal" autocomplete="off" placeholder="Enter number" aria-describedby="hErr"></label>
     <div class="hour-sum">
-      <div class="hs">
-        <span>This hour</span>
-        <b id="hTotal">0</b>
-      </div>
       <div class="hs">
         <span>Shift after saving</span>
         <b id="hShift">0</b>
         <small id="hAch"></small>
       </div>
     </div>
-    <p class="err" id="hErr" role="alert" hidden></p>
+    <p class="err" id="hErr" role="alert" hidden>Enter a non-negative number.</p>
   </div>
 
   <div class="sheet-actions">
@@ -326,8 +316,8 @@
 
 <noscript><p style="padding:24px;font:16px system-ui">This report needs JavaScript enabled.</p></noscript>
 
-<script src="xlsx.js"></script>
-<script src="pdf.js"></script>
-<script src="app.js"></script>
+<script src="xlsx.js?v=8"></script>
+<script src="pdf.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
