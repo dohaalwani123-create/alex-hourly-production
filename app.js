@@ -1365,12 +1365,7 @@
       });
       html += td(fmt(r.total)) + '</tr>';
     });
-    html += '</tbody><tfoot><tr><th colspan="5">Total</th>';
-    snap.hours.forEach(function (h, i) {
-      if (i === snap.breakIndex) html += '<td class="paper-break"></td>';
-      html += td(fmt(snap.totals.perHour[h]));
-    });
-    $('#paperTable').innerHTML = html + td(fmt(snap.totals.actual)) + '</tr></tfoot></table>';
+    $('#paperTable').innerHTML = html + '</tbody></table>';
 
     $('#printNote').textContent = (extraHours().length ? '* Kept entries outside the selected schedule are included in actual output. ' : '') + 'Generated ' + new Date().toLocaleString('en-GB', {
       day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
