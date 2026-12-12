@@ -11,8 +11,8 @@
   /* Shift shape lives here: the day starts at SHIFT_START_MIN, runs WORK_HOURS
      working hours, and one hour is taken off at the chosen break window.
      The clock labels record the start of each hour. */
-  var SHIFT_START_MIN = 7 * 60 + 30;
-  var WORK_HOURS = 10;
+  var SHIFT_START_MIN = 8 * 60 + 30;
+  var WORK_HOURS = 9;
   var BREAK_MIN = 60;
   var BREAKS = [
     { id: 'b1230', start: 12 * 60 + 30 },
@@ -71,13 +71,13 @@
 
   /* ---------------- stage list ---------------- */
   var STAGE_GROUPS = [
-    { id: 'sewing', ar: 'الخياطة', en: 'Sewing' },
-    { id: 'ironing', ar: 'الكي', en: 'Ironing' },
-    { id: 'helper', ar: 'مساعدين', en: 'Helper' },
-    { id: 'quality', ar: 'الجودة', en: 'Quality' },
-    { id: 'packing', ar: 'الباكينج', en: 'Packing' },
-    { id: 'heat', ar: 'هيت سيل', en: 'Heat seal' },
-    { id: 'mine', ar: 'مراحلي', en: 'My stages' }
+    { id: 'sewing', en: 'Sewing' },
+    { id: 'ironing', en: 'Ironing' },
+    { id: 'helper', en: 'Helper' },
+    { id: 'quality', en: 'Quality' },
+    { id: 'packing', en: 'Packing' },
+    { id: 'heat', en: 'Heat seal' },
+    { id: 'mine', en: 'My stages' }
   ];
   var STAGES = [
     { id: 's_plain', g: 'sewing', ar: 'خياطة عادي', en: 'Plain sewing' },
@@ -94,8 +94,8 @@
     { id: 's_wash', g: 'sewing', ar: 'غسيل', en: 'Washing' },
     { id: 's_iron', g: 'ironing', ar: 'كي', en: 'Ironing' },
     { id: 's_helper', g: 'helper', ar: 'هيلبر', en: 'Helper' },
-    { id: 's_qc', g: 'quality', ar: 'QC', en: 'Quality check' },
-    { id: 's_qa', g: 'quality', ar: 'QA', en: 'Quality assurance' },
+    { id: 's_qc', g: 'quality', ar: 'QC', en: 'QC' },
+    { id: 's_qa', g: 'quality', ar: 'QA', en: 'QA' },
     { id: 's_pack', g: 'packing', ar: 'باكينج', en: 'Packing' },
     { id: 's_fold', g: 'packing', ar: 'طي', en: 'Folding' },
     { id: 's_tag', g: 'packing', ar: 'تاج', en: 'Tagging' },
@@ -103,6 +103,14 @@
     { id: 's_carton', g: 'packing', ar: 'كراتين', en: 'Cartoning' },
     { id: 's_heat', g: 'heat', ar: 'هيت سيل', en: 'Heat seal' }
   ];
+  // Translate names produced by the previous built-in picker, never user-defined names.
+  var LEGACY_STAGES = ['خياطة عادي','سد جمب','كتف','وسط / حزام','كم','رقبة','سوستة','عراوي','أزرار','تطريز','طباعة','غسيل','كي','هيلبر','QC','QA','باكينج','طي','تاج','أكياس','كراتين','هيت سيل'];
+  function stageText(value) {
+    if (stageState.custom.some(function (s) { return s.ar === value; })) return value;
+    var i = LEGACY_STAGES.indexOf(value);
+    return i >= 0 ? STAGES[i].en : value;
+  }
+  function stageName(stage) { return stage.custom ? stage.ar : stage.en; }
   var stageState = { custom: [], use: {}, last: '' };
 
   function allStages() {
@@ -120,7 +128,7 @@
   function stageByText(txt) {
     if (!txt) return null;
     var a = allStages();
-    for (var i = 0; i < a.length; i++) if (a[i].ar === txt) return a[i];
+    for (var i = 0; i < a.length; i++) if (stageName(a[i]).toLowerCase() === stageText(txt).toLowerCase()) return a[i];
     return null;
   }
   function loadStages() {
@@ -258,6 +266,7 @@
       ['line', 'stage', 'worker', 'target', 'pg'].forEach(function (f) {
         row[f] = row[f] == null ? '' : String(row[f]);
       });
+      row.stage = stageText(row.stage);
       return row;
     });
     if (!r.rows.length) r.rows.push(blankRow());
@@ -536,7 +545,7 @@
     if (idx < 0) {
       for (var i = 0; i < rep.rows.length; i++) {
         var r = rep.rows[i];
-        if ((r.stage && r.stage.indexOf(q) > -1) || (r.line && r.line.toLowerCase().indexOf(q.toLowerCase()) > -1)) { idx = i; break; }
+        if ((r.stage && r.stage.toLowerCase().indexOf(q.toLowerCase()) > -1) || (r.line && r.line.toLowerCase().indexOf(q.toLowerCase()) > -1)) { idx = i; break; }
       }
     }
     if (idx < 0) { toast('No operation found'); return; }
@@ -552,13 +561,10 @@
   }
 
   function stageBtn(r, i, compact) {
-    var s = r.stage ? stageByText(r.stage) : null;
     var main = r.stage || 'Choose stage';
-    var sub = s && s.en ? s.en : '';
     return '<button type="button" class="stage-btn' + (r.stage ? '' : ' is-empty') + '" data-stage="' + i +
       '" title="' + esc(r.stage || 'No stage yet') + '" aria-label="Stage: ' + esc(r.stage || 'none') + '">' +
       '<span class="st-ar" dir="auto">' + esc(main) + '</span>' +
-      (sub ? '<span class="st-en">' + esc(sub) + '</span>' : '') +
       '</button>';
   }
 
@@ -836,8 +842,8 @@
   var stageFormId = '';
 
   function stageChip(s, cur) {
-    return '<button type="button" class="st-chip' + (s.ar === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '">' +
-      '<b dir="auto">' + esc(s.ar) + '</b>' + (s.en ? '<small>' + esc(s.en) + '</small>' : '') + '</button>';
+    return '<button type="button" class="st-chip' + (stageName(s) === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '">' +
+      '<b dir="auto">' + esc(stageName(s)) + '</b>' + '</button>';
   }
 
   function openStageSheet(i) {
@@ -868,28 +874,28 @@
     ['s_plain', 's_side', 's_iron', 's_qc', 's_pack'].forEach(function (id) {
       if (quick.length < 4 && !quick.some(function (q) { return q.id === id; })) quick.push(stageById(id));
     });
-    $('#stageQuick').innerHTML = '<div class="st-grp"><h3>الأكثر استخدامًا<small>Most used</small></h3><div class="st-grid">' +
+    $('#stageQuick').innerHTML = '<div class="st-grp"><h3>Most used</h3><div class="st-grid">' +
       quick.map(function (s) { return stageChip(s, cur); }).join('') + '</div></div>';
 
     var html = STAGE_GROUPS.filter(function (g) { return g.id !== 'mine'; }).map(function (g) {
       var items = STAGES.filter(function (s) { return s.g === g.id; });
       if (!items.length) return '';
-      return '<div class="st-grp"><h3>' + esc(g.ar) + '<small>' + esc(g.en) + '</small></h3><div class="st-grid">' +
+      return '<div class="st-grp"><h3>' + esc(g.en) + '</h3><div class="st-grid">' +
         items.map(function (s) { return stageChip(s, cur); }).join('') + '</div></div>';
     }).join('');
 
     var mine = allStages().filter(function (s) { return s.custom; });
     if (mine.length) {
-      html += '<div class="st-grp"><h3>مراحلي<small>My stages</small></h3><div class="st-grid">' +
+      html += '<div class="st-grp"><h3>My stages</h3><div class="st-grid">' +
         mine.map(function (s) {
           if (!stageEdit) return stageChip(s, cur);
-          return '<div class="st-row"><button type="button" class="st-chip' + (s.ar === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '"><b>' + esc(s.ar) + '</b></button>' +
+          return '<div class="st-row"><button type="button" class="st-chip' + (stageName(s) === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '"><b>' + esc(s.ar) + '</b></button>' +
             '<button type="button" class="st-mini" data-st-ren="' + esc(s.id) + '" aria-label="Rename stage">✎</button>' +
             '<button type="button" class="st-mini" data-st-del="' + esc(s.id) + '" aria-label="Remove stage">✕</button></div>';
         }).join('') + '</div></div>';
     }
     $('#stageGroups').innerHTML = html;
-    $('#stageEdit').textContent = stageEdit ? 'تم' : 'تعديل';
+    $('#stageEdit').textContent = stageEdit ? 'Done' : 'Edit my stages';
     $('#stageClear').hidden = !cur;
     $('#stageSub').textContent = rowLabel(row, stageRow);
   }
@@ -898,7 +904,7 @@
     var s = stageById(id);
     var row = rep.rows[stageRow];
     if (!s || !row) return;
-    row.stage = s.ar;
+    row.stage = stageName(s);
     stageState.use[id] = num(stageState.use[id]) + 1;
     stageState.last = id;
     saveStages();
@@ -906,7 +912,7 @@
     renderAll();
     var dlg = $('#stageDlg');
     if (dlg.open) dlg.close();
-    toast('Stage: ' + s.ar, { duration: 1700 });
+    toast('Stage: ' + stageName(s), { duration: 1700 });
   }
 
   function startStageForm(mode, id) {
@@ -1234,6 +1240,7 @@
         return {
           no: i + 1,
           line: r.line,
+          pg: r.pg || rep.pg,
           stage: r.stage,
           worker: r.worker,
           target: num(r.target),
@@ -1333,25 +1340,37 @@
 
   /* ---------------- print ---------------- */
   function preparePrint() {
-    var T = totals();
-    var ach = T.target ? Math.round((T.actual / T.target) * 100) : null;
-    var st = achState(T.actual, T.target);
-    var pace = paceInfo(T.actual, T.target);
+    var snap = snapshot();
     $('#phMeta').innerHTML = [
-      ['Date', rep.date ? fmtDate(rep.date, true) : '—'],
-      ['Hall', rep.hall || '—'],
-      ['Department', rep.dept || '—'],
-      ['PG', rep.pg || '—'],
-      ['Name', rep.name || '—'],
-      ['Break', curWin().label]
-    ].map(function (x) { return '<div><i>' + x[0] + '</i><b>' + esc(x[1]) + '</b></div>'; }).join('');
-
-    $('#printKpi').innerHTML =
-      '<div class="pk"><span>Actual</span><b>' + fmt(T.actual) + '</b></div>' +
-      '<div class="pk"><span>Day target</span><b>' + (T.target ? fmt(T.target) : '—') + '</b></div>' +
-      '<div class="pk pk-ach"><span>Achievement</span><b' + (st ? ' data-state="' + st + '"' : '') + '>' + (ach == null ? '—' : ach + '%') + '</b></div>' +
-      '<div class="pk"><span>Pace</span><b>' + esc(pace.text) + '</b></div>' +
-      '<div class="pk"><span>Operations</span><b>' + rep.rows.length + '</b></div>';
+      ['CARTON', ''], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
+    ].map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
+    var headers = ['Line', '#PG', 'Worker name', 'Operation', 'Target / hour'];
+    snap.hours.forEach(function (h, i) {
+      if (i === snap.breakIndex) headers.push('Break<br>' + esc(snap.breakLabel));
+      headers.push(esc(snap.labels[h]));
+    });
+    headers.push('Total');
+    var widths = [6, 5, 19, 12, 7];
+    snap.hours.forEach(function (h, i) { if (i === snap.breakIndex) widths.push(6); widths.push(5); });
+    widths.push(7);
+    var totalWidth = widths.reduce(function (sum, w) { return sum + w; }, 0);
+    var html = '<table class="paper-grid"><colgroup>' + widths.map(function (w) { return '<col style="width:' + (w * 100 / totalWidth) + '%">'; }).join('') + '</colgroup>' +
+      '<thead><tr>' + headers.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+    function td(value) { return '<td dir="auto">' + esc(value) + '</td>'; }
+    snap.rows.forEach(function (r) {
+      html += '<tr>' + td('#' + r.no + (r.line ? ' ' + r.line : '')) + td(r.pg) + td(r.worker) + td(r.stage) + td(r.target || '');
+      snap.hours.forEach(function (h, i) {
+        if (i === snap.breakIndex) html += '<td class="paper-break"></td>';
+        html += td(r.cells[h] ? fmt(r.cells[h].total) : '');
+      });
+      html += td(fmt(r.total)) + '</tr>';
+    });
+    html += '</tbody><tfoot><tr><th colspan="5">Total</th>';
+    snap.hours.forEach(function (h, i) {
+      if (i === snap.breakIndex) html += '<td class="paper-break"></td>';
+      html += td(fmt(snap.totals.perHour[h]));
+    });
+    $('#paperTable').innerHTML = html + td(fmt(snap.totals.actual)) + '</tr></tfoot></table>';
 
     $('#printNote').textContent = (extraHours().length ? '* Kept entries outside the selected schedule are included in actual output. ' : '') + 'Generated ' + new Date().toLocaleString('en-GB', {
       day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
