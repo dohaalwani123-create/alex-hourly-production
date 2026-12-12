@@ -11,8 +11,8 @@
   /* Shift shape lives here: the day starts at SHIFT_START_MIN, runs WORK_HOURS
      working hours, and one hour is taken off at the chosen break window.
      The clock labels record the start of each hour. */
-  var SHIFT_START_MIN = 7 * 60 + 30;
-  var WORK_HOURS = 10;
+  var SHIFT_START_MIN = 8 * 60 + 30;
+  var WORK_HOURS = 9;
   var BREAK_MIN = 60;
   var BREAKS = [
     { id: 'b1230', start: 12 * 60 + 30 },
@@ -71,13 +71,13 @@
 
   /* ---------------- stage list ---------------- */
   var STAGE_GROUPS = [
-    { id: 'sewing', ar: 'الخياطة', en: 'Sewing' },
-    { id: 'ironing', ar: 'الكي', en: 'Ironing' },
-    { id: 'helper', ar: 'مساعدين', en: 'Helper' },
-    { id: 'quality', ar: 'الجودة', en: 'Quality' },
-    { id: 'packing', ar: 'الباكينج', en: 'Packing' },
-    { id: 'heat', ar: 'هيت سيل', en: 'Heat seal' },
-    { id: 'mine', ar: 'مراحلي', en: 'My stages' }
+    { id: 'sewing', en: 'Sewing' },
+    { id: 'ironing', en: 'Ironing' },
+    { id: 'helper', en: 'Helper' },
+    { id: 'quality', en: 'Quality' },
+    { id: 'packing', en: 'Packing' },
+    { id: 'heat', en: 'Heat seal' },
+    { id: 'mine', en: 'My stages' }
   ];
   var STAGES = [
     { id: 's_plain', g: 'sewing', ar: 'خياطة عادي', en: 'Plain sewing' },
@@ -94,8 +94,8 @@
     { id: 's_wash', g: 'sewing', ar: 'غسيل', en: 'Washing' },
     { id: 's_iron', g: 'ironing', ar: 'كي', en: 'Ironing' },
     { id: 's_helper', g: 'helper', ar: 'هيلبر', en: 'Helper' },
-    { id: 's_qc', g: 'quality', ar: 'QC', en: 'Quality check' },
-    { id: 's_qa', g: 'quality', ar: 'QA', en: 'Quality assurance' },
+    { id: 's_qc', g: 'quality', ar: 'QC', en: 'QC' },
+    { id: 's_qa', g: 'quality', ar: 'QA', en: 'QA' },
     { id: 's_pack', g: 'packing', ar: 'باكينج', en: 'Packing' },
     { id: 's_fold', g: 'packing', ar: 'طي', en: 'Folding' },
     { id: 's_tag', g: 'packing', ar: 'تاج', en: 'Tagging' },
@@ -103,6 +103,14 @@
     { id: 's_carton', g: 'packing', ar: 'كراتين', en: 'Cartoning' },
     { id: 's_heat', g: 'heat', ar: 'هيت سيل', en: 'Heat seal' }
   ];
+  // Translate names produced by the previous built-in picker, never user-defined names.
+  var LEGACY_STAGES = ['خياطة عادي','سد جمب','كتف','وسط / حزام','كم','رقبة','سوستة','عراوي','أزرار','تطريز','طباعة','غسيل','كي','هيلبر','QC','QA','باكينج','طي','تاج','أكياس','كراتين','هيت سيل'];
+  function stageText(value) {
+    if (stageState.custom.some(function (s) { return s.ar === value; })) return value;
+    var i = LEGACY_STAGES.indexOf(value);
+    return i >= 0 ? STAGES[i].en : value;
+  }
+  function stageName(stage) { return stage.custom ? stage.ar : stage.en; }
   var stageState = { custom: [], use: {}, last: '' };
 
   function allStages() {
@@ -120,7 +128,7 @@
   function stageByText(txt) {
     if (!txt) return null;
     var a = allStages();
-    for (var i = 0; i < a.length; i++) if (a[i].ar === txt) return a[i];
+    for (var i = 0; i < a.length; i++) if (stageName(a[i]).toLowerCase() === stageText(txt).toLowerCase()) return a[i];
     return null;
   }
   function loadStages() {
@@ -214,8 +222,11 @@
       v: {}
     };
   }
+  function hasEntry(v) { return v != null && v !== '' && (!Array.isArray(v) || v.length > 0); }
   function cellTotal(arr) {
-    if (!arr || !arr.length) return 0;
+    if (!Array.isArray(arr)) return num(arr);
+    // Read historical entries without changing their saved breakdown.
+    if (!arr.length) return 0;
     var s = 0;
     for (var i = 0; i < arr.length; i++) {
       var p = arr[i] || [];
@@ -244,7 +255,7 @@
       Object.keys(row.v).forEach(function (h) {
         var a = row.v[h];
         if (a == null || a === '') { delete row.v[h]; return; }
-        if (!Array.isArray(a)) a = [[String(a), '']];
+        if (!Array.isArray(a)) { row.v[h] = num(a); return; }
         var out = [];
         for (var i = 0; i < a.length; i++) {
           var p = a[i];
@@ -255,6 +266,7 @@
       ['line', 'stage', 'worker', 'target', 'pg'].forEach(function (f) {
         row[f] = row[f] == null ? '' : String(row[f]);
       });
+      row.stage = stageText(row.stage);
       return row;
     });
     if (!r.rows.length) r.rows.push(blankRow());
@@ -423,15 +435,15 @@
     var now = new Date();
     var mins = now.getHours() * 60 + now.getMinutes();
     if (!target) return { text: 'No target', state: '', hint: 'Set a target per hour to see pace.' };
-    if (actual >= target) return { text: 'Target met', state: 'good', hint: actual > target ? fmt(actual - target) + ' pieces above target' : 'Day target reached' };
+    if (actual >= target) return { text: 'Target met', state: 'good', hint: actual > target ? fmt(actual - target) + ' above target' : 'Day target reached' };
     var hs = winHours();
     var elapsed = hs.filter(function (h) { return mins >= hourMin(h) + 60; }).length;
     var remaining = hs.length - elapsed;
     var short = target - actual;
-    if (!remaining) return { text: fmt(short) + ' short', state: 'bad', hint: fmt(short) + ' pieces below the day target at shift end' };
+    if (!remaining) return { text: fmt(short) + ' short', state: 'bad', hint: fmt(short) + ' below the day target at shift end' };
     var diff = Math.round(actual - (target / hs.length) * elapsed);
     var needed = Math.ceil(short / remaining);
-    var hint = fmt(needed) + ' pieces/hour needed over ' + remaining + ' remaining ' + (remaining === 1 ? 'hour' : 'hours');
+    var hint = fmt(needed) + '/h needed over ' + remaining + ' remaining ' + (remaining === 1 ? 'hour' : 'hours');
     if (mins < SHIFT_START_MIN || !diff) return { text: fmt(needed) + '/h needed', state: '', hint: hint };
     return { text: fmt(Math.abs(diff)) + (diff > 0 ? ' ahead' : ' behind'), state: diff > 0 ? 'good' : 'bad', hint: (diff > 0 ? 'Ahead of pace. ' : 'Behind pace. ') + hint };
   }
@@ -455,16 +467,6 @@
     panel.hidden = !open;
     $('#stripToggle').setAttribute('aria-expanded', open ? 'true' : 'false');
     $('#stripAct').textContent = open ? 'Done' : 'Edit';
-  }
-
-  /* ---------------- view: hour detail text ---------------- */
-  function detailText(arr) {
-    if (!arr || !arr.length) return '';
-    var parts = arr.map(function (p) {
-      return (p[0] === '' || p[0] == null) ? fmt(p[1]) : (num(p[0]) + '×' + num(p[1]));
-    });
-    if (parts.length === 1) return parts[0];
-    return parts[0] + ' +' + (parts.length - 1);
   }
 
   /* ---------------- view: operation rows ---------------- */
@@ -501,13 +503,12 @@
       var open = !!openRows[i];
       var hours = open ? hs.map(function (h, j) {
         var arr = r.v && r.v[h];
-        var has = !!(arr && arr.length);
+        var has = hasEntry(arr);
         var ex = isExtraHour(h);
         return (j === brk ? '<span class="brk-slot"><i></i><b>' + esc(w.label) + ' break</b><i></i></span>' : '') +
           '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
           '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
-          '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button>';
       }).join('') : '';
       return '<article class="line line-c" data-i="' + i + '" data-open="' + (open ? 1 : 0) + '">' +
@@ -544,7 +545,7 @@
     if (idx < 0) {
       for (var i = 0; i < rep.rows.length; i++) {
         var r = rep.rows[i];
-        if ((r.stage && r.stage.indexOf(q) > -1) || (r.line && r.line.toLowerCase().indexOf(q.toLowerCase()) > -1)) { idx = i; break; }
+        if ((r.stage && r.stage.toLowerCase().indexOf(q.toLowerCase()) > -1) || (r.line && r.line.toLowerCase().indexOf(q.toLowerCase()) > -1)) { idx = i; break; }
       }
     }
     if (idx < 0) { toast('No operation found'); return; }
@@ -560,13 +561,10 @@
   }
 
   function stageBtn(r, i, compact) {
-    var s = r.stage ? stageByText(r.stage) : null;
     var main = r.stage || 'Choose stage';
-    var sub = s && s.en ? s.en : '';
     return '<button type="button" class="stage-btn' + (r.stage ? '' : ' is-empty') + '" data-stage="' + i +
       '" title="' + esc(r.stage || 'No stage yet') + '" aria-label="Stage: ' + esc(r.stage || 'none') + '">' +
       '<span class="st-ar" dir="auto">' + esc(main) + '</span>' +
-      (sub ? '<span class="st-en">' + esc(sub) + '</span>' : '') +
       '</button>';
   }
 
@@ -579,14 +577,13 @@
     var html = rep.rows.map(function (r, i) {
       var hours = hs.map(function (h, j) {
         var arr = r.v && r.v[h];
-        var has = !!(arr && arr.length);
+        var has = hasEntry(arr);
         var ex = isExtraHour(h);
         return (j === brk ? '<span class="brk-slot"><i></i><b>' + esc(w.label) + ' break</b><i></i></span>' : '') +
           '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '"' +
           (ex ? ' title="Kept from the other break window"' : '') + '>' +
           '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
-          '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button>';
       }).join('');
 
@@ -643,11 +640,10 @@
       hs.forEach(function (h, j) {
         if (j === brk) cells += '<td class="c-break"></td>';
         var arr = r.v && r.v[h];
-        var has = !!(arr && arr.length);
+        var has = hasEntry(arr);
         cells += '<td class="c-num' + (isExtraHour(h) ? ' c-extra' : '') + '"><button type="button" class="hr" data-view="grid" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
           '<span class="hr-t">' + hourLabel(h) + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '') + '</span>' +
-          '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button></td>';
       });
       return '<tr data-i="' + i + '">' +
@@ -700,7 +696,7 @@
       bt.style.height = t ? Math.max(2, Math.round((t / max) * 58)) + 'px' : '0px';
       ba.style.height = a ? Math.max(2, Math.round((a / max) * 58)) + 'px' : '2px';
       col.dataset.empty = a ? '0' : '1';
-      col.title = hourLabel(h) + ' · ' + fmt(a) + ' pcs' + (t ? ' of ' + fmt(t) : '');
+      col.title = hourLabel(h) + ' · ' + fmt(a) + (t ? ' of ' + fmt(t) : '');
     });
   }
 
@@ -715,17 +711,15 @@
       if (!r) return;
       var h = b.dataset.h;
       var arr = r.v && r.v[h];
-      var has = !!(arr && arr.length);
+      var has = hasEntry(arr);
       var n = cellTotal(arr);
       var tgt = num(r.target);
       b.dataset.empty = has ? '0' : '1';
       var v = b.querySelector('.hr-v');
       if (v) v.textContent = has ? fmt(n) : (b.dataset.view === 'grid' ? '' : '+');
-      var d = b.querySelector('.hr-d');
-      if (d) d.textContent = has ? detailText(arr) : '';
       var s = has && tgt ? (n >= tgt ? 'good' : n >= tgt * 0.8 ? 'warn' : 'bad') : '';
       if (s) b.dataset.state = s; else b.removeAttribute('data-state');
-      b.setAttribute('aria-label', hourLabel(h) + ' · ' + (has ? fmt(n) + ' pieces' : 'no entry') + (tgt ? ', target ' + fmt(tgt) : ''));
+      b.setAttribute('aria-label', hourLabel(h) + ' · ' + (has ? fmt(n) : 'no entry') + (tgt ? ', target ' + fmt(tgt) : ''));
     });
 
     rep.rows.forEach(function (r, i) {
@@ -781,13 +775,13 @@
 
     var hint = $('#kHint');
     if (!T.target) {
-      hint.textContent = 'No target yet. Type pieces per hour on an operation to unlock achievement and pace.';
+      hint.textContent = 'No target yet. Enter an hourly target on an operation to unlock achievement and pace.';
       hint.hidden = false;
     } else if (!T.actual) {
       hint.textContent = 'Tap any hour on an operation to record output. Everything saves on this device.';
       hint.hidden = false;
     } else if (ach !== null && ach < 100) {
-      hint.textContent = fmt(Math.max(0, T.target - T.actual)) + ' pieces to reach the day target.';
+      hint.textContent = fmt(Math.max(0, T.target - T.actual)) + ' to reach the day target.';
       hint.hidden = false;
     } else {
       hint.hidden = true;
@@ -848,8 +842,8 @@
   var stageFormId = '';
 
   function stageChip(s, cur) {
-    return '<button type="button" class="st-chip' + (s.ar === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '">' +
-      '<b dir="auto">' + esc(s.ar) + '</b>' + (s.en ? '<small>' + esc(s.en) + '</small>' : '') + '</button>';
+    return '<button type="button" class="st-chip' + (stageName(s) === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '">' +
+      '<b dir="auto">' + esc(stageName(s)) + '</b>' + '</button>';
   }
 
   function openStageSheet(i) {
@@ -880,28 +874,28 @@
     ['s_plain', 's_side', 's_iron', 's_qc', 's_pack'].forEach(function (id) {
       if (quick.length < 4 && !quick.some(function (q) { return q.id === id; })) quick.push(stageById(id));
     });
-    $('#stageQuick').innerHTML = '<div class="st-grp"><h3>الأكثر استخدامًا<small>Most used</small></h3><div class="st-grid">' +
+    $('#stageQuick').innerHTML = '<div class="st-grp"><h3>Most used</h3><div class="st-grid">' +
       quick.map(function (s) { return stageChip(s, cur); }).join('') + '</div></div>';
 
     var html = STAGE_GROUPS.filter(function (g) { return g.id !== 'mine'; }).map(function (g) {
       var items = STAGES.filter(function (s) { return s.g === g.id; });
       if (!items.length) return '';
-      return '<div class="st-grp"><h3>' + esc(g.ar) + '<small>' + esc(g.en) + '</small></h3><div class="st-grid">' +
+      return '<div class="st-grp"><h3>' + esc(g.en) + '</h3><div class="st-grid">' +
         items.map(function (s) { return stageChip(s, cur); }).join('') + '</div></div>';
     }).join('');
 
     var mine = allStages().filter(function (s) { return s.custom; });
     if (mine.length) {
-      html += '<div class="st-grp"><h3>مراحلي<small>My stages</small></h3><div class="st-grid">' +
+      html += '<div class="st-grp"><h3>My stages</h3><div class="st-grid">' +
         mine.map(function (s) {
           if (!stageEdit) return stageChip(s, cur);
-          return '<div class="st-row"><button type="button" class="st-chip' + (s.ar === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '"><b>' + esc(s.ar) + '</b></button>' +
+          return '<div class="st-row"><button type="button" class="st-chip' + (stageName(s) === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '"><b>' + esc(s.ar) + '</b></button>' +
             '<button type="button" class="st-mini" data-st-ren="' + esc(s.id) + '" aria-label="Rename stage">✎</button>' +
             '<button type="button" class="st-mini" data-st-del="' + esc(s.id) + '" aria-label="Remove stage">✕</button></div>';
         }).join('') + '</div></div>';
     }
     $('#stageGroups').innerHTML = html;
-    $('#stageEdit').textContent = stageEdit ? 'تم' : 'تعديل';
+    $('#stageEdit').textContent = stageEdit ? 'Done' : 'Edit my stages';
     $('#stageClear').hidden = !cur;
     $('#stageSub').textContent = rowLabel(row, stageRow);
   }
@@ -910,7 +904,7 @@
     var s = stageById(id);
     var row = rep.rows[stageRow];
     if (!s || !row) return;
-    row.stage = s.ar;
+    row.stage = stageName(s);
     stageState.use[id] = num(stageState.use[id]) + 1;
     stageState.last = id;
     saveStages();
@@ -918,7 +912,7 @@
     renderAll();
     var dlg = $('#stageDlg');
     if (dlg.open) dlg.close();
-    toast('Stage: ' + s.ar, { duration: 1700 });
+    toast('Stage: ' + stageName(s), { duration: 1700 });
   }
 
   function startStageForm(mode, id) {
@@ -1043,7 +1037,6 @@
 
   /* ---------------- hour dialog ---------------- */
   var hCur = { i: 0, h: '' };
-  var hPairs = [];
 
   function hourIndex(h) { return viewHours().indexOf(h); }
 
@@ -1053,20 +1046,17 @@
     hCur.h = h;
     var row = rep.rows[i];
     var arr = row.v && row.v[h];
-    hPairs = (arr && arr.length ? arr : [['', '']]).map(function (p) {
-      return { c: p[0] == null ? '' : String(p[0]), q: p[1] == null ? '' : String(p[1]) };
-    });
+    $('#hOutput').value = hasEntry(arr) ? String(cellTotal(arr)) : '';
     $('#hTitle').textContent = hourLabel(h);
     $('#hSub').textContent = rowLabel(row, i);
     var tgt = $('#hTarget');
     if (tgt) tgt.value = row.target || '';
     renderStageStrip();
-    renderPairs();
-    $('#hErr').hidden = true;
+    updateHourPreview();
     var dlg = $('#hourDlg');
     if (!dlg.open) dlg.showModal();
     setTimeout(function () {
-      var first = $('#pairs .pn input');
+      var first = $('#hOutput');
       if (first) { first.focus(); first.select && first.select(); }
     }, 180);
   }
@@ -1075,150 +1065,77 @@
     var box = $('#stageStrip');
     if (!box) return;
     box.innerHTML = rep.rows.map(function (r, j) {
-      var n = cellTotal(r.v && r.v[hCur.h]);
+      var value = r.v && r.v[hCur.h];
+      var has = hasEntry(value);
+      var n = cellTotal(value);
       var lbl = '#' + (j + 1) + ' ' + (r.stage || r.line || 'Operation');
-      return '<button type="button" class="strip-chip' + (j === hCur.i ? ' on' : '') + (n ? ' has' : '') + '" data-jump="' + j + '">' +
+      return '<button type="button" class="strip-chip' + (j === hCur.i ? ' on' : '') + (has ? ' has' : '') + '" data-jump="' + j + '">' +
         '<b dir="auto">' + esc(lbl) + '</b>' +
-        '<small>' + (n ? fmt(n) : (num(r.target) ? 'target ' + fmt(num(r.target)) : '—')) + '</small></button>';
+        '<small>' + (has ? fmt(n) : (num(r.target) ? 'target ' + fmt(num(r.target)) : '—')) + '</small></button>';
     }).join('');
     var current = box.querySelector('.on');
     if (current) box.scrollLeft = current.offsetLeft - box.offsetLeft;
   }
 
-  function jumpStage(j) {
-    if (j === hCur.i || readPairs().bad) return;
-    var read = readPairs();
+  function persistHour() {
     var row = rep.rows[hCur.i];
-    if (!read.bad && row) {
-      if (read.pairs.length) row.v[hCur.h] = read.pairs; else delete row.v[hCur.h];
-      save();
-      refresh();
-    }
-    openHour(j, hCur.h);
+    if (!row || !validOutput()) return false;
+    var raw = $('#hOutput').value;
+    var old = row.v[hCur.h];
+    if (raw === '') delete row.v[hCur.h];
+    else if (!hasEntry(old) || Number(raw) !== cellTotal(old)) row.v[hCur.h] = Number(raw);
+    save();
+    refresh();
+    return true;
   }
 
-  function renderPairs() {
-    var html = hPairs.map(function (p, idx) {
-      return '<div class="pair" data-p="' + idx + '">' +
-        '<label class="pn"><span>Cartons</span><input class="pi" data-k="c" inputmode="numeric" autocomplete="off" placeholder="0" value="' + esc(p.c) + '"></label>' +
-        '<span class="px" aria-hidden="true">×</span>' +
-        '<label class="pn"><span>Pieces / ctn</span><input class="pi" data-k="q" inputmode="numeric" autocomplete="off" placeholder="0" value="' + esc(p.q) + '"></label>' +
-        '<span class="pq" data-pq>0</span>' +
-        '<button type="button" class="pair-del" data-pdel="' + idx + '" aria-label="Remove this quantity"' + (hPairs.length < 2 ? ' hidden' : '') + '>' +
-          '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
-        '</button></div>';
-    }).join('');
-    $('#pairs').innerHTML = html;
-    updateHourPreview();
-  }
-
-  function pairValue(p) {
-    var q = num(p.q);
-    if (p.q === '') return 0;
-    var c = p.c === '' ? 1 : num(p.c);
-    return c * q;
-  }
-
-  function readPairs() {
-    var out = [], bad = false;
-    hPairs.forEach(function (p, idx) {
-      var hasC = p.c !== '' && num(p.c) > 0;
-      var hasQ = p.q !== '' && num(p.q) > 0;
-      if (hasC && !hasQ) bad = true;
-      if (hasQ) out.push([p.c === '' ? '' : String(num(p.c)), String(num(p.q))]);
-    });
-    return { pairs: out, bad: bad };
+  function validOutput() {
+    var raw = $('#hOutput').value;
+    return raw === '' || (/^\d+(?:\.\d+)?$/.test(raw) && Number(raw) <= Number.MAX_SAFE_INTEGER);
   }
 
   function updateHourPreview() {
-    var read = readPairs();
-    var thisHour = read.pairs.reduce(function (s, p) {
-      var c = p[0] === '' ? 1 : num(p[0]);
-      return s + c * num(p[1]);
-    }, 0);
     var row = rep.rows[hCur.i];
-    var before = row ? cellTotal(row.v && row.v[hCur.h]) : 0;
     var T = totals();
-    var after = T.actual - before + thisHour;
-
-    $$('#pairs .pair').forEach(function (el, idx) {
-      var p = hPairs[idx];
-      var v = el.querySelector('[data-pq]');
-      if (v) v.textContent = fmt(pairValue(p));
-      var ci = el.querySelector('[data-k="c"]');
-      if (ci) ci.dataset.bad = (p.c !== '' && num(p.c) > 0 && !(p.q !== '' && num(p.q) > 0)) ? '1' : '0';
-    });
-
-    $('#hTotal').textContent = fmt(thisHour);
-    $('#hShift').textContent = fmt(after);
+    var input = $('#hOutput');
+    var after = T.actual - cellTotal(row.v[hCur.h]) + num(input.value);
+    var valid = validOutput();
+    $('#hShift').textContent = valid ? fmt(after) : '—';
     var small = $('#hAch');
-    if (T.target) {
-      var p2 = Math.round((after / T.target) * 100);
-      small.textContent = p2 + '% of the day target';
-      small.dataset.state = achState(after, T.target);
-    } else {
-      small.textContent = 'no target set';
-      small.removeAttribute('data-state');
-    }
-    var err = $('#hErr');
-    if (read.bad) {
-      err.textContent = 'Enter pieces per carton, or clear the cartons.';
-      err.hidden = false;
-    } else {
-      err.hidden = true;
-    }
-    $('#hSave').disabled = read.bad;
-    $('#hSaveNext').disabled = read.bad;
+    small.textContent = valid && T.target ? Math.round(after / T.target * 100) + '% of the day target' : '';
+    if (valid && T.target) small.dataset.state = achState(after, T.target);
+    else small.removeAttribute('data-state');
+    $('#hErr').hidden = valid;
+    input.setAttribute('aria-invalid', valid ? 'false' : 'true');
+    $('#hSave').disabled = !valid;
+    $('#hSaveNext').disabled = !valid;
     $('#hSaveNext').hidden = hCur.i + 1 >= rep.rows.length;
-    $('#hClear').disabled = !before && !read.pairs.length;
+    $('#hClear').disabled = !hasEntry(row.v[hCur.h]) && input.value === '';
+  }
+
+  function jumpStage(j) {
+    if (j !== hCur.i && persistHour()) openHour(j, hCur.h);
   }
 
   function saveHour(advance) {
-    var read = readPairs();
-    if (read.bad) return;
-    var row = rep.rows[hCur.i];
-    if (!row) return;
-    if (read.pairs.length) row.v[hCur.h] = read.pairs;
-    else delete row.v[hCur.h];
-    save();
-    refresh();
+    if (!persistHour()) return;
     var next = hCur.i + 1;
     if (advance === true && rep.rows[next]) { openHour(next, hCur.h); return; }
     $('#hourDlg').close();
-    var label = hourLabel(hCur.h);
-    if (read.pairs.length && rep.rows[next]) {
-      toast('Saved ' + label + ' · ' + fmt(rowTotal(row)) + ' pcs on this operation', {
-        action: 'Next: ' + (rep.rows[next].stage || 'Operation ' + (next + 1)),
-        onAction: function () { openHour(next, hCur.h); }
-      });
-    } else {
-      toast(read.pairs.length ? 'Saved ' + label + ' · ' + fmt(rowTotal(row)) + ' pcs on this operation' : 'Cleared ' + label, { duration: 2200 });
-    }
+    toast('Saved ' + hourLabel(hCur.h), { duration: 1700 });
   }
 
   function clearHour() {
-    var row = rep.rows[hCur.i];
-    if (!row) return;
-    delete row.v[hCur.h];
-    hPairs = [{ c: '', q: '' }];
-    renderPairs();
-    save();
-    refresh();
+    $('#hOutput').value = '';
+    persistHour();
+    updateHourPreview();
+    renderStageStrip();
   }
 
   function stepHour(dir) {
     var hs = viewHours();
     var idx = hourIndex(hCur.h) + dir;
-    if (idx < 0 || idx >= hs.length || readPairs().bad) return;
-    // keep whatever is typed
-    var read = readPairs();
-    if (!read.bad) {
-      var row = rep.rows[hCur.i];
-      if (read.pairs.length) row.v[hCur.h] = read.pairs; else delete row.v[hCur.h];
-      save();
-      refresh();
-    }
-    openHour(hCur.i, hs[idx]);
+    if (idx >= 0 && idx < hs.length && persistHour()) openHour(hCur.i, hs[idx]);
   }
 
   /* ---------------- strip / meta ---------------- */
@@ -1318,14 +1235,12 @@
         var cells = {};
         viewHours().forEach(function (h) {
           var a = r.v && r.v[h];
-          cells[h] = a && a.length ? {
-            total: cellTotal(a),
-            pairs: a.map(function (p) { return [p[0] === '' ? '' : String(num(p[0])), String(num(p[1]))]; })
-          } : null;
+          cells[h] = hasEntry(a) ? { total: cellTotal(a) } : null;
         });
         return {
           no: i + 1,
           line: r.line,
+          pg: r.pg || rep.pg,
           stage: r.stage,
           worker: r.worker,
           target: num(r.target),
@@ -1390,7 +1305,7 @@
     push(['Break', snap.breakLabel]);
     if (snap.hours.length > snap.winCount) push(['* Kept entries outside the selected schedule are included in actual output.']);
     push(['Department', snap.dept || '', 'PG', snap.pg || '', 'Name', snap.name || '']);
-    push(['Actual pieces', snap.totals.actual, 'Day target', snap.totals.target,
+    push(['Actual output', snap.totals.actual, 'Day target', snap.totals.target,
       'Achievement', snap.totals.attain == null ? 'no target' : Math.round(snap.totals.attain * 100) + '%']);
     push([]);
     push(['Operation', 'Stage', 'Operator', 'Target / hour'].concat(
@@ -1406,20 +1321,6 @@
       snap.hours.map(function (h) { return snap.totals.perHour[h]; }),
       [snap.totals.actual, snap.totals.target || '', snap.totals.attain == null ? '' : Math.round(snap.totals.attain * 100)]
     ));
-    push([]);
-    push(['Entry detail']);
-    push(['Operation', 'Hour', 'Cartons', 'Pieces / carton', 'Pieces']);
-    snap.rows.forEach(function (r) {
-      snap.hours.forEach(function (h) {
-        var c = r.cells[h];
-        if (!c) return;
-        c.pairs.forEach(function (p) {
-          var cartons = p[0] === '' ? 1 : num(p[0]);
-          var pieces = num(p[1]);
-          push([operationName(r), snap.labels[h], cartons, pieces, cartons * pieces]);
-        });
-      });
-    });
     push([]);
     push(['Operation summary']);
     push(['Operation', 'Total', 'Target', 'Attainment %']);
@@ -1439,25 +1340,37 @@
 
   /* ---------------- print ---------------- */
   function preparePrint() {
-    var T = totals();
-    var ach = T.target ? Math.round((T.actual / T.target) * 100) : null;
-    var st = achState(T.actual, T.target);
-    var pace = paceInfo(T.actual, T.target);
+    var snap = snapshot();
     $('#phMeta').innerHTML = [
-      ['Date', rep.date ? fmtDate(rep.date, true) : '—'],
-      ['Hall', rep.hall || '—'],
-      ['Department', rep.dept || '—'],
-      ['PG', rep.pg || '—'],
-      ['Name', rep.name || '—'],
-      ['Break', curWin().label]
-    ].map(function (x) { return '<div><i>' + x[0] + '</i><b>' + esc(x[1]) + '</b></div>'; }).join('');
-
-    $('#printKpi').innerHTML =
-      '<div class="pk"><span>Actual</span><b>' + fmt(T.actual) + '</b></div>' +
-      '<div class="pk"><span>Day target</span><b>' + (T.target ? fmt(T.target) : '—') + '</b></div>' +
-      '<div class="pk pk-ach"><span>Achievement</span><b' + (st ? ' data-state="' + st + '"' : '') + '>' + (ach == null ? '—' : ach + '%') + '</b></div>' +
-      '<div class="pk"><span>Pace</span><b>' + esc(pace.text) + '</b></div>' +
-      '<div class="pk"><span>Operations</span><b>' + rep.rows.length + '</b></div>';
+      ['CARTON', ''], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
+    ].map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
+    var headers = ['Line', '#PG', 'Worker name', 'Operation', 'Target / hour'];
+    snap.hours.forEach(function (h, i) {
+      if (i === snap.breakIndex) headers.push('Break<br>' + esc(snap.breakLabel));
+      headers.push(esc(snap.labels[h]));
+    });
+    headers.push('Total');
+    var widths = [6, 5, 19, 12, 7];
+    snap.hours.forEach(function (h, i) { if (i === snap.breakIndex) widths.push(6); widths.push(5); });
+    widths.push(7);
+    var totalWidth = widths.reduce(function (sum, w) { return sum + w; }, 0);
+    var html = '<table class="paper-grid"><colgroup>' + widths.map(function (w) { return '<col style="width:' + (w * 100 / totalWidth) + '%">'; }).join('') + '</colgroup>' +
+      '<thead><tr>' + headers.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+    function td(value) { return '<td dir="auto">' + esc(value) + '</td>'; }
+    snap.rows.forEach(function (r) {
+      html += '<tr>' + td('#' + r.no + (r.line ? ' ' + r.line : '')) + td(r.pg) + td(r.worker) + td(r.stage) + td(r.target || '');
+      snap.hours.forEach(function (h, i) {
+        if (i === snap.breakIndex) html += '<td class="paper-break"></td>';
+        html += td(r.cells[h] ? fmt(r.cells[h].total) : '');
+      });
+      html += td(fmt(r.total)) + '</tr>';
+    });
+    html += '</tbody><tfoot><tr><th colspan="5">Total</th>';
+    snap.hours.forEach(function (h, i) {
+      if (i === snap.breakIndex) html += '<td class="paper-break"></td>';
+      html += td(fmt(snap.totals.perHour[h]));
+    });
+    $('#paperTable').innerHTML = html + td(fmt(snap.totals.actual)) + '</tr></tfoot></table>';
 
     $('#printNote').textContent = (extraHours().length ? '* Kept entries outside the selected schedule are included in actual output. ' : '') + 'Generated ' + new Date().toLocaleString('en-GB', {
       day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
@@ -1624,42 +1537,17 @@
       save();
       refresh();
       renderStageStrip();
-    });
-
-    $('#pairs').addEventListener('input', function (e) {
-      var el = e.target;
-      if (!el.classList.contains('pi')) return;
-      var box = el.closest('.pair');
-      var idx = +box.dataset.p;
-      var k = el.dataset.k;
-      var v = digits(el.value);
-      if (v !== el.value) el.value = v;
-      if (hPairs[idx]) hPairs[idx][k] = v;
       updateHourPreview();
     });
 
-    $('#pairs').addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      var inputs = $$('#pairs .pi');
-      var at = inputs.indexOf(e.target);
-      if (at > -1 && at < inputs.length - 1) { inputs[at + 1].focus(); return; }
-      saveHour();
+    $('#hOutput').addEventListener('input', function () {
+      // Convert Arabic numerals without silently rewriting punctuation or signs.
+      this.value = this.value.replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; })
+        .replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 1776; }).replace(/٫/g, '.');
+      updateHourPreview();
     });
-
-    $('#pairs').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-pdel]');
-      if (!b) return;
-      hPairs.splice(+b.dataset.pdel, 1);
-      if (!hPairs.length) hPairs.push({ c: '', q: '' });
-      renderPairs();
-    });
-
-    $('#addPair').addEventListener('click', function () {
-      hPairs.push({ c: '', q: '' });
-      renderPairs();
-      var inputs = $$('#pairs .pn input');
-      if (inputs.length) inputs[inputs.length - 2].focus();
+    $('#hOutput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveHour(hCur.i + 1 < rep.rows.length); }
     });
 
     $('#hSave').addEventListener('click', saveHour);

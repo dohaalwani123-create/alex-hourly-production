@@ -145,23 +145,23 @@ window.PDFBuilder = (function () {
     var BAD = rgb(0.702, 0.149, 0.118);
 
     var avail = PAGE_W - M * 2;
-    var ROW_H = 19;
-    var HEAD_H = 18;
+    var ROW_H = 38;
+    var HEAD_H = 24;
     var FOOT_Y = 22;
 
     /* column weights */
     var cols = [
-      { k: 'line', head: 'Operation', w: 0.062, align: 'left' },
-      { k: 'stage', head: 'Stage', w: 0.108, align: 'left' },
-      { k: 'worker', head: 'Operator', w: 0.128, align: 'left' },
-      { k: 'target', head: 'Target / hour', w: 0.068, align: 'center' }
+      { k: 'line', head: 'Line', w: 6, align: 'left' },
+      { k: 'pg', head: '#PG', w: 5, align: 'center' },
+      { k: 'worker', head: 'Worker name', w: 19, align: 'left' },
+      { k: 'stage', head: 'Operation', w: 12, align: 'left' },
+      { k: 'target', head: 'Target / hour', w: 7, align: 'center' }
     ];
     snap.hours.forEach(function (h, i) {
-      if (i === snap.breakIndex) cols.push({ k: 'brk', head: 'Break', w: 0.026, align: 'center', brk: true });
-      cols.push({ k: 'h:' + h, head: snap.labels[h], w: 0.0575, align: 'center', hour: h });
+      if (i === snap.breakIndex) cols.push({ k: 'brk', head: 'Break', w: 6, align: 'center', brk: true });
+      cols.push({ k: 'h:' + h, head: snap.labels[h], w: 5, align: 'center', hour: h });
     });
-    cols.push({ k: 'total', head: 'Total', w: 0.062, align: 'center' });
-    cols.push({ k: 'attain', head: 'Attain', w: 0.058, align: 'center' });
+    cols.push({ k: 'total', head: 'Total', w: 7, align: 'center' });
 
     var sumW = cols.reduce(function (s, c) { return s + c.w; }, 0);
     var x = M;
@@ -190,56 +190,17 @@ window.PDFBuilder = (function () {
       pageObjs.push(page);
       var y = PAGE_H - M;
 
-      if (pi === 0) {
-        /* brand */
-        T.draw(page, 'ALEX APPARELS', { x: M, y: y - 15, size: 15, font: bold, color: INK });
-        T.draw(page, 'HOURLY PRODUCTION REPORT', { x: M, y: y - 26, size: 6.8, font: bold, color: MUTED });
-        /* meta, right aligned */
-        var items = [
-          ['Date', snap.dateLabel],
-          ['Hall', snap.hall || '—'],
-          ['Department', snap.dept || '—'],
-          ['PG', snap.pg || '—'],
-          ['Name', snap.name || '—'],
-          ['Break', snap.breakLabel || '—']
-        ];
-        var cw = 96;
-        var totalW = cw * items.length;
-        var mx = M + avail - totalW;
-        items.forEach(function (it, i2) {
-          var bx = mx + i2 * cw;
-          T.draw(page, it[0].toUpperCase(), { x: bx, y: y - 9, size: 5.6, font: bold, color: MUTED, w: cw - 6, align: 'right' });
-          T.draw(page, it[1], { x: bx, y: y - 20, size: 8.4, font: bold, color: INK, w: cw - 6, align: 'right', maxW: cw - 6 });
-        });
-
-        y -= 32;
-        page.drawLine({ start: { x: M, y: y }, end: { x: M + avail, y: y }, thickness: 1.1, color: INK });
-        y -= 12;
-
-        /* KPI strip */
-        var kpis = [
-          ['Actual pieces', snap.totals.actual.toLocaleString('en-US')],
-          ['Day target', snap.totals.target ? snap.totals.target.toLocaleString('en-US') : '—'],
-          ['Achievement', snap.totals.attain == null ? '—' : Math.round(snap.totals.attain * 100) + '%'],
-          ['Remaining', snap.totals.target ? Math.max(0, snap.totals.target - snap.totals.actual).toLocaleString('en-US') : '—'],
-          ['Pace', snap.pace ? snap.pace.text : '—']
-        ];
-        var kw = avail / kpis.length;
-        kpis.forEach(function (k, i3) {
-          var bx2 = M + i3 * kw;
-          page.drawRectangle({
-            x: bx2, y: y - 30, width: kw - 6, height: 30,
-            borderColor: LINE, borderWidth: 0.7, color: rgb(0.98, 0.985, 0.99)
-          });
-          T.draw(page, k[0].toUpperCase(), { x: bx2 + 6, y: y - 11, size: 5.6, font: bold, color: MUTED, w: kw - 16 });
-          T.draw(page, k[1], { x: bx2 + 6, y: y - 25, size: 11.5, font: bold, color: INK, w: kw - 16, maxW: kw - 18 });
-        });
-        y -= 42;
-      } else {
-        T.draw(page, 'ALEX APPARELS · Hourly Production Report', { x: M, y: y - 12, size: 8, font: bold, color: MUTED });
-        T.draw(page, (snap.hall || '') + ' · ' + snap.dateLabel, { x: M, y: y - 12, size: 8, font: bold, color: MUTED, w: avail, align: 'right' });
-        y -= 24;
-      }
+      T.draw(page, 'ALEX APPARELS', { x: M, y: y - 15, size: 15, font: bold, color: INK });
+      T.draw(page, 'HOURLY PRODUCTION REPORT', { x: M, y: y - 26, size: 6.8, font: bold, color: MUTED });
+      var items = [['CARTON', ''], ['HALL', snap.hall], ['NAME', snap.name], ['DATE', snap.dateLabel]];
+      var cw = (avail - 195) / items.length;
+      items.forEach(function (it, i) {
+        var bx = M + avail - (items.length - i) * cw;
+        page.drawRectangle({ x: bx, y: y - 29, width: cw, height: 28, borderColor: LINE, borderWidth: 0.6 });
+        T.draw(page, it[0], { x: bx, y: y - (i ? 9 : 16), size: i ? 6 : 9, font: bold, color: MUTED, w: cw - 6, align: 'center' });
+        T.draw(page, it[1] || '', { x: bx, y: y - 21, size: 9, font: bold, color: INK, w: cw - 6, align: 'center', maxW: cw - 6 });
+      });
+      y -= 36;
 
       /* table header */
       page.drawRectangle({ x: M, y: y - HEAD_H, width: avail, height: HEAD_H, color: HEAD_BG });
@@ -248,13 +209,14 @@ window.PDFBuilder = (function () {
         var isHour = !!c.hour;
         T.draw(page, c.head, {
           x: c.x + (c.align === 'left' ? 4 : 0),
-          y: y - HEAD_H + 6,
+          y: y - HEAD_H + (c.brk ? 14 : 9),
           size: isHour ? 7 : 6.6,
           font: bold,
           color: rgb(1, 1, 1),
           w: c.align === 'left' ? c.px - 6 : c.px,
           align: c.align
         });
+        if (c.brk) T.draw(page, snap.breakLabel, { x: c.x, y: y - HEAD_H + 5, size: 5.6, font: regular, color: rgb(1, 1, 1), w: c.px, align: 'center', maxW: c.px - 2 });
       });
       var tableTop = y;
       y -= HEAD_H;
@@ -271,48 +233,41 @@ window.PDFBuilder = (function () {
           page.drawRectangle({ x: M, y: ry, width: avail, height: ROW_H, color: STRIPE });
         }
         cols.forEach(function (c) {
+          if (c.brk) page.drawRectangle({ x: c.x, y: ry, width: c.px, height: ROW_H, color: STRIPE });
           var text = '';
           var color = INK;
           var f = regular;
           if (c.k === 'line') text = '#' + r.no + (r.line ? ' ' + r.line : '');
+          else if (c.k === 'pg') text = r.pg || '';
           else if (c.k === 'stage') text = r.stage || '';
           else if (c.k === 'worker') text = r.worker || '';
           else if (c.k === 'target') text = r.target ? r.target.toLocaleString('en-US') : '';
           else if (c.k === 'total') { text = r.total ? r.total.toLocaleString('en-US') : '0'; f = bold; }
-          else if (c.k === 'attain') {
-            if (r.attain == null) text = '—';
-            else {
-              text = Math.round(r.attain * 100) + '%';
-              color = r.attain >= 1 ? GOOD : r.attain >= 0.8 ? WARN : BAD;
-              f = bold;
-            }
-          } else if (c.hour) {
+           else if (c.hour) {
             var cell = r.cells[c.hour];
             text = cell ? cell.total.toLocaleString('en-US') : '';
             if (!cell) color = rgb(0.7, 0.73, 0.76);
           }
           if (!text) return;
-          var isSmall = c.hour;
-          T.draw(page, text, {
-            x: c.x + (c.align === 'left' ? 4 : 0),
-            y: ry + 6,
-            size: isSmall ? 7.6 : 7.6,
-            font: c.align === 'left' ? regular : regular,
-            color: color,
-            w: c.align === 'left' ? c.px - 6 : c.px,
-            align: c.align,
-            maxW: c.px - 4
-          });
-          /* cartons × pieces under the number */
-          if (c.hour && r.cells[c.hour] && r.cells[c.hour].pairs.length) {
-            var det = r.cells[c.hour].pairs.map(function (p) {
-              return (p[0] === '' ? '1' : p[0]) + '×' + p[1];
-            }).join(' + ');
-            T.draw(page, det, {
-              x: c.x, y: ry + 2.2, size: 5, font: regular, color: MUTED,
-              w: c.px, align: 'center', maxW: c.px - 2
+          var size = 8.2, max = c.px - 8;
+          var lines = [text];
+          if (c.k === 'worker' || c.k === 'stage' || c.k === 'line' || c.k === 'pg') {
+            lines = [];
+            var pending = '';
+            text.trim().split(/\s+/).forEach(function (word) {
+              var trial = pending ? pending + ' ' + word : word;
+              if (pending && T.measure(trial, f, size) > max) { lines.push(pending); pending = word; }
+              else pending = trial;
             });
+            if (pending) lines.push(pending);
+            if (lines.length > 3) { lines = [text]; size = Math.max(4.5, size * max / T.measure(text, f, size)); }
           }
+          lines.forEach(function (line, li) {
+            T.draw(page, line, { x: c.x + (c.align === 'left' ? 4 : 0),
+              y: ry + ROW_H / 2 - 3 + (lines.length - 1) * 5 - li * 10,
+              size: size, font: f, color: color, w: c.align === 'left' ? max : c.px,
+              align: c.k === 'worker' && AR.test(line.charAt(0)) ? 'right' : c.align, maxW: max });
+          });
         });
         /* grid line */
         page.drawLine({ start: { x: M, y: ry }, end: { x: M + avail, y: ry }, thickness: 0.5, color: LINE });
@@ -328,11 +283,10 @@ window.PDFBuilder = (function () {
         if (c.k === 'line') text = 'TOTAL';
         else if (c.hour) text = snap.totals.perHour[c.hour] ? snap.totals.perHour[c.hour].toLocaleString('en-US') : '0';
         else if (c.k === 'total') text = snap.totals.actual.toLocaleString('en-US');
-        else if (c.k === 'attain') text = snap.totals.attain == null ? '—' : Math.round(snap.totals.attain * 100) + '%';
         if (!text) return;
         T.draw(page, text, {
           x: c.x + (c.align === 'left' ? 4 : 0),
-          y: ty + 6,
+          y: ty + ROW_H / 2 - 3,
           size: c.k === 'line' ? 6.6 : 7.6,
           font: bold,
           color: INK,
@@ -370,6 +324,7 @@ window.PDFBuilder = (function () {
       var gen = snap.generatedAt || new Date();
       var gtxt = 'Generated ' + gen.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
         ' ' + gen.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      if (snap.hours.length > snap.winCount) T.draw(page, '* Saved output outside the selected schedule is included in the total.', { x: M, y: FOOT_Y + 13, size: 6.4, font: regular, color: MUTED });
       T.draw(page, gtxt, { x: M, y: FOOT_Y, size: 6.4, font: regular, color: MUTED });
       T.draw(page, 'Alex Apparels · Hourly production', { x: M, y: FOOT_Y, size: 6.4, font: regular, color: MUTED, w: avail, align: 'center' });
       T.draw(page, 'Page ' + (pi + 1) + ' of ' + pages.length, { x: M, y: FOOT_Y, size: 6.4, font: regular, color: MUTED, w: avail, align: 'right' });
