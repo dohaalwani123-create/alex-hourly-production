@@ -10,9 +10,9 @@
 
   /* Shift shape lives here: the day starts at SHIFT_START_MIN, runs WORK_HOURS
      working hours, and one hour is taken off at the chosen break window.
-     Moving the start to 7:30 later is a one-line change to SHIFT_START_MIN. */
-  var SHIFT_START_MIN = 8 * 60 + 30;
-  var WORK_HOURS = 9;
+     The clock labels record the start of each hour. */
+  var SHIFT_START_MIN = 7 * 60 + 30;
+  var WORK_HOURS = 10;
   var BREAK_MIN = 60;
   var BREAKS = [
     { id: 'b1230', start: 12 * 60 + 30 },
