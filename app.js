@@ -6,13 +6,167 @@
 
   /* ---------------- constants ---------------- */
   var DB = 'alexReport_v2';
-  var HOURS = ['8.30', '9.30', '10.30', '11.30', '12.30', '2.30', '3.30', '4.30', '5.30'];
-  var HLBL = { '8.30': '8:30', '9.30': '9:30', '10.30': '10:30', '11.30': '11:30', '12.30': '12:30', '2.30': '2:30', '3.30': '3:30', '4.30': '4:30', '5.30': '5:30' };
-  var HSHT = { '8.30': '8', '9.30': '9', '10.30': '10', '11.30': '11', '12.30': '12', '2.30': '2', '3.30': '3', '4.30': '4', '5.30': '5' };
-  var HCLOCK = { '8.30': [8, 30], '9.30': [9, 30], '10.30': [10, 30], '11.30': [11, 30], '12.30': [12, 30], '2.30': [14, 30], '3.30': [15, 30], '4.30': [16, 30], '5.30': [17, 30] };
-  var BREAK_AT = '12.30';
-  var SHIFT_START = 8 * 60 + 30;
-  var SHIFT_END = 17 * 60 + 30;
+  var STAGE_DB = 'alexStages_v1';
+
+  /* Shift shape lives here: the day starts at SHIFT_START_MIN, runs WORK_HOURS
+     working hours, and one hour is taken off at the chosen break window.
+     Moving the start to 7:30 later is a one-line change to SHIFT_START_MIN. */
+  var SHIFT_START_MIN = 8 * 60 + 30;
+  var WORK_HOURS = 9;
+  var BREAK_MIN = 60;
+  var BREAKS = [
+    { id: 'b1230', start: 12 * 60 + 30 },
+    { id: 'b1130', start: 11 * 60 + 30 }
+  ];
+  var DEFAULT_BREAK = 'b1230';
+  var WIN_CACHE = {};
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* an hour key is the clock hour the hour starts, e.g. 8:30 -> '8.30'.
+     Saved reports from earlier versions already use exactly this shape. */
+  function hourKey(min) {
+    var h = Math.floor(min / 60) % 24, m = min % 60;
+    return (((h + 11) % 12) + 1) + '.' + pad2(m);
+  }
+  function hourLabel(k) {
+    var p = String(k).split('.');
+    return p[0] + ':' + (p[1] || '00');
+  }
+  function hourShort(k) { return String(k).split('.')[0]; }
+  function hourMin(k) {
+    var p = String(k).split('.');
+    var h = parseInt(p[0], 10);
+    if (!isFinite(h)) return 0;
+    if (h < 7) h += 12;
+    return h * 60 + (parseInt(p[1], 10) || 0);
+  }
+  function breakById(id) {
+    for (var i = 0; i < BREAKS.length; i++) if (BREAKS[i].id === id) return BREAKS[i];
+    return null;
+  }
+  function windowFor(id) {
+    var b = breakById(id) || BREAKS[0];
+    if (WIN_CACHE[b.id]) return WIN_CACHE[b.id];
+    var hours = [], m = SHIFT_START_MIN, after = 0;
+    while (hours.length < WORK_HOURS) {
+      if (m === b.start) { m += BREAK_MIN; continue; }
+      hours.push(hourKey(m));
+      if (m < b.start) after++;
+      m += 60;
+    }
+    var w = {
+      id: b.id,
+      hours: hours,
+      breakAfter: after,
+      from: hourLabel(hourKey(b.start)),
+      to: hourLabel(hourKey(b.start + BREAK_MIN)),
+      label: hourLabel(hourKey(b.start)) + ' – ' + hourLabel(hourKey(b.start + BREAK_MIN)),
+      startLabel: hourLabel(hourKey(SHIFT_START_MIN)),
+      endLabel: hourLabel(hourKey(hourMin(hours[hours.length - 1]) + 60))
+    };
+    WIN_CACHE[b.id] = w;
+    return w;
+  }
+
+  /* ---------------- stage list ---------------- */
+  var STAGE_GROUPS = [
+    { id: 'sewing', ar: 'الخياطة', en: 'Sewing' },
+    { id: 'ironing', ar: 'الكي', en: 'Ironing' },
+    { id: 'helper', ar: 'مساعدين', en: 'Helper' },
+    { id: 'quality', ar: 'الجودة', en: 'Quality' },
+    { id: 'packing', ar: 'الباكينج', en: 'Packing' },
+    { id: 'heat', ar: 'هيت سيل', en: 'Heat seal' },
+    { id: 'mine', ar: 'مراحلي', en: 'My stages' }
+  ];
+  var STAGES = [
+    { id: 's_plain', g: 'sewing', ar: 'خياطة عادي', en: 'Plain sewing' },
+    { id: 's_side', g: 'sewing', ar: 'سد جمب', en: 'Side seam' },
+    { id: 's_shoulder', g: 'sewing', ar: 'كتف', en: 'Shoulder' },
+    { id: 's_waist', g: 'sewing', ar: 'وسط / حزام', en: 'Waistband' },
+    { id: 's_sleeve', g: 'sewing', ar: 'كم', en: 'Sleeves' },
+    { id: 's_neck', g: 'sewing', ar: 'رقبة', en: 'Neck' },
+    { id: 's_zip', g: 'sewing', ar: 'سوستة', en: 'Zipper' },
+    { id: 's_holes', g: 'sewing', ar: 'عراوي', en: 'Buttonholes' },
+    { id: 's_buttons', g: 'sewing', ar: 'أزرار', en: 'Buttons' },
+    { id: 's_emb', g: 'sewing', ar: 'تطريز', en: 'Embroidery' },
+    { id: 's_print', g: 'sewing', ar: 'طباعة', en: 'Printing' },
+    { id: 's_wash', g: 'sewing', ar: 'غسيل', en: 'Washing' },
+    { id: 's_iron', g: 'ironing', ar: 'كي', en: 'Ironing' },
+    { id: 's_helper', g: 'helper', ar: 'هيلبر', en: 'Helper' },
+    { id: 's_qc', g: 'quality', ar: 'QC', en: 'Quality check' },
+    { id: 's_qa', g: 'quality', ar: 'QA', en: 'Quality assurance' },
+    { id: 's_pack', g: 'packing', ar: 'باكينج', en: 'Packing' },
+    { id: 's_fold', g: 'packing', ar: 'طي', en: 'Folding' },
+    { id: 's_tag', g: 'packing', ar: 'تاج', en: 'Tagging' },
+    { id: 's_bag', g: 'packing', ar: 'أكياس', en: 'Bagging' },
+    { id: 's_carton', g: 'packing', ar: 'كراتين', en: 'Cartoning' },
+    { id: 's_heat', g: 'heat', ar: 'هيت سيل', en: 'Heat seal' }
+  ];
+  var stageState = { custom: [], use: {}, last: '' };
+
+  function allStages() {
+    var out = STAGES.slice();
+    stageState.custom.forEach(function (s) {
+      out.push({ id: s.id, g: 'mine', ar: s.ar, en: s.en || '', custom: true });
+    });
+    return out;
+  }
+  function stageById(id) {
+    var a = allStages();
+    for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i];
+    return null;
+  }
+  function stageByText(txt) {
+    if (!txt) return null;
+    var a = allStages();
+    for (var i = 0; i < a.length; i++) if (a[i].ar === txt) return a[i];
+    return null;
+  }
+  function loadStages() {
+    try {
+      var raw = localStorage.getItem(STAGE_DB);
+      var p = raw ? JSON.parse(raw) : null;
+      if (p && typeof p === 'object') {
+        stageState.custom = Array.isArray(p.custom) ? p.custom.filter(function (s) {
+          return s && typeof s.ar === 'string' && s.ar;
+        }).map(function (s, i) {
+          return { id: String(s.id || ('c' + i + 'x')), ar: String(s.ar), en: s.en ? String(s.en) : '' };
+        }) : [];
+        stageState.use = p.use && typeof p.use === 'object' && !Array.isArray(p.use) ? p.use : {};
+        stageState.last = typeof p.last === 'string' ? p.last : '';
+      }
+    } catch (e) {
+      stageState = { custom: [], use: {}, last: '' };
+    }
+  }
+  function saveStages() {
+    try { localStorage.setItem(STAGE_DB, JSON.stringify(stageState)); } catch (e) {}
+  }
+
+  /* hours on screen: the chosen window first, then any hour that still holds
+     numbers from the other break window, so nothing entered is ever dropped */
+  function curWin() { return windowFor(rep && rep.break); }
+  function winHours() { return curWin().hours; }
+  function isExtraHour(h) { return winHours().indexOf(h) < 0; }
+  function extraHours() {
+    var w = winHours(), seen = {}, out = [];
+    var rows = (rep && rep.rows) || [];
+    for (var i = 0; i < rows.length; i++) {
+      var v = (rows[i] && rows[i].v) || {};
+      for (var k in v) {
+        if (Object.prototype.hasOwnProperty.call(v, k) && w.indexOf(k) < 0 && !seen[k]) { seen[k] = 1; out.push(k); }
+      }
+    }
+    out.sort(function (a, b) { return hourMin(a) - hourMin(b); });
+    return out;
+  }
+  function viewHours() { return winHours().concat(extraHours()); }
+  function labelsMap(short) {
+    var m = {};
+    viewHours().forEach(function (h) { m[h] = short ? hourShort(h) : hourLabel(h) + (isExtraHour(h) ? '*' : ''); });
+    return m;
+  }
 
   /* ---------------- tiny helpers ---------------- */
   var NF = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -33,7 +187,6 @@
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
   function fmt(n) { return NF.format(Math.round(num(n) * 100) / 100); }
   function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }
-  function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
   function parseISO(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
@@ -72,11 +225,12 @@
     return s;
   }
   function rowTotal(r) {
+    var v = (r && r.v) || {};
     var s = 0;
-    for (var i = 0; i < HOURS.length; i++) s += cellTotal(r.v && r.v[HOURS[i]]);
+    for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k)) s += cellTotal(v[k]);
     return s;
   }
-  function rowTarget(r) { return num(r.target) * HOURS.length; }
+  function rowTarget(r) { return num(r.target) * winHours().length; }
 
   function blankReport(date, hall) {
     return { date: date, hall: hall, dept: 'CARTON', pg: '', name: '', rows: [blankRow()] };
@@ -107,12 +261,14 @@
     ['dept', 'pg', 'name', 'hall', 'date'].forEach(function (f) {
       r[f] = r[f] == null ? '' : String(r[f]);
     });
+    /* reports saved before the break was a choice open on the default window */
+    r.break = breakById(r.break) ? r.break : DEFAULT_BREAK;
     return r;
   }
 
   function hasContent(r) {
     if (!r) return false;
-    if (r.name || r.pg) return true;
+    if (r.name || r.pg || (r.break && r.break !== DEFAULT_BREAK)) return true;
     if (r.dept && r.dept !== 'CARTON') return true;
     return r.rows.some(function (row) {
       return !!(row.line || row.stage || row.worker || row.target) || rowTotal(row) > 0;
@@ -235,20 +391,22 @@
   /* ---------------- hour helpers ---------------- */
   function rowLabel(r, i) {
     var bits = [];
-    if (r.line) bits.push('Line ' + r.line);
+    bits.push('#' + (i + 1));
+    if (r.line) bits.push(r.line);
     if (r.stage) bits.push(r.stage);
     if (r.worker) bits.push(r.worker);
-    return bits.length ? bits.join(' · ') : 'Line ' + (i + 1);
+    return bits.length ? bits.join(' · ') : 'Operation ' + (i + 1);
   }
 
   function totals() {
     var a = 0, t = 0, perHour = {}, perHourTarget = 0;
-    HOURS.forEach(function (h) { perHour[h] = 0; });
+    var hs = viewHours();
+    hs.forEach(function (h) { perHour[h] = 0; });
     rep.rows.forEach(function (r) {
       a += rowTotal(r);
       t += rowTarget(r);
       perHourTarget += num(r.target);
-      HOURS.forEach(function (h) { perHour[h] += cellTotal(r.v && r.v[h]); });
+      hs.forEach(function (h) { perHour[h] += cellTotal(r.v && r.v[h]); });
     });
     return { actual: a, target: t, perHour: perHour, perHourTarget: perHourTarget };
   }
@@ -265,16 +423,13 @@
     var now = new Date();
     var mins = now.getHours() * 60 + now.getMinutes();
     if (!target) return { text: '—', state: '', hint: '' };
-    if (mins < SHIFT_START) return { text: 'Shift not started', state: '', hint: '' };
+    if (mins < SHIFT_START_MIN) return { text: 'Shift not started', state: '', hint: '' };
+    var hs = winHours();
     var elapsed = 0;
-    HOURS.forEach(function (h) {
-      var c = HCLOCK[h];
-      var end = c[0] * 60 + c[1] + 60;
-      if (mins >= end) elapsed++;
-    });
-    if (mins >= SHIFT_END) return { text: 'Shift complete', state: '', hint: '' };
+    hs.forEach(function (h) { if (mins >= hourMin(h) + 60) elapsed++; });
+    if (mins >= hourMin(hs[hs.length - 1]) + 60) return { text: 'Shift complete', state: '', hint: '' };
     if (!elapsed) return { text: '1st hour', state: '', hint: '' };
-    var expected = (target / HOURS.length) * elapsed;
+    var expected = (target / hs.length) * elapsed;
     var diff = Math.round(actual - expected);
     if (!diff) return { text: 'On pace', state: 'good', hint: '' };
     return {
@@ -315,14 +470,124 @@
     return parts[0] + ' +' + (parts.length - 1);
   }
 
-  /* ---------------- view: line cards ---------------- */
-  function renderCards() {
+  /* ---------------- view: operation rows ---------------- */
+  var compactPref = null;   /* null = not chosen yet */
+  var openRows = {};
+
+  function loadView() {
+    try {
+      var raw = localStorage.getItem('alexView_v1');
+      var p = raw ? JSON.parse(raw) : null;
+      compactPref = p && typeof p.compact === 'boolean' ? p.compact : null;
+    } catch (e) { compactPref = null; }
+  }
+  function saveView() {
+    try { localStorage.setItem('alexView_v1', JSON.stringify({ compact: !!wantCompact() })); } catch (e) {}
+  }
+  function wantCompact() {
+    if (compactPref === null) return rep.rows.length > 10;
+    return compactPref;
+  }
+  function setCompact(on) {
+    compactPref = !!on;
+    saveView();
+    renderCards();
+    var vt = $('#viewToggle');
+    if (vt) vt.textContent = wantCompact() ? 'Cards' : 'Compact';
+  }
+
+  function renderCompact() {
+    var w = curWin();
+    var hs = viewHours();
+    var brk = w.breakAfter;
     var html = rep.rows.map(function (r, i) {
-      var hours = HOURS.map(function (h) {
+      var open = !!openRows[i];
+      var hours = open ? hs.map(function (h, j) {
         var arr = r.v && r.v[h];
         var has = !!(arr && arr.length);
-        return '<button type="button" class="hr" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
-          '<span class="hr-t">' + HLBL[h] + '</span>' +
+        var ex = isExtraHour(h);
+        return (j === brk ? '<span class="brk-slot"><i></i><b>' + esc(w.label) + ' break</b><i></i></span>' : '') +
+          '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
+          '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
+          '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
+          '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
+          '<span class="hr-b"></span></button>';
+      }).join('') : '';
+      return '<article class="line line-c" data-i="' + i + '" data-open="' + (open ? 1 : 0) + '">' +
+        '<div class="lc-main">' +
+          '<button type="button" class="line-no" data-toggle="' + i + '" aria-expanded="' + open + '" aria-label="Show hours for operation ' + (i + 1) + '">' + pad2(i + 1) + '</button>' +
+          stageBtn(r, i, true) +
+          '<label class="lc-target"><span>Target</span><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="0" value="' + esc(r.target) + '"></label>' +
+          '<b class="lc-total" data-rowtotal>' + fmt(rowTotal(r)) + '</b>' +
+          '<button type="button" class="icon-btn lc-del" data-del="' + i + '" aria-label="Delete operation ' + (i + 1) + '">' +
+            '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="lc-detail"' + (open ? '' : ' hidden') + '>' +
+          '<div class="lc-name">' +
+            '<input class="f-line" data-i="' + i + '" data-f="line" dir="auto" placeholder="Operation" aria-label="Operation name" value="' + esc(r.line) + '">' +
+            '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
+          '</div>' +
+          '<div class="hours">' + hours + '</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+    $('#cards').innerHTML = html;
+    $('#lineCount').textContent = rep.rows.length;
+  }
+
+  function jumpTo(q) {
+    q = String(q || '').trim();
+    if (!q || !rep) return;
+    var idx = -1;
+    if (/^\d+$/.test(q)) {
+      var n = parseInt(q, 10);
+      if (n >= 1 && n <= rep.rows.length) idx = n - 1;
+    }
+    if (idx < 0) {
+      for (var i = 0; i < rep.rows.length; i++) {
+        var r = rep.rows[i];
+        if ((r.stage && r.stage.indexOf(q) > -1) || (r.line && r.line.toLowerCase().indexOf(q.toLowerCase()) > -1)) { idx = i; break; }
+      }
+    }
+    if (idx < 0) { toast('No operation found'); return; }
+    if (wantCompact()) { openRows = {}; openRows[idx] = true; renderCards(); }
+    var card = $('#cards .line[data-i="' + idx + '"]');
+    if (card) {
+      if (card.scrollIntoView) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      card.classList.add('flash');
+      setTimeout(function () { card.classList.remove('flash'); }, 1400);
+    }
+    var tr = $('#gridBody tr[data-i="' + idx + '"]');
+    if (tr && tr.scrollIntoView) tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  function stageBtn(r, i, compact) {
+    var s = r.stage ? stageByText(r.stage) : null;
+    var main = r.stage || 'Choose stage';
+    var sub = s && s.en ? s.en : '';
+    return '<button type="button" class="stage-btn' + (r.stage ? '' : ' is-empty') + '" data-stage="' + i +
+      '" title="' + esc(r.stage || 'No stage yet') + '" aria-label="Stage: ' + esc(r.stage || 'none') + '">' +
+      '<span class="st-ar" dir="auto">' + esc(main) + '</span>' +
+      (sub ? '<span class="st-en">' + esc(sub) + '</span>' : '') +
+      '</button>';
+  }
+
+  function renderCards() {
+    $('#viewToggle').textContent = wantCompact() ? 'Cards' : 'Compact';
+    if (wantCompact()) { renderCompact(); return; }
+    var w = curWin();
+    var hs = viewHours();
+    var brk = w.breakAfter;
+    var html = rep.rows.map(function (r, i) {
+      var hours = hs.map(function (h, j) {
+        var arr = r.v && r.v[h];
+        var has = !!(arr && arr.length);
+        var ex = isExtraHour(h);
+        return (j === brk ? '<span class="brk-slot"><i></i><b>' + esc(w.label) + ' break</b><i></i></span>' : '') +
+          '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '"' +
+          (ex ? ' title="Kept from the other break window"' : '') + '>' +
+          '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
           '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button>';
@@ -331,19 +596,18 @@
       return '<article class="line" data-i="' + i + '">' +
         '<div class="line-top">' +
           '<span class="line-no">' + pad2(i + 1) + '</span>' +
-          '<input class="f-line" data-i="' + i + '" data-f="line" dir="auto" placeholder="Line" aria-label="Line name" value="' + esc(r.line) + '">' +
+          '<input class="f-line" data-i="' + i + '" data-f="line" dir="auto" placeholder="Operation" aria-label="Operation name" value="' + esc(r.line) + '">' +
           '<span class="line-total"><b data-rowtotal>' + fmt(rowTotal(r)) + '</b><small data-rowtarget>' + (num(r.target) ? 'of ' + fmt(rowTarget(r)) : 'no target') + '</small></span>' +
-          '<button type="button" class="icon-btn" data-del="' + i + '" aria-label="Delete line ' + (i + 1) + '">' +
+          '<button type="button" class="icon-btn" data-del="' + i + '" aria-label="Delete operation ' + (i + 1) + '">' +
             '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
           '</button>' +
         '</div>' +
         '<div class="line-fields">' +
-          '<label class="fld"><span>Stage</span><input data-i="' + i + '" data-f="stage" dir="auto" placeholder="Stage" value="' + esc(r.stage) + '"></label>' +
+          '<div class="fld fld-stage"><span>Stage</span>' + stageBtn(r, i, false) + '</div>' +
           '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
           '<label class="fld"><span>Target / h</span><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="0" value="' + esc(r.target) + '"></label>' +
         '</div>' +
         '<div class="hours">' + hours + '</div>' +
-        '<div class="break-note">1:30 – 2:30 break</div>' +
       '</article>';
     }).join('');
     $('#cards').innerHTML = html;
@@ -353,53 +617,60 @@
   /* ---------------- view: table ---------------- */
   function renderGrid() {
     var table = $('#grid');
-    if (!table.querySelector('colgroup')) {
-      var cg = document.createElement('colgroup');
-      var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-target">';
-      HOURS.forEach(function (h, i) { cols += (i === 5 ? '<col class="c-break">' : '') + '<col class="c-hour">'; });
-      cols += '<col class="c-total"><col class="c-ach"><col class="c-x">';
-      cg.innerHTML = cols;
-      table.insertBefore(cg, table.firstChild);
-    }
+    var w = curWin();
+    var hs = viewHours();
+    var brk = w.breakAfter;
 
-    var head = '<tr><th class="c-line">Line</th><th>Stage</th><th>Operator</th><th>Target<br>/ hour</th>';
-    HOURS.forEach(function (h, i) {
-      if (i === 5) head += '<th class="c-break">Break</th>';
-      head += '<th class="c-h">' + HLBL[h] + '</th>';
+    var old = table.querySelector('colgroup');
+    if (old) table.removeChild(old);
+    var cg = document.createElement('colgroup');
+    var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-target">';
+    hs.forEach(function (h, i) {
+      if (i === brk) cols += '<col class="c-break">';
+      cols += '<col class="c-hour' + (isExtraHour(h) ? ' c-extra' : '') + '">';
+    });
+    cols += '<col class="c-total"><col class="c-ach"><col class="c-x">';
+    cg.innerHTML = cols;
+    table.insertBefore(cg, table.firstChild);
+
+    var head = '<tr><th class="c-line">Operation</th><th>Stage</th><th>Operator</th><th>Target<br>/ hour</th>';
+    hs.forEach(function (h, i) {
+      if (i === brk) head += '<th class="c-break" title="Break ' + esc(w.label) + '">Break</th>';
+      head += '<th class="c-h' + (isExtraHour(h) ? ' c-extra' : '') + '">' + hourLabel(h) + (isExtraHour(h) ? '*' : '') + '</th>';
     });
     head += '<th>Total</th><th>Attain</th><th class="c-x"></th></tr>';
     $('#gridHead').innerHTML = head;
 
     var body = rep.rows.map(function (r, i) {
       var cells = '';
-      HOURS.forEach(function (h, j) {
-        if (j === 5) cells += '<td class="c-break"></td>';
+      hs.forEach(function (h, j) {
+        if (j === brk) cells += '<td class="c-break"></td>';
         var arr = r.v && r.v[h];
         var has = !!(arr && arr.length);
-        cells += '<td class="c-num"><button type="button" class="hr" data-view="grid" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
-          '<span class="hr-t">' + HLBL[h] + '</span>' +
+        cells += '<td class="c-num' + (isExtraHour(h) ? ' c-extra' : '') + '"><button type="button" class="hr" data-view="grid" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
+          '<span class="hr-t">' + hourLabel(h) + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '') + '</span>' +
           '<span class="hr-d">' + (has ? esc(detailText(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button></td>';
       });
       return '<tr data-i="' + i + '">' +
-        '<td class="c-line"><input data-i="' + i + '" data-f="line" dir="auto" placeholder="—" aria-label="Line name" value="' + esc(r.line) + '"></td>' +
-        '<td><input data-i="' + i + '" data-f="stage" dir="auto" placeholder="—" aria-label="Stage" value="' + esc(r.stage) + '"></td>' +
+        '<td class="c-line op-grid"><span class="op-no">' + (i + 1) + '</span><input data-i="' + i + '" data-f="line" dir="auto" placeholder="—" aria-label="Operation name" value="' + esc(r.line) + '"></td>' +
+        '<td class="c-stage-td">' + stageBtn(r, i, true) + '</td>' +
         '<td><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="—" aria-label="Operator" value="' + esc(r.worker) + '"></td>' +
         '<td><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="—" aria-label="Target per hour" value="' + esc(r.target) + '"></td>' +
         cells +
         '<td class="c-t" data-rowtotal>' + fmt(rowTotal(r)) + '</td>' +
         '<td class="c-t" data-rowattain></td>' +
-        '<td class="c-x"><button type="button" class="icon-btn" data-del="' + i + '" aria-label="Delete line ' + (i + 1) + '">' +
+        '<td class="c-x"><button type="button" class="icon-btn" data-del="' + i + '" aria-label="Delete operation ' + (i + 1) + '">' +
           '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
         '</button></td></tr>';
     }).join('');
     $('#gridBody').innerHTML = body;
 
     var foot = '<tr><th class="c-line">Total</th><td colspan="3"></td>';
-    HOURS.forEach(function (h, j) {
-      if (j === 5) foot += '<td class="c-break"></td>';
-      foot += '<td data-hsum="' + h + '">0</td>';
+    hs.forEach(function (h, j) {
+      if (j === brk) foot += '<td class="c-break"></td>';
+      foot += '<td' + (isExtraHour(h) ? ' class="c-extra"' : '') + ' data-hsum="' + h + '">0</td>';
     });
     foot += '<td data-sum>0</td><td data-attain></td><td class="c-x"></td></tr>';
     $('#gridFoot').innerHTML = foot;
@@ -407,11 +678,12 @@
 
   /* ---------------- view: chart ---------------- */
   function renderChart() {
-    var html = HOURS.map(function (h, i) {
-      return (i === 5 ? '<div class="col-brk" aria-hidden="true"></div>' : '') +
-        '<div class="col" data-h="' + h + '">' +
+    var brk = curWin().breakAfter;
+    var html = viewHours().map(function (h, i) {
+      return (i === brk ? '<div class="col-brk" aria-hidden="true"></div>' : '') +
+        '<div class="col' + (isExtraHour(h) ? ' col-extra' : '') + '" data-h="' + h + '">' +
           '<div class="col-bars"><span class="bar-t"></span><span class="bar-a"></span></div>' +
-          '<span class="col-lbl">' + HLBL[h] + '</span>' +
+          '<span class="col-lbl">' + hourLabel(h) + '</span>' +
         '</div>';
     }).join('');
     $('#chart').innerHTML = html;
@@ -419,10 +691,11 @@
 
   function updateChart(T) {
     var max = 1;
-    HOURS.forEach(function (h) {
+    var hs = viewHours();
+    hs.forEach(function (h) {
       max = Math.max(max, T.perHour[h] || 0, T.perHourTarget || 0);
     });
-    HOURS.forEach(function (h) {
+    hs.forEach(function (h) {
       var col = $('#chart .col[data-h="' + h + '"]');
       if (!col) return;
       var a = T.perHour[h] || 0, t = T.perHourTarget || 0;
@@ -430,7 +703,7 @@
       bt.style.height = t ? Math.max(2, Math.round((t / max) * 58)) + 'px' : '0px';
       ba.style.height = a ? Math.max(2, Math.round((a / max) * 58)) + 'px' : '2px';
       col.dataset.empty = a ? '0' : '1';
-      col.title = HLBL[h] + ' · ' + fmt(a) + ' pcs' + (t ? ' of ' + fmt(t) : '');
+      col.title = hourLabel(h) + ' · ' + fmt(a) + ' pcs' + (t ? ' of ' + fmt(t) : '');
     });
   }
 
@@ -455,7 +728,7 @@
       if (d) d.textContent = has ? detailText(arr) : '';
       var s = has && tgt ? (n >= tgt ? 'good' : n >= tgt * 0.8 ? 'warn' : 'bad') : '';
       if (s) b.dataset.state = s; else b.removeAttribute('data-state');
-      b.setAttribute('aria-label', HLBL[h] + ' · ' + (has ? fmt(n) + ' pieces' : 'no entry') + (tgt ? ', target ' + fmt(tgt) : ''));
+      b.setAttribute('aria-label', hourLabel(h) + ' · ' + (has ? fmt(n) + ' pieces' : 'no entry') + (tgt ? ', target ' + fmt(tgt) : ''));
     });
 
     rep.rows.forEach(function (r, i) {
@@ -480,7 +753,7 @@
       }
     });
 
-    HOURS.forEach(function (h) {
+    viewHours().forEach(function (h) {
       var c = $('#gridFoot [data-hsum="' + h + '"]');
       if (c) c.textContent = fmt(T.perHour[h]);
     });
@@ -511,10 +784,10 @@
 
     var hint = $('#kHint');
     if (!T.target) {
-      hint.textContent = 'No target yet. Type pieces per hour on a line to unlock achievement and pace.';
+      hint.textContent = 'No target yet. Type pieces per hour on an operation to unlock achievement and pace.';
       hint.hidden = false;
     } else if (!T.actual) {
-      hint.textContent = 'Tap any hour on a line to record output. Everything saves on this device.';
+      hint.textContent = 'Tap any hour on an operation to record output. Everything saves on this device.';
       hint.hidden = false;
     } else if (ach !== null && ach < 100) {
       hint.textContent = fmt(Math.max(0, T.target - T.actual)) + ' pieces to reach the day target.';
@@ -532,10 +805,189 @@
 
   function renderAll() {
     renderStrip();
+    renderBreak();
+    $('#entryHour').innerHTML = '<option value="">Choose hour…</option>' + viewHours().map(function (h) { return '<option value="' + esc(h) + '">' + esc(hourLabel(h)) + (isExtraHour(h) ? ' (kept)' : '') + '</option>'; }).join('');
     renderCards();
     renderGrid();
     renderChart();
     refresh();
+  }
+
+  /* ---------------- break window ---------------- */
+  function renderBreak() {
+    var w = curWin();
+    var box = $('#breakOpts');
+    if (box) {
+      box.innerHTML = BREAKS.map(function (b) {
+        var win = windowFor(b.id);
+        return '<button type="button" class="bb-opt" role="radio" aria-checked="' + (b.id === w.id ? 'true' : 'false') +
+          '" data-brk="' + esc(b.id) + '">' + esc(win.label) + '</button>';
+      }).join('');
+    }
+    var meta = $('#breakMeta');
+    if (meta) {
+      var ex = extraHours();
+      meta.textContent = WORK_HOURS + ' hours · ' + w.startLabel + ' – ' + w.endLabel +
+        (ex.length ? ' · * Kept output at ' + ex.map(hourLabel).join(', ') + ' is included in totals' : '');
+    }
+  }
+
+  function setBreak(id) {
+    if (!rep) return;
+    var w = windowFor(id);
+    if (rep.break === w.id) return;
+    rep.break = w.id;
+    save();
+    renderAll();
+    var ex = extraHours();
+    toast('Break ' + w.label + ' · ' + WORK_HOURS + ' hours' +
+      (ex.length ? ' · kept ' + ex.map(hourLabel).join(', ') : ''), { duration: 3400 });
+  }
+
+  /* ---------------- stage picker ---------------- */
+  var stageRow = -1;
+  var stageEdit = false;
+  var stageFormMode = 'add';
+  var stageFormId = '';
+
+  function stageChip(s, cur) {
+    return '<button type="button" class="st-chip' + (s.ar === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '">' +
+      '<b dir="auto">' + esc(s.ar) + '</b>' + (s.en ? '<small>' + esc(s.en) + '</small>' : '') + '</button>';
+  }
+
+  function openStageSheet(i) {
+    if (!rep.rows[i]) return;
+    stageRow = i;
+    stageEdit = false;
+    $('#stageForm').hidden = true;
+    renderStageSheet();
+    var dlg = $('#stageDlg');
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function renderStageSheet() {
+    var row = rep.rows[stageRow];
+    if (!row) return;
+    var cur = row.stage || '';
+    var sug = stageState.last ? stageById(stageState.last) : null;
+
+    var quick = [];
+    var selected = stageByText(cur);
+    if (selected) quick.push(selected);
+    if (sug && (!selected || sug.id !== selected.id)) quick.push(sug);
+    Object.keys(stageState.use).sort(function (a, b) { return (num(stageState.use[b])) - (num(stageState.use[a])); }).forEach(function (id) {
+      if (quick.length >= 4) return;
+      var s = stageById(id);
+      if (s && !quick.some(function (q) { return q.id === s.id; })) quick.push(s);
+    });
+    ['s_plain', 's_side', 's_iron', 's_qc', 's_pack'].forEach(function (id) {
+      if (quick.length < 4 && !quick.some(function (q) { return q.id === id; })) quick.push(stageById(id));
+    });
+    $('#stageQuick').innerHTML = '<div class="st-grp"><h3>الأكثر استخدامًا<small>Most used</small></h3><div class="st-grid">' +
+      quick.map(function (s) { return stageChip(s, cur); }).join('') + '</div></div>';
+
+    var html = STAGE_GROUPS.filter(function (g) { return g.id !== 'mine'; }).map(function (g) {
+      var items = STAGES.filter(function (s) { return s.g === g.id; });
+      if (!items.length) return '';
+      return '<div class="st-grp"><h3>' + esc(g.ar) + '<small>' + esc(g.en) + '</small></h3><div class="st-grid">' +
+        items.map(function (s) { return stageChip(s, cur); }).join('') + '</div></div>';
+    }).join('');
+
+    var mine = allStages().filter(function (s) { return s.custom; });
+    if (mine.length) {
+      html += '<div class="st-grp"><h3>مراحلي<small>My stages</small></h3><div class="st-grid">' +
+        mine.map(function (s) {
+          if (!stageEdit) return stageChip(s, cur);
+          return '<div class="st-row"><button type="button" class="st-chip' + (s.ar === cur ? ' on' : '') + '" data-st="' + esc(s.id) + '"><b>' + esc(s.ar) + '</b></button>' +
+            '<button type="button" class="st-mini" data-st-ren="' + esc(s.id) + '" aria-label="Rename stage">✎</button>' +
+            '<button type="button" class="st-mini" data-st-del="' + esc(s.id) + '" aria-label="Remove stage">✕</button></div>';
+        }).join('') + '</div></div>';
+    }
+    $('#stageGroups').innerHTML = html;
+    $('#stageEdit').textContent = stageEdit ? 'تم' : 'تعديل';
+    $('#stageClear').hidden = !cur;
+    $('#stageSub').textContent = rowLabel(row, stageRow);
+  }
+
+  function pickStage(id) {
+    var s = stageById(id);
+    var row = rep.rows[stageRow];
+    if (!s || !row) return;
+    row.stage = s.ar;
+    stageState.use[id] = num(stageState.use[id]) + 1;
+    stageState.last = id;
+    saveStages();
+    save();
+    renderAll();
+    var dlg = $('#stageDlg');
+    if (dlg.open) dlg.close();
+    toast('Stage: ' + s.ar, { duration: 1700 });
+  }
+
+  function startStageForm(mode, id) {
+    stageFormMode = mode;
+    stageFormId = id || '';
+    var inp = $('#stageInput');
+    var s = id ? stageById(id) : null;
+    inp.value = mode === 'rename' && s ? s.ar : '';
+    $('#stageForm').hidden = false;
+    setTimeout(function () { inp.focus(); }, 80);
+  }
+
+  function commitStageForm() {
+    var v = $('#stageInput').value;
+    $('#stageForm').hidden = true;
+    $('#stageInput').value = '';
+    if (stageFormMode === 'rename') renameStage(stageFormId, v);
+    else addStage(v);
+  }
+
+  function addStage(name) {
+    name = String(name || '').trim();
+    if (!name) return;
+    var existing = stageByText(name);
+    if (existing) { pickStage(existing.id); return; }
+    var id = 'c' + Date.now().toString(36);
+    stageState.custom.push({ id: id, ar: name, en: '' });
+    saveStages();
+    pickStage(id);
+  }
+
+  function renameStage(id, name) {
+    name = String(name || '').trim();
+    if (!name) return;
+    var duplicate = stageByText(name);
+    if (duplicate && duplicate.id !== id) { toast('That stage already exists'); return; }
+    var old = null;
+    stageState.custom.forEach(function (s) { if (s.id === id) { old = s.ar; s.ar = name; } });
+    saveStages();
+    if (old && old !== name && rep) {
+      rep.rows.forEach(function (r) { if (r.stage === old) r.stage = name; });
+      save();
+    }
+    renderAll();
+    renderStageSheet();
+    toast('Stage renamed', { duration: 1700 });
+  }
+
+  function removeStage(id) {
+    stageState.custom = stageState.custom.filter(function (s) { return s.id !== id; });
+    if (stageState.last === id) stageState.last = '';
+    delete stageState.use[id];
+    saveStages();
+    renderAll();
+    renderStageSheet();
+    toast('Removed from your stage list', { duration: 2000 });
+  }
+
+  function clearStage() {
+    var row = rep.rows[stageRow];
+    if (!row) return;
+    row.stage = '';
+    save();
+    renderAll();
+    var dlg = $('#stageDlg');
+    if (dlg.open) dlg.close();
   }
 
   /* ---------------- toast / undo ---------------- */
@@ -562,24 +1014,26 @@
 
   /* ---------------- lines ---------------- */
   function addLine() {
-    var prev = rep.rows[rep.rows.length - 1];
-    rep.rows.push(blankRow(prev));
+    rep.rows.push(blankRow());
+    var idx = rep.rows.length - 1;
+    openRows = {};
+    openRows[idx] = true;
     save();
     renderAll();
-    var card = $('#cards .line[data-i="' + (rep.rows.length - 1) + '"]');
+    var card = $('#cards .line[data-i="' + idx + '"]');
     if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    var inp = card && card.querySelector('.f-line');
-    if (inp) setTimeout(function () { inp.focus(); }, 120);
+    openStageSheet(idx);
   }
 
   function deleteLine(i) {
     if (i < 0 || i >= rep.rows.length) return;
+    openRows = {};
     var removed = rep.rows.splice(i, 1)[0];
     var wasOnly = rep.rows.length === 0;
     if (wasOnly) rep.rows.push(blankRow());
     save();
     renderAll();
-    toast(wasOnly ? 'Line cleared' : 'Line deleted', {
+    toast(wasOnly ? 'Operation cleared' : 'Operation deleted', {
       action: 'Undo',
       onAction: function () {
         if (wasOnly) rep.rows = [removed];
@@ -591,10 +1045,10 @@
   }
 
   /* ---------------- hour dialog ---------------- */
-  var hCur = { i: 0, h: HOURS[0] };
+  var hCur = { i: 0, h: '' };
   var hPairs = [];
 
-  function hourIndex(h) { return HOURS.indexOf(h); }
+  function hourIndex(h) { return viewHours().indexOf(h); }
 
   function openHour(i, h) {
     if (!rep.rows[i]) return;
@@ -605,8 +1059,11 @@
     hPairs = (arr && arr.length ? arr : [['', '']]).map(function (p) {
       return { c: p[0] == null ? '' : String(p[0]), q: p[1] == null ? '' : String(p[1]) };
     });
-    $('#hTitle').textContent = HLBL[h];
+    $('#hTitle').textContent = hourLabel(h);
     $('#hSub').textContent = rowLabel(row, i);
+    var tgt = $('#hTarget');
+    if (tgt) tgt.value = row.target || '';
+    renderStageStrip();
     renderPairs();
     $('#hErr').hidden = true;
     var dlg = $('#hourDlg');
@@ -615,6 +1072,32 @@
       var first = $('#pairs .pn input');
       if (first) { first.focus(); first.select && first.select(); }
     }, 180);
+  }
+
+  function renderStageStrip() {
+    var box = $('#stageStrip');
+    if (!box) return;
+    box.innerHTML = rep.rows.map(function (r, j) {
+      var n = cellTotal(r.v && r.v[hCur.h]);
+      var lbl = '#' + (j + 1) + ' ' + (r.stage || r.line || 'Operation');
+      return '<button type="button" class="strip-chip' + (j === hCur.i ? ' on' : '') + (n ? ' has' : '') + '" data-jump="' + j + '">' +
+        '<b dir="auto">' + esc(lbl) + '</b>' +
+        '<small>' + (n ? fmt(n) : (num(r.target) ? 'target ' + fmt(num(r.target)) : '—')) + '</small></button>';
+    }).join('');
+    var current = box.querySelector('.on');
+    if (current) box.scrollLeft = current.offsetLeft - box.offsetLeft;
+  }
+
+  function jumpStage(j) {
+    if (j === hCur.i || readPairs().bad) return;
+    var read = readPairs();
+    var row = rep.rows[hCur.i];
+    if (!read.bad && row) {
+      if (read.pairs.length) row.v[hCur.h] = read.pairs; else delete row.v[hCur.h];
+      save();
+      refresh();
+    }
+    openHour(j, hCur.h);
   }
 
   function renderPairs() {
@@ -688,10 +1171,12 @@
       err.hidden = true;
     }
     $('#hSave').disabled = read.bad;
+    $('#hSaveNext').disabled = read.bad;
+    $('#hSaveNext').hidden = hCur.i + 1 >= rep.rows.length;
     $('#hClear').disabled = !before && !read.pairs.length;
   }
 
-  function saveHour() {
+  function saveHour(advance) {
     var read = readPairs();
     if (read.bad) return;
     var row = rep.rows[hCur.i];
@@ -700,8 +1185,18 @@
     else delete row.v[hCur.h];
     save();
     refresh();
+    var next = hCur.i + 1;
+    if (advance === true && rep.rows[next]) { openHour(next, hCur.h); return; }
     $('#hourDlg').close();
-    toast(read.pairs.length ? 'Saved ' + HLBL[hCur.h] + ' · ' + fmt(rowTotal(row)) + ' pcs on this line' : 'Cleared ' + HLBL[hCur.h], { duration: 2200 });
+    var label = hourLabel(hCur.h);
+    if (read.pairs.length && rep.rows[next]) {
+      toast('Saved ' + label + ' · ' + fmt(rowTotal(row)) + ' pcs on this operation', {
+        action: 'Next: ' + (rep.rows[next].stage || 'Operation ' + (next + 1)),
+        onAction: function () { openHour(next, hCur.h); }
+      });
+    } else {
+      toast(read.pairs.length ? 'Saved ' + label + ' · ' + fmt(rowTotal(row)) + ' pcs on this operation' : 'Cleared ' + label, { duration: 2200 });
+    }
   }
 
   function clearHour() {
@@ -715,8 +1210,9 @@
   }
 
   function stepHour(dir) {
+    var hs = viewHours();
     var idx = hourIndex(hCur.h) + dir;
-    if (idx < 0 || idx >= HOURS.length) return;
+    if (idx < 0 || idx >= hs.length || readPairs().bad) return;
     // keep whatever is typed
     var read = readPairs();
     if (!read.bad) {
@@ -725,7 +1221,7 @@
       save();
       refresh();
     }
-    openHour(hCur.i, HOURS[idx]);
+    openHour(hCur.i, hs[idx]);
   }
 
   /* ---------------- strip / meta ---------------- */
@@ -813,12 +1309,17 @@
       pg: rep.pg,
       name: rep.name,
       dateLabel: fmtDate(rep.date, true),
-      hours: HOURS.slice(),
-      labels: HLBL,
-      shortLabels: HSHT,
+      hours: viewHours(),
+      labels: labelsMap(false),
+      shortLabels: labelsMap(true),
+      breakIndex: curWin().breakAfter,
+      breakLabel: curWin().label,
+      breakFrom: curWin().from,
+      breakTo: curWin().to,
+      winCount: winHours().length,
       rows: rep.rows.map(function (r, i) {
         var cells = {};
-        HOURS.forEach(function (h) {
+        viewHours().forEach(function (h) {
           var a = r.v && r.v[h];
           cells[h] = a && a.length ? {
             total: cellTotal(a),
@@ -876,22 +1377,30 @@
   }
 
   /* ---------------- CSV ---------------- */
+  function operationName(r) { return '#' + r.no + (r.line ? ' ' + r.line : ''); }
+
   function csvText(snap) {
     var rows = [];
-    var cell = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+    var cell = function (v) {
+      var str = String(v == null ? '' : v);
+      if (typeof v === 'string' && (/^[\s]*[=+@-]/.test(str) || /^[\t\r\n]/.test(str))) str = "'" + str;
+      return '"' + str.replace(/"/g, '""') + '"';
+    };
     var push = function (a) { rows.push(a); };
 
     push(['ALEX APPARELS', 'Hourly Production Report']);
     push(['Date', snap.dateLabel, 'Hall', snap.hall || '']);
+    push(['Break', snap.breakLabel]);
+    if (snap.hours.length > snap.winCount) push(['* Kept entries outside the selected schedule are included in actual output.']);
     push(['Department', snap.dept || '', 'PG', snap.pg || '', 'Name', snap.name || '']);
     push(['Actual pieces', snap.totals.actual, 'Day target', snap.totals.target,
       'Achievement', snap.totals.attain == null ? 'no target' : Math.round(snap.totals.attain * 100) + '%']);
     push([]);
-    push(['Line', 'Stage', 'Operator', 'Target / hour'].concat(
+    push(['Operation', 'Stage', 'Operator', 'Target / hour'].concat(
       snap.hours.map(function (h) { return snap.labels[h]; }),
       ['Total', 'Target total', 'Attainment %']));
     snap.rows.forEach(function (r) {
-      push([r.line, r.stage, r.worker, r.target || ''].concat(
+      push([operationName(r), r.stage, r.worker, r.target || ''].concat(
         snap.hours.map(function (h) { return r.cells[h] ? r.cells[h].total : ''; }),
         [r.total, r.targetTotal || '', r.attain == null ? '' : Math.round(r.attain * 100)]
       ));
@@ -902,7 +1411,7 @@
     ));
     push([]);
     push(['Entry detail']);
-    push(['Line', 'Hour', 'Cartons', 'Pieces / carton', 'Pieces']);
+    push(['Operation', 'Hour', 'Cartons', 'Pieces / carton', 'Pieces']);
     snap.rows.forEach(function (r) {
       snap.hours.forEach(function (h) {
         var c = r.cells[h];
@@ -910,15 +1419,15 @@
         c.pairs.forEach(function (p) {
           var cartons = p[0] === '' ? 1 : num(p[0]);
           var pieces = num(p[1]);
-          push([r.line, snap.labels[h], cartons, pieces, cartons * pieces]);
+          push([operationName(r), snap.labels[h], cartons, pieces, cartons * pieces]);
         });
       });
     });
     push([]);
-    push(['Line summary']);
-    push(['Line', 'Total', 'Target', 'Attainment %']);
+    push(['Operation summary']);
+    push(['Operation', 'Total', 'Target', 'Attainment %']);
     snap.rows.forEach(function (r) {
-      push([r.line || 'Line ' + r.no, r.total, r.targetTotal || '', r.attain == null ? '' : Math.round(r.attain * 100)]);
+      push([operationName(r), r.total, r.targetTotal || '', r.attain == null ? '' : Math.round(r.attain * 100)]);
     });
 
     return '\uFEFF' + rows.map(function (a) { return a.map(cell).join(','); }).join('\r\n');
@@ -942,7 +1451,8 @@
       ['Hall', rep.hall || '—'],
       ['Department', rep.dept || '—'],
       ['PG', rep.pg || '—'],
-      ['Name', rep.name || '—']
+      ['Name', rep.name || '—'],
+      ['Break', curWin().label]
     ].map(function (x) { return '<div><i>' + x[0] + '</i><b>' + esc(x[1]) + '</b></div>'; }).join('');
 
     $('#printKpi').innerHTML =
@@ -950,9 +1460,9 @@
       '<div class="pk"><span>Day target</span><b>' + (T.target ? fmt(T.target) : '—') + '</b></div>' +
       '<div class="pk pk-ach"><span>Achievement</span><b' + (st ? ' data-state="' + st + '"' : '') + '>' + (ach == null ? '—' : ach + '%') + '</b></div>' +
       '<div class="pk"><span>Pace</span><b>' + esc(pace.text) + '</b></div>' +
-      '<div class="pk"><span>Lines</span><b>' + rep.rows.length + '</b></div>';
+      '<div class="pk"><span>Operations</span><b>' + rep.rows.length + '</b></div>';
 
-    $('#printNote').textContent = 'Generated ' + new Date().toLocaleString('en-GB', {
+    $('#printNote').textContent = (extraHours().length ? '* Kept entries outside the selected schedule are included in actual output. ' : '') + 'Generated ' + new Date().toLocaleString('en-GB', {
       day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
     }) + ' · Alex Apparels hourly production report';
   }
@@ -1042,6 +1552,36 @@
       save();
     });
 
+    /* compact rows, jump */
+    $('#viewToggle').addEventListener('click', function () { setCompact(!wantCompact()); });
+    $('#entryHour').addEventListener('change', function () { if (this.value) openHour(0, this.value); this.selectedIndex = 0; });
+    $('#jumpGo').addEventListener('click', function () { jumpTo($('#jumpInput').value); });
+    $('#jumpInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); jumpTo(this.value); this.blur(); }
+    });
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var t = e.target.closest('[data-toggle]');
+      if (!t) return;
+      if (e.target.closest('input, .stage-btn, [data-del]')) return;
+      var i = +t.getAttribute('data-toggle');
+      var wasOpen = openRows[i];
+      openRows = {};
+      openRows[i] = !wasOpen;
+      renderCards();
+      var toggle = $('[data-toggle="' + i + '"]');
+      if (toggle) toggle.focus({ preventScroll: true });
+    });
+
+    /* stage picker + break window */
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var sb = e.target.closest('[data-stage]');
+      if (sb) { openStageSheet(+sb.dataset.stage); return; }
+      var bb = e.target.closest('[data-brk]');
+      if (bb) { setBreak(bb.dataset.brk); return; }
+    });
+
     /* hour cells + delete */
     document.addEventListener('click', function (e) {
       var hr = e.target.closest && e.target.closest('.hr[data-h]');
@@ -1050,7 +1590,45 @@
       if (del) { deleteLine(+del.dataset.del); return; }
     });
 
+    /* stage sheet */
+    $('#stageClose').addEventListener('click', function () { $('#stageDlg').close(); });
+    $('#stageDlg').addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var ren = e.target.closest('[data-st-ren]');
+      if (ren) { startStageForm('rename', ren.getAttribute('data-st-ren')); return; }
+      var del = e.target.closest('[data-st-del]');
+      if (del) { removeStage(del.getAttribute('data-st-del')); return; }
+      var chip = e.target.closest('[data-st]');
+      if (chip) { pickStage(chip.getAttribute('data-st')); return; }
+    });
+    $('#stageAdd').addEventListener('click', function () { startStageForm('add'); });
+    $('#stageEdit').addEventListener('click', function () { stageEdit = !stageEdit; renderStageSheet(); });
+    $('#stageSave').addEventListener('click', commitStageForm);
+    $('#stageInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commitStageForm(); }
+    });
+    $('#stageClear').addEventListener('click', clearStage);
+
     /* hour dialog */
+    $('#stageStrip').addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-jump]');
+      if (b) jumpStage(+b.dataset.jump);
+    });
+
+    $('#hTarget').addEventListener('input', function () {
+      var row = rep.rows[hCur.i];
+      if (!row) return;
+      var v = digits(this.value).replace(/\./g, '');
+      if (v !== this.value) this.value = v;
+      row.target = v;
+      $$('input[data-f="target"][data-i="' + hCur.i + '"]').forEach(function (el) {
+        if (el !== document.activeElement) el.value = v;
+      });
+      save();
+      refresh();
+      renderStageStrip();
+    });
+
     $('#pairs').addEventListener('input', function (e) {
       var el = e.target;
       if (!el.classList.contains('pi')) return;
@@ -1088,6 +1666,7 @@
     });
 
     $('#hSave').addEventListener('click', saveHour);
+    $('#hSaveNext').addEventListener('click', function () { saveHour(true); });
     $('#hClear').addEventListener('click', clearHour);
     $('#hCancel').addEventListener('click', function () { $('#hourDlg').close(); });
     $('#hPrev').addEventListener('click', function () { stepHour(-1); });
@@ -1172,6 +1751,8 @@
 
   /* ---------------- boot ---------------- */
   function init() {
+    loadStages();
+    loadView();
     loadAll();
     wire();
 

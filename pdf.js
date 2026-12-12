@@ -151,13 +151,13 @@ window.PDFBuilder = (function () {
 
     /* column weights */
     var cols = [
-      { k: 'line', head: 'Line', w: 0.062, align: 'left' },
+      { k: 'line', head: 'Operation', w: 0.062, align: 'left' },
       { k: 'stage', head: 'Stage', w: 0.108, align: 'left' },
       { k: 'worker', head: 'Operator', w: 0.128, align: 'left' },
       { k: 'target', head: 'Target / hour', w: 0.068, align: 'center' }
     ];
     snap.hours.forEach(function (h, i) {
-      if (i === 5) cols.push({ k: 'brk', head: '', w: 0.026, align: 'center', brk: true });
+      if (i === snap.breakIndex) cols.push({ k: 'brk', head: 'Break', w: 0.026, align: 'center', brk: true });
       cols.push({ k: 'h:' + h, head: snap.labels[h], w: 0.0575, align: 'center', hour: h });
     });
     cols.push({ k: 'total', head: 'Total', w: 0.062, align: 'center' });
@@ -200,7 +200,8 @@ window.PDFBuilder = (function () {
           ['Hall', snap.hall || '—'],
           ['Department', snap.dept || '—'],
           ['PG', snap.pg || '—'],
-          ['Name', snap.name || '—']
+          ['Name', snap.name || '—'],
+          ['Break', snap.breakLabel || '—']
         ];
         var cw = 96;
         var totalW = cw * items.length;
@@ -260,7 +261,7 @@ window.PDFBuilder = (function () {
 
       /* rows */
       if (!chunk.length) {
-        T.draw(page, 'No lines in this report.', { x: M, y: y - 14, size: 8, font: regular, color: MUTED });
+        T.draw(page, 'No operations in this report.', { x: M, y: y - 14, size: 8, font: regular, color: MUTED });
         y -= ROW_H;
       }
 
@@ -273,7 +274,7 @@ window.PDFBuilder = (function () {
           var text = '';
           var color = INK;
           var f = regular;
-          if (c.k === 'line') text = r.line || '';
+          if (c.k === 'line') text = '#' + r.no + (r.line ? ' ' + r.line : '');
           else if (c.k === 'stage') text = r.stage || '';
           else if (c.k === 'worker') text = r.worker || '';
           else if (c.k === 'target') text = r.target ? r.target.toLocaleString('en-US') : '';
@@ -318,7 +319,8 @@ window.PDFBuilder = (function () {
         y = ry;
       });
 
-      /* totals row */
+      /* Grand totals appear once. */
+      if (pi === pages.length - 1) {
       var ty = y - ROW_H;
       page.drawRectangle({ x: M, y: ty, width: avail, height: ROW_H, color: rgb(0.933, 0.945, 0.957) });
       cols.forEach(function (c) {
@@ -341,6 +343,7 @@ window.PDFBuilder = (function () {
       });
       page.drawLine({ start: { x: M, y: ty }, end: { x: M + avail, y: ty }, thickness: 0.7, color: LINE });
       y = ty;
+      }
 
       /* vertical grid */
       var top = tableTop;
