@@ -36,7 +36,7 @@ installed app and offline mode. Publish it on HTTPS first.
 
 
 HOW TO USE IT
-- Date, Hall, Department, PG, Name: tap "Edit" on the report strip.
+- Hall, Department and Name: tap "Edit" on the report strip.
 - Each numbered operation has a stage, operator and target per hour.
 - Choose Enter by hour, then use Save & next to work through the operations.
 - Tap any hour square to enter or edit one output number.
@@ -46,7 +46,8 @@ HOW TO USE IT
   when no target is set.
 - Everything saves by itself. The dot on the report strip shows the state.
 - Deleting an operation or a report can be undone for a few seconds.
-- Use Open PG on the report strip to switch to a separate report for that PG.
+- Choose a date and PG on the report strip, then tap Open PG.
+  A different date opens a separate report in the same hall.
 - The report picker (top right) switches between saved reports,
   starts a new one, or duplicates the current one to another date or hall.
 

@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Production">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -64,12 +64,12 @@
       </button>
 
       <form class="pg-switch" id="pgSwitch">
+        <label class="fld pg-date"><span>Report date</span><input id="date" type="date" required autocomplete="off"></label>
         <label class="fld"><span>Report PG</span><input id="pg" dir="auto" list="pgOptions" autocomplete="off" placeholder="No PG"></label>
         <datalist id="pgOptions"></datalist>
         <button class="btn" type="submit">Open PG</button>
       </form>
       <div class="meta-panel" id="metaPanel" hidden>
-        <label class="fld"><span>Date</span><input id="date" type="date" autocomplete="off"></label>
         <label class="fld"><span>Hall</span><input id="hall" dir="auto" autocomplete="off" placeholder="Hall"></label>
         <label class="fld"><span>Department</span><input id="dept" dir="auto" autocomplete="off" placeholder="Department"></label>
         <label class="fld fld-wide"><span>Name</span><input id="name" dir="auto" autocomplete="off" placeholder="Supervisor name"></label>
@@ -80,37 +80,6 @@
       <span class="bb-k">Break</span>
       <div class="bb-opts" id="breakOpts" role="radiogroup" aria-label="Break window"></div>
       <span class="bb-meta" id="breakMeta"></span>
-    </section>
-
-    <section class="hero" id="hero" aria-labelledby="heroHead">
-      <div class="hero-top">
-        <h2 class="eyebrow" id="heroHead">Shift summary</h2>
-        <span class="hero-date" id="heroDate">—</span>
-      </div>
-
-      <div class="hero-nums">
-        <div class="hero-block">
-          <span class="hero-val" id="kActual">0</span>
-          <span class="hero-lbl">actual output</span>
-        </div>
-        <div class="hero-block hero-block-r">
-          <span class="hero-val hero-val-sm" id="kAch">—</span>
-          <span class="hero-lbl">achievement</span>
-        </div>
-      </div>
-
-      <div class="meter" id="kMeter" role="img" aria-label="Achievement against day target">
-        <div class="meter-fill" id="kBar"></div>
-        <div class="meter-cap" id="kCap"></div>
-      </div>
-
-      <div class="hero-foot">
-        <div class="hf"><span>Day target</span><b id="kTarget">0</b></div>
-        <div class="hf"><span>Remaining</span><b id="kRemain">0</b></div>
-        <div class="hf"><span>Pace</span><b id="kPace">—</b></div>
-      </div>
-
-      <p class="hero-hint" id="kHint" hidden></p>
     </section>
 
     <section class="card chart-card">
@@ -322,8 +291,8 @@
 
 <noscript><p style="padding:24px;font:16px system-ui">This report needs JavaScript enabled.</p></noscript>
 
-<script src="xlsx.js?v=11"></script>
-<script src="pdf.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="xlsx.js?v=12"></script>
+<script src="pdf.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

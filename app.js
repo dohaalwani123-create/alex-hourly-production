@@ -195,7 +195,6 @@
   }
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
   function fmt(n) { return NF.format(Math.round(num(n) * 100) / 100); }
-  function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }
 
   function parseISO(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
@@ -299,7 +298,7 @@
   function reportKey(date, hall, pg) {
     return JSON.stringify([date || '', (hall || '').trim(), (pg || '').trim()]);
   }
-  function key() { return reportKey($('#date').value, $('#hall').value, rep.pg); }
+  function key() { return reportKey(rep.date, $('#hall').value, rep.pg); }
   function keyOf(r) { return reportKey(r.date, r.hall, r.pg); }
 
   function loadAll() {
@@ -366,7 +365,6 @@
 
   function save() {
     if (!rep) return;
-    rep.date = $('#date').value;
     rep.hall = ($('#hall').value || '').trim();
     rep.dept = $('#dept').value;
     rep.name = $('#name').value;
@@ -406,14 +404,16 @@
     renderAll();
   }
 
-  function switchPg(pg) {
+  function openByDateAndPg(date, pg) {
+    if (!parseISO(date)) return;
     pg = pg.trim();
-    if (pg === rep.pg) { $('#pg').value = rep.pg; return; }
+    var hall = rep.hall;
+    if (date === rep.date && pg === rep.pg) { renderStrip(); return; }
     flush();
-    var k = reportKey(rep.date, rep.hall, pg);
+    var k = reportKey(date, hall, pg);
     if (all[k]) openReport(k);
-    else { startReport(rep.date, rep.hall, pg); if (pg) save(); }
-    toast(pg ? 'Opened PG ' + pg : 'Opened report without a PG', { duration: 1800 });
+    else { startReport(date, hall, pg); if (pg) save(); }
+    toast((pg ? 'PG ' + pg : 'No PG') + ' · ' + fmtDate(date), { duration: 1800 });
   }
 
   /* ---------------- hour helpers ---------------- */
@@ -475,6 +475,7 @@
     $('#repPickDate').textContent = rep.date ? fmtDate(rep.date) : 'No date';
     $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.pg ? ' · PG ' + rep.pg : '');
     $('#pg').value = rep.pg;
+    $('#date').value = rep.date;
     var seenPG = {};
     $('#pgOptions').innerHTML = Object.keys(all).filter(function (k) {
       var r = all[k];
@@ -482,7 +483,6 @@
       seenPG[r.pg] = true;
       return true;
     }).map(function (k) { return '<option value="' + esc(all[k].pg) + '"></option>'; }).join('');
-    $('#heroDate').textContent = rep.date ? fmtDate(rep.date, true) : '';
   }
 
   function setMetaOpen(open) {
@@ -777,37 +777,6 @@
     if (fat) {
       fat.textContent = ach == null ? '—' : Math.round(ach) + '%';
       fat.className = (st ? 'st-' + st : '');
-    }
-
-    $('#kActual').textContent = fmt(T.actual);
-    var kAch = $('#kAch');
-    kAch.textContent = ach == null ? '—' : Math.round(ach) + '%';
-    if (st) kAch.dataset.state = st; else kAch.removeAttribute('data-state');
-    var bar = $('#kBar');
-    bar.style.width = (ach == null ? 0 : clamp(ach, 0, 100)) + '%';
-    if (st) bar.dataset.state = st; else bar.removeAttribute('data-state');
-    $('#kMeter').setAttribute('aria-label', ach == null ? 'No target set' : Math.round(ach) + '% of the day target');
-    $('#kTarget').textContent = T.target ? fmt(T.target) : '—';
-    $('#kRemain').textContent = T.target ? fmt(Math.max(0, T.target - T.actual)) : '—';
-
-    var pace = paceInfo(T.actual, T.target);
-    var kp = $('#kPace');
-    kp.textContent = pace.text;
-    if (pace.state) kp.dataset.state = pace.state; else kp.removeAttribute('data-state');
-    kp.title = pace.hint;
-
-    var hint = $('#kHint');
-    if (!T.target) {
-      hint.textContent = 'No target yet. Enter an hourly target on an operation to unlock achievement and pace.';
-      hint.hidden = false;
-    } else if (!T.actual) {
-      hint.textContent = 'Tap any hour on an operation to record output. Everything saves on this device.';
-      hint.hidden = false;
-    } else if (ach !== null && ach < 100) {
-      hint.textContent = fmt(Math.max(0, T.target - T.actual)) + ' to reach the day target.';
-      hint.hidden = false;
-    } else {
-      hint.hidden = true;
     }
 
     updateChart(T);
@@ -1174,7 +1143,6 @@
       return;
     }
     delete all[curKey];
-    rep.date = $('#date').value;
     rep.hall = ($('#hall').value || '').trim();
     all[target] = rep;
     curKey = target;
@@ -1435,16 +1403,14 @@
       setMetaOpen($('#metaPanel').hidden);
     });
 
-    $('#pgSwitch').addEventListener('submit', function (e) { e.preventDefault(); switchPg($('#pg').value); });
+    $('#pgSwitch').addEventListener('submit', function (e) { e.preventDefault(); openByDateAndPg($('#date').value, $('#pg').value); });
     ['dept', 'name'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () {
         save();
         renderStrip();
       });
     });
-    ['date', 'hall'].forEach(function (id) {
-      $('#' + id).addEventListener('change', onIdentityChange);
-    });
+    $('#hall').addEventListener('change', onIdentityChange);
 
     $('#btnAdd').addEventListener('click', addLine);
     $('#btnPrint').addEventListener('click', doPrint);
