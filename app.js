@@ -6,6 +6,7 @@
 
   /* ---------------- constants ---------------- */
   var DB = 'alexReport_v2';
+  var DEFAULT_DEPT = 'IE';
   var STAGE_DB = 'alexStages_v1';
 
   /* Shift shape lives here: the day starts at SHIFT_START_MIN, runs WORK_HOURS
@@ -244,7 +245,7 @@
   function rowTarget(r) { return num(r.target) * winHours().length; }
 
   function blankReport(date, hall) {
-    return { date: date, hall: hall, dept: 'CARTON', pg: '', name: '', rows: [blankRow()] };
+    return { date: date, hall: hall, dept: DEFAULT_DEPT, pg: '', name: '', rows: [blankRow()] };
   }
 
   function normalizeReport(r) {
@@ -281,7 +282,7 @@
   function hasContent(r) {
     if (!r) return false;
     if (r.name || r.pg || (r.break && r.break !== DEFAULT_BREAK)) return true;
-    if (r.dept && r.dept !== 'CARTON') return true;
+    if (r.dept && r.dept !== DEFAULT_DEPT) return true;
     return r.rows.some(function (row) {
       return !!(row.line || row.stage || row.worker || row.target || row.pg) || Object.keys(row.v || {}).some(function (h) { return hasEntry(row.v[h]); });
     });
@@ -386,7 +387,7 @@
     curKey = k;
     $('#date').value = rep.date || '';
     $('#hall').value = rep.hall || '';
-    $('#dept').value = rep.dept || 'CARTON';
+    $('#dept').value = rep.dept;
     openRows = {};
     try { localStorage.setItem('alexCurrentReport_v1', k); } catch (e) {}
     $('#name').value = rep.name || '';
