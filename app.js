@@ -422,21 +422,18 @@
   function paceInfo(actual, target) {
     var now = new Date();
     var mins = now.getHours() * 60 + now.getMinutes();
-    if (!target) return { text: '—', state: '', hint: '' };
-    if (mins < SHIFT_START_MIN) return { text: 'Shift not started', state: '', hint: '' };
+    if (!target) return { text: 'No target', state: '', hint: 'Set a target per hour to see pace.' };
+    if (actual >= target) return { text: 'Target met', state: 'good', hint: actual > target ? fmt(actual - target) + ' pieces above target' : 'Day target reached' };
     var hs = winHours();
-    var elapsed = 0;
-    hs.forEach(function (h) { if (mins >= hourMin(h) + 60) elapsed++; });
-    if (mins >= hourMin(hs[hs.length - 1]) + 60) return { text: 'Shift complete', state: '', hint: '' };
-    if (!elapsed) return { text: '1st hour', state: '', hint: '' };
-    var expected = (target / hs.length) * elapsed;
-    var diff = Math.round(actual - expected);
-    if (!diff) return { text: 'On pace', state: 'good', hint: '' };
-    return {
-      text: (diff > 0 ? '+' : '−') + fmt(Math.abs(diff)),
-      state: diff > 0 ? 'good' : 'bad',
-      hint: diff > 0 ? 'ahead of pace' : 'behind pace'
-    };
+    var elapsed = hs.filter(function (h) { return mins >= hourMin(h) + 60; }).length;
+    var remaining = hs.length - elapsed;
+    var short = target - actual;
+    if (!remaining) return { text: fmt(short) + ' short', state: 'bad', hint: fmt(short) + ' pieces below the day target at shift end' };
+    var diff = Math.round(actual - (target / hs.length) * elapsed);
+    var needed = Math.ceil(short / remaining);
+    var hint = fmt(needed) + ' pieces/hour needed over ' + remaining + ' remaining ' + (remaining === 1 ? 'hour' : 'hours');
+    if (mins < SHIFT_START_MIN || !diff) return { text: fmt(needed) + '/h needed', state: '', hint: hint };
+    return { text: fmt(Math.abs(diff)) + (diff > 0 ? ' ahead' : ' behind'), state: diff > 0 ? 'good' : 'bad', hint: (diff > 0 ? 'Ahead of pace. ' : 'Behind pace. ') + hint };
   }
 
 
