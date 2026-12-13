@@ -221,6 +221,7 @@
       stage: '',
       worker: '',
       wid: '',
+      wline: '',
       target: '',
       v: {}
     };
@@ -266,7 +267,7 @@
         }
         if (out.length) row.v[h] = out; else delete row.v[h];
       });
-      ['line', 'stage', 'worker', 'wid', 'target', 'pg'].forEach(function (f) {
+      ['line', 'stage', 'worker', 'wid', 'wline', 'target', 'pg'].forEach(function (f) {
         row[f] = row[f] == null ? '' : String(row[f]);
       });
       row.stage = stageText(row.stage);
@@ -436,7 +437,7 @@
     var k = reportKey(date, hall, pg);
     if (all[k]) openReport(k);
     else { startReport(date, hall, pg); if (pg) save(); }
-    toast((pg ? 'PG ' + pg : 'No PG') + ' · ' + fmtDate(date), { duration: 1800 });
+    toast((pg ? 'Style ' + pg : 'No style') + ' · ' + fmtDate(date), { duration: 1800 });
   }
 
   /* ---------------- hour helpers ---------------- */
@@ -577,6 +578,7 @@
             '<input class="f-line" data-i="' + i + '" data-f="line" dir="auto" placeholder="Operation" aria-label="Operation name" value="' + esc(r.line) + '">' +
             '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
             '<label class="fld fld-wid"><span>ID</span><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="Finger ID" aria-label="Worker ID" value="' + esc(r.wid) + '"></label>' +
+            '<label class="fld"><span>Line</span><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="Line" aria-label="Worker line" value="' + esc(r.wline || '') + '"></label>' +
           '</div>' +
           '<div class="hours">' + hours + '</div>' +
         '</div>' +
@@ -651,6 +653,7 @@
           '<div class="fld fld-stage"><span>Stage</span>' + stageBtn(r, i, false) + '</div>' +
           '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
           '<label class="fld fld-wid"><span>ID</span><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="Finger ID" aria-label="Worker ID" value="' + esc(r.wid) + '"></label>' +
+          '<label class="fld"><span>Line</span><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="Line" aria-label="Worker line" value="' + esc(r.wline || '') + '"></label>' +
           '<label class="fld"><span>Target / h</span><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="0" value="' + esc(r.target) + '"></label>' +
         '</div>' +
         '<div class="hours">' + hours + '</div>' +
@@ -670,7 +673,7 @@
     var old = table.querySelector('colgroup');
     if (old) table.removeChild(old);
     var cg = document.createElement('colgroup');
-    var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-wid"><col class="c-target">';
+    var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-wid"><col class="c-wln"><col class="c-target">';
     hs.forEach(function (h, i) {
       cols += '<col class="c-hour' + (isExtraHour(h) ? ' c-extra' : '') + '">';
     });
@@ -678,7 +681,7 @@
     cg.innerHTML = cols;
     table.insertBefore(cg, table.firstChild);
 
-    var head = '<tr><th class="c-line">Operation</th><th>Stage</th><th>Operator</th><th class="c-wid">ID</th><th>Target<br>/ hour</th>';
+    var head = '<tr><th class="c-line">Operation</th><th>Stage</th><th>Operator</th><th class="c-wid">ID</th><th class="c-wln">Line</th><th>Target<br>/ hour</th>';
     hs.forEach(function (h, i) {
       head += '<th class="c-h' + (isExtraHour(h) ? ' c-extra' : '') + '">' + hourLabel(h) + (isExtraHour(h) ? '*' : '') + '</th>';
     });
@@ -700,6 +703,7 @@
         '<td class="c-stage-td">' + stageBtn(r, i, true) + '</td>' +
         '<td><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="—" aria-label="Operator" value="' + esc(r.worker) + '"></td>' +
         '<td class="c-wid-td"><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="—" aria-label="Worker ID" value="' + esc(r.wid) + '"></td>' +
+        '<td class="c-wln-td"><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="—" aria-label="Worker line" value="' + esc(r.wline || '') + '"></td>' +
         '<td><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="—" aria-label="Target per hour" value="' + esc(r.target) + '"></td>' +
         cells +
         '<td class="c-t" data-rowtotal>' + fmt(rowTotal(r)) + '</td>' +
@@ -1164,7 +1168,7 @@
     if (existing && existing !== rep && hasContent(existing)) {
       persist(true);
       openReport(target);
-      toast('Opened the saved report for this date, hall and PG');
+      toast('Opened the saved report for this date, hall and style');
       return;
     }
     delete all[curKey];
@@ -1467,6 +1471,27 @@
       }, 80);
     });
 
+    /* fill the name, the line and the position from the manpower list, but only
+       into fields she has not typed herself */
+    function fillFromManpower(i, row, mp) {
+      [['worker', mp.name], ['wline', mp.line], ['stage', mp.stage]].forEach(function (pr) {
+        var field = pr[0], val = String(pr[1] || '').trim();
+        if (!val) return;
+        var els = $$('input[data-f="' + field + '"][data-i="' + i + '"]');
+        var wasAuto = els.some(function (el2) { return el2.dataset.auto === '1'; });
+        if (String(row[field] || '').trim() && !wasAuto) return;
+        row[field] = val;
+        els.forEach(function (el2) { el2.value = val; el2.dataset.auto = '1'; });
+        if (field === 'stage') {
+          $$('.stage-btn[data-stage="' + i + '"]').forEach(function (b) {
+            b.textContent = val;
+            b.classList.remove('is-empty');
+            b.setAttribute('title', val);
+          });
+        }
+      });
+    }
+
     /* line fields */
     document.addEventListener('input', function (e) {
       var el = e.target;
@@ -1483,18 +1508,11 @@
       row[f] = v;
       /* an ID typed in a row fills the operator name from the manpower list,
          but a name she typed herself is never replaced */
-      if (f === 'worker') {
-        $$('input[data-f="worker"][data-i="' + i + '"]').forEach(function (el2) { delete el2.dataset.auto; });
+      if (f === 'worker' || f === 'wline' || f === 'stage') {
+        $$('input[data-f="' + f + '"][data-i="' + i + '"]').forEach(function (el2) { delete el2.dataset.auto; });
       } else if (f === 'wid') {
-        var mp = window.Manpower && window.Manpower.name ? window.Manpower.name(v) : '';
-        if (mp) {
-          var nameEls = $$('input[data-f="worker"][data-i="' + i + '"]');
-          var wasAuto = nameEls.some(function (el2) { return el2.dataset.auto === '1'; });
-          if (!String(row.worker || '').trim() || wasAuto) {
-            row.worker = mp;
-            nameEls.forEach(function (el2) { el2.value = mp; el2.dataset.auto = '1'; });
-          }
-        }
+        var mp = window.Manpower && window.Manpower.info ? window.Manpower.info(v) : null;
+        if (mp) fillFromManpower(i, row, mp);
       }
       refresh();
       save();
@@ -1620,7 +1638,7 @@
       var k = reportKey(d, h, '');
       if (all[k] && hasContent(all[k])) {
         openReport(k);
-        toast('Opened today’s report without a PG');
+        toast('Opened today’s report without a style');
       } else {
         startReport(d, h);
         toast('Started a new report for today');
@@ -1648,7 +1666,7 @@
       if (!h) { $('#dupHall').focus(); return; }
       var pg = $('#dupPg').value.trim();
       var k = reportKey(d, h, pg);
-      if (all[k] && hasContent(all[k])) { toast('A report already exists for that date, hall and PG', { duration: 5000 }); return; }
+      if (all[k] && hasContent(all[k])) { toast('A report already exists for that date, hall and style', { duration: 5000 }); return; }
       var copy = JSON.parse(JSON.stringify(rep));
       copy.date = d;
       copy.hall = h;
