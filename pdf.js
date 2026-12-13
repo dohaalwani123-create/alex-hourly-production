@@ -191,7 +191,7 @@ window.PDFBuilder = (function () {
 
       T.draw(page, 'ALEX APPARELS', { x: M, y: y - 15, size: 15, font: bold, color: INK });
       T.draw(page, 'HOURLY PRODUCTION REPORT', { x: M, y: y - 26, size: 6.8, font: bold, color: MUTED });
-      var items = [['CARTON', ''], ['#PG', snap.pg], ['HALL', snap.hall], ['NAME', snap.name], ['DATE', snap.dateLabel]];
+      var items = [['DEPARTMENT', snap.dept], ['#PG', snap.pg], ['HALL', snap.hall], ['NAME', snap.name], ['DATE', snap.dateLabel]];
       var cw = (avail - 195) / items.length;
       items.forEach(function (it, i) {
         var bx = M + avail - (items.length - i) * cw;
@@ -236,8 +236,8 @@ window.PDFBuilder = (function () {
           var text = '';
           var color = INK;
           var f = regular;
-          if (c.k === 'line') text = '#' + r.no + (r.line ? ' ' + r.line : '');
-          else if (c.k === 'stage') text = r.stage || '';
+          if (c.k === 'line') text = '#' + r.no;
+          else if (c.k === 'stage') text = r.op || '';
           else if (c.k === 'worker') text = r.worker || '';
           else if (c.k === 'target') text = r.target ? r.target.toLocaleString('en-US') : '';
           else if (c.k === 'total') { text = r.total ? r.total.toLocaleString('en-US') : '0'; f = bold; }
