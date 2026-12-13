@@ -220,6 +220,7 @@
       line: (prev && prev.line) || '',
       stage: '',
       worker: '',
+      wid: '',
       target: '',
       v: {}
     };
@@ -265,7 +266,7 @@
         }
         if (out.length) row.v[h] = out; else delete row.v[h];
       });
-      ['line', 'stage', 'worker', 'target', 'pg'].forEach(function (f) {
+      ['line', 'stage', 'worker', 'wid', 'target', 'pg'].forEach(function (f) {
         row[f] = row[f] == null ? '' : String(row[f]);
       });
       row.stage = stageText(row.stage);
@@ -285,7 +286,7 @@
     if (r.name || r.pg || (r.break && r.break !== DEFAULT_BREAK)) return true;
     if (r.dept && r.dept !== DEFAULT_DEPT) return true;
     return r.rows.some(function (row) {
-      return !!(row.line || row.stage || row.worker || row.target || row.pg) || Object.keys(row.v || {}).some(function (h) { return hasEntry(row.v[h]); });
+      return !!(row.line || row.stage || row.worker || row.wid || row.target || row.pg) || Object.keys(row.v || {}).some(function (h) { return hasEntry(row.v[h]); });
     });
   }
 
@@ -550,6 +551,7 @@
           '<div class="lc-name">' +
             '<input class="f-line" data-i="' + i + '" data-f="line" dir="auto" placeholder="Operation" aria-label="Operation name" value="' + esc(r.line) + '">' +
             '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
+            '<label class="fld fld-wid"><span>ID</span><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="Finger ID" aria-label="Worker ID" value="' + esc(r.wid) + '"></label>' +
           '</div>' +
           '<div class="hours">' + hours + '</div>' +
         '</div>' +
@@ -624,6 +626,7 @@
         '<div class="line-fields">' +
           '<div class="fld fld-stage"><span>Stage</span>' + stageBtn(r, i, false) + '</div>' +
           '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
+          '<label class="fld fld-wid"><span>ID</span><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="Finger ID" aria-label="Worker ID" value="' + esc(r.wid) + '"></label>' +
           '<label class="fld"><span>Target / h</span><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="0" value="' + esc(r.target) + '"></label>' +
         '</div>' +
         '<div class="hours">' + hours + '</div>' +
@@ -643,7 +646,7 @@
     var old = table.querySelector('colgroup');
     if (old) table.removeChild(old);
     var cg = document.createElement('colgroup');
-    var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-target">';
+    var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-wid"><col class="c-target">';
     hs.forEach(function (h, i) {
       if (i === brk) cols += '<col class="c-break">';
       cols += '<col class="c-hour' + (isExtraHour(h) ? ' c-extra' : '') + '">';
@@ -652,7 +655,7 @@
     cg.innerHTML = cols;
     table.insertBefore(cg, table.firstChild);
 
-    var head = '<tr><th class="c-line">Operation</th><th>Stage</th><th>Operator</th><th>Target<br>/ hour</th>';
+    var head = '<tr><th class="c-line">Operation</th><th>Stage</th><th>Operator</th><th class="c-wid">ID</th><th>Target<br>/ hour</th>';
     hs.forEach(function (h, i) {
       if (i === brk) head += '<th class="c-break" title="Break ' + esc(w.label) + '">Break</th>';
       head += '<th class="c-h' + (isExtraHour(h) ? ' c-extra' : '') + '">' + hourLabel(h) + (isExtraHour(h) ? '*' : '') + '</th>';
@@ -675,6 +678,7 @@
         '<td class="c-line op-grid"><span class="op-no">' + (i + 1) + '</span><input data-i="' + i + '" data-f="line" dir="auto" placeholder="—" aria-label="Operation name" value="' + esc(r.line) + '"></td>' +
         '<td class="c-stage-td">' + stageBtn(r, i, true) + '</td>' +
         '<td><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="—" aria-label="Operator" value="' + esc(r.worker) + '"></td>' +
+        '<td class="c-wid-td"><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="—" aria-label="Worker ID" value="' + esc(r.wid) + '"></td>' +
         '<td><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="—" aria-label="Target per hour" value="' + esc(r.target) + '"></td>' +
         cells +
         '<td class="c-t" data-rowtotal>' + fmt(rowTotal(r)) + '</td>' +
@@ -685,7 +689,7 @@
     }).join('');
     $('#gridBody').innerHTML = body;
 
-    var foot = '<tr><th class="c-line">Total</th><td colspan="3"></td>';
+    var foot = '<tr><th class="c-line">Total</th><td colspan="4"></td>';
     hs.forEach(function (h, j) {
       if (j === brk) foot += '<td class="c-break"></td>';
       foot += '<td' + (isExtraHour(h) ? ' class="c-extra"' : '') + ' data-hsum="' + h + '">0</td>';
