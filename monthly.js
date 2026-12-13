@@ -1686,13 +1686,20 @@
     }).join('');
 
     /* a worker with an ID but no name yet takes the name from the manpower list */
+    /* an earlier version filled the stage from the manpower list; undo only that,
+       never a stage she typed herself */
+    if (s.stageAuto && String(w.stage || '') === String(s.stageAuto)) {
+      w.stage = '';
+      delete s.stageAuto;
+      r.updated = Date.now();
+      saveStore();
+    }
     if (String(s.fingerId || '').trim() && window.Manpower && window.Manpower.info) {
       var mp0 = window.Manpower.info(s.fingerId);
       if (mp0) {
         var changed0 = false;
         if (mp0.name && !String(w.name || '').trim()) { w.name = mp0.name; s.nameAuto = mp0.name; changed0 = true; }
         if (mp0.line && !String(s.reportLine || '').trim()) { s.reportLine = mp0.line; changed0 = true; }
-        if (mp0.stage && !String(w.stage || '').trim()) { w.stage = mp0.stage; s.stageAuto = mp0.stage; changed0 = true; }
         if (changed0) { r.updated = Date.now(); saveStore(); }
       }
     }
@@ -2179,10 +2186,6 @@
           var mpi = window.Manpower && window.Manpower.info ? window.Manpower.info(s.fingerId) : null;
           var mpn = mpi ? mpi.name : '';
           if (mpi && mpi.line && !String(s.reportLine || '').trim()) s.reportLine = mpi.line;
-          if (mpi && mpi.stage && (!String(w.stage || '').trim() || s.stageAuto === w.stage)) {
-            w.stage = mpi.stage;
-            s.stageAuto = mpi.stage;
-          }
           if (mpn && (!String(w.name || '').trim() || s.nameAuto === w.name)) {
             w.name = mpn;
             s.nameAuto = mpn;
