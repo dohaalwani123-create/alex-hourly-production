@@ -1244,7 +1244,9 @@
 
 
   /* ================= per-worker monthly sheet ================= */
-  var SHEET_HOURS = ['8.30', '9.30', '10.30', '11.30', '1.30', '2.30', '3.30', '4.30', '5.30'];
+  /* the nine working hours of the shift, in order: the break hour (1:30) is not
+     a slot, so 12:30 is the fifth hour and the sheet's 1st H is always 8:30 */
+  var SHEET_HOURS = ['8.30', '9.30', '10.30', '11.30', '12.30', '2.30', '3.30', '4.30', '5.30'];
   var SHEET_HEAD = ['1st H', '2nd H', '3rd H', '4th H', '5th H', '6th H', '7th H', '8th H', '9th H'];
   var sheetCur = { w: 0 };
 
@@ -1287,11 +1289,10 @@
         var rid = norm(row.wid);
         /* a worker ID on both sides always decides, so two workers with the
            same name can never take each other's numbers */
-        if (fid && rid) { if (rid === fid) byId = row; return; }
+        if (fid && rid) { if (rid === fid) { byId = row; byId.__hall = rep.hall; byId.__pg = rep.pg; } return; }
         if (!nm || norm(row.worker) !== nm) return;
-        if (String(w.stage || '').trim() && norm(row.stage) !== norm(w.stage)) return;
         var sc = (norm(rep.pg) === norm(r.pg) && norm(rep.hall) === norm(r.line)) ? 2 : 1;
-        if (!byName || sc > score) { byName = row; score = sc; }
+        if (!byName || sc > score) { byName = row; score = sc; byName.__hall = rep.hall; byName.__pg = rep.pg; }
       });
     });
     return byId || byName;
@@ -1314,7 +1315,7 @@
     if (!s.opsAuto) s.opsAuto = {};
     if (!s.autoH) s.autoH = {};
     var all = hourlyReports(), n = daysInMonth(r.month);
-    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false;
+    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstOp = '', firstName = '';
     for (var d = 1; d <= n; d++) {
       var found = hourlyRowFor(r, w, s, dateOf(r.month, d), all);
       var auto = !!s.autoH[d];
@@ -1323,8 +1324,13 @@
         if (auto && s.opsAuto[d]) { delete s.ops[d]; delete s.opsAuto[d]; }
         continue;
       }
+      matched = true;
       if (!hourlyTarget && num(found.target)) hourlyTarget = num(found.target);
-      var stage = String(found.stage || '').trim();
+      if (!s.reportLine && String(found.__hall || '').trim()) s.reportLine = String(found.__hall).trim();
+      if (!String(s.fingerId || '').trim() && String(found.wid || '').trim()) s.fingerId = String(found.wid).trim();
+      var stage = String(found.line || found.stage || '').trim();
+      if (!firstOp) firstOp = stage;
+      if (!firstName && String(found.worker || '').trim()) firstName = String(found.worker).trim();
       var mine = String(s.ops[d] || '').trim();
       if (stage && (!mine || s.opsAuto[d])) {
         if (mine !== stage) ops++;
@@ -1334,6 +1340,14 @@
       var arr = SHEET_HOURS.map(function (h) {
         var v = found.v && found.v[h];
         return v == null || v === '' ? '' : numOf(v);
+      });
+      /* a number kept outside the nine hours (a break-hour entry) is added to the
+         last hour so the day's production never loses it */
+      Object.keys(found.v || {}).forEach(function (k) {
+        if (SHEET_HOURS.indexOf(k) > -1) return;
+        var extra = numOf(found.v[k]);
+        if (!extra) return;
+        arr[arr.length - 1] = num(arr[arr.length - 1]) + extra;
       });
       var hasAny = arr.some(function (x) { return x !== ''; });
       var mineHas = s.hours[d] && s.hours[d].some(function (x) { return x !== '' && x != null; });
@@ -1349,13 +1363,16 @@
         }
       }
     }
-    /* the hour target follows the Hourly report until she types one in the sheet */
-    if (hourlyTarget && !s.targetTyped) {
+    /* the hour target follows the Hourly report until she types one in the sheet,
+       including when the Hourly target is 0 */
+    if (matched && !s.targetTyped) {
       var tgt = hourlyTarget * 9;
       if (num(w.target) !== tgt) tgtChanged = true;
       w.target = tgt;
       s.targetAuto = 1;
     }
+    if (matched && !String(w.stage || '').trim() && firstOp) w.stage = firstOp;
+    if (matched && !String(w.name || '').trim() && firstName) w.name = firstName;
     return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged };
   }
 
@@ -1485,7 +1502,7 @@
     $('#sheetFields').innerHTML = [
       ['Worker name', w.name || '', 'name'],
       ['Finger ID', s.fingerId || '', 'fingerId'],
-      ['Line', cur.line || '', 'line'],
+      ['Line', (s.reportLine || cur.line || ''), 'line'],
       ['Job start date', s.jobStart || '', 'jobStart'],
       ['Start date', s.start || '', 'start'],
       ['Operation name', w.stage || '', 'stage'],
@@ -1543,7 +1560,7 @@
       '<table class="ps-meta"><tr>' +
       '<td><i>WORKER NAME</i><b dir="auto">' + esc(String(w.name || '').trim()) + '</b></td>' +
       '<td><i>FINGER ID</i><b dir="auto">' + esc(s.fingerId || '') + '</b></td>' +
-      '<td><i>LINE</i><b dir="auto">' + esc(cur.line || '') + '</b></td>' +
+      '<td><i>LINE</i><b dir="auto">' + esc(s.reportLine || cur.line || '') + '</b></td>' +
       '<td><i>JOB START DATE</i><b dir="auto">' + esc(s.jobStart || '') + '</b></td>' +
       '</tr><tr>' +
       '<td><i>START DATE</i><b dir="auto">' + esc(s.start || '') + '</b></td>' +
@@ -1715,7 +1732,7 @@
     r.workers.forEach(function (w, wi) {
       var s = sheetOf(r, w);
       rows.push(['ALEX APPARELS', 'Monthly worker sheet', monthLabel(r.month)]);
-      rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', cur.line || '']);
+      rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', s.reportLine || cur.line || '']);
       rows.push(['JOB START DATE', s.jobStart || '', 'START DATE', s.start || '', 'OPERATION NAME', String(w.stage || '').trim(), 'HOUR TARGET', num(w.target) ? Math.round(num(w.target) / 9 * 100) / 100 : '']);
       rows.push(head);
       for (var d = 1; d <= n; d++) {
