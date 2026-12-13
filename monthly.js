@@ -489,7 +489,6 @@
       '  <datalist id="sheetPgList"></datalist>',
       '  <div class="mrow" id="sheetFields"></div>',
       '  <div class="mhint"><span>One page per worker in the PDF, the Excel and Print</span><span class="sub" id="sheetHint">the hourly numbers come from that worker&rsquo;s Hourly entries and stay editable</span></div>',
-      '  <div class="mrow one"><button type="button" class="btn" id="sheetDemoFill">New demo report (new style)</button><button type="button" class="btn btn-ghost" id="sheetDemoClear">Clear demo data</button></div>',
       '</section>',
       '<section class="card mg">',
       '  <div class="mg-head"><h2 id="sheetSum">Worker sheet</h2><span class="sw">9 hours a day</span></div>',
@@ -1481,62 +1480,46 @@
     }
   }
 
-  /* ---------------- demo data (throwaway PGs so real records are untouched) ---------------- */
-  var DEMO_LIST_KEY = 'alexDemoReports_v1';
-  var DEMO_TARGET = 130;
-  var DEMO_LINES = ['ALEX - 1', 'ALEX - 2', 'ALEX - 3'];
-  var DEMO_NAMES = ['Worker A', 'Worker B', 'Worker C', 'Worker D', 'Worker E', 'Worker F', 'Worker G', 'Worker H'];
-  var DEMO_OPS = ['Plain sewing', 'Overlock', 'Hemming', 'Side seam', 'Cuff attaching', 'Pocket set',
-    'Buttonhole', 'Bartack', 'Shoulder join', 'Sleeve attach', 'Collar join', 'Label attach',
-    'Button attach', 'Ironing', 'Packing'];
-
-  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
-
-  function demoReports() {
-    try {
-      var a = JSON.parse(localStorage.getItem(DEMO_LIST_KEY) || '[]');
-      return Array.isArray(a) ? a : [];
-    } catch (e) { return []; }
-  }
-  function saveDemoReports(a) { try { localStorage.setItem(DEMO_LIST_KEY, JSON.stringify(a)); } catch (e) {} }
-
-  /* every PG number and finger ID already in use, so a new demo never reuses one */
-  function usedIds() {
-    var pgs = {}, ids = {}, all = hourlyReports();
-    Object.keys(all).forEach(function (k) {
-      var r = all[k];
-      if (!r) return;
-      if (String(r.pg || '').trim()) pgs[norm(r.pg)] = 1;
-      (r.rows || []).forEach(function (row) { if (String(row.wid || '').trim()) ids[norm(row.wid)] = 1; });
+  /* demo records made by an earlier version are removed once, quietly; a real
+     record is never touched */
+  function purgeDemo() {
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('alexDemoReports_v1') || '[]') || []; } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    var pgs = { demo: 1 }, keys = {};
+    list.forEach(function (d) {
+      if (!d) return;
+      if (d.pg) pgs[norm(d.pg)] = 1;
+      if (d.month && d.pg && d.line) keys[recKey(d.month, d.pg, d.line)] = 1;
     });
+    var touched = false;
     Object.keys(store).forEach(function (k) {
       var r = store[k];
-      if (!r) return;
-      if (String(r.pg || '').trim()) pgs[norm(r.pg)] = 1;
-      (r.workers || []).forEach(function (w) {
-        var sh = (r.sheets || {})[w.id] || {};
-        if (String(sh.fingerId || '').trim()) ids[norm(sh.fingerId)] = 1;
-      });
+      if (keys[k] || (r && (r.demo || (String(r.pg || '').trim() && pgs[norm(r.pg)])))) { delete store[k]; touched = true; }
     });
-    demoReports().forEach(function (d) { if (d && d.pg) pgs[norm(d.pg)] = 1; });
-    if (cur.pg) pgs[norm(cur.pg)] = 1;
-    return { pgs: pgs, ids: ids };
-  }
-  function freshPg(used) {
-    for (var i = 0; i < 400; i++) {
-      var n = String(90000 + Math.floor(Math.random() * 9999));
-      if (!used.pgs[norm(n)]) { used.pgs[norm(n)] = 1; return n; }
+    if (touched) saveStore();
+    var all = hourlyReports(), gone = false;
+    Object.keys(all).forEach(function (k) {
+      var rep = all[k];
+      if (rep && (rep.demo || (String(rep.pg || '').trim() && pgs[norm(rep.pg)]))) { delete all[k]; gone = true; }
+    });
+    if (gone) { try { localStorage.setItem(HOUR_DB, JSON.stringify(all)); } catch (e) {} }
+    try { localStorage.removeItem('alexDemoReports_v1'); } catch (e) {}
+    /* never leave her looking at a style that is gone */
+    if (String(cur.pg || '').trim() && pgs[norm(cur.pg)]) {
+      var back = null, best = '';
+      Object.keys(all).forEach(function (k) {
+        var r = all[k];
+        if (!r || !r.date) return;
+        if (String(r.date) > best) { best = String(r.date); back = r; }
+      });
+      cur.pg = back ? String(back.pg || '') : '';
+      cur.line = back ? String(back.hall || '') : '';
+      if (back) cur.month = String(back.date).slice(0, 7);
+      if (back) { try { localStorage.setItem('alexCurrentReport_v1', JSON.stringify([String(back.date).slice(0, 10), cur.line, cur.pg])); } catch (e) {} }
     }
-    return 'D' + String(Date.now()).slice(-5);
   }
-  /* demo finger IDs are marked D so they can never be mistaken for a real one */
-  function freshWid(used) {
-    for (var i = 0; i < 400; i++) {
-      var n = 'D' + String(1000 + Math.floor(Math.random() * 8999));
-      if (!used.ids[norm(n)]) { used.ids[norm(n)] = 1; return n; }
-    }
-    return 'D' + String(Date.now()).slice(-4);
-  }
+
   /* which line a PG belongs to, so picking a PG in the sheet lands on the right one */
   function pgLineFor(month, pg) {
     var p = norm(pg), found = '';
@@ -1553,115 +1536,6 @@
       if (String(r.date).slice(0, 7) === String(month)) found = String(r.hall || '');
     });
     return found;
-  }
-
-  /* every press makes a brand-new report: a new PG number, three new workers with
-     new finger IDs, new operations and new hours, so she can see fresh data land */
-  function fillDemo() {
-    var month = cur.month || todayISO().slice(0, 7);
-    var n = daysInMonth(month), all = hourlyReports();
-    var used = usedIds();
-    var pg = freshPg(used);
-    var line = pick(DEMO_LINES);
-    var names = DEMO_NAMES.slice(), ops = DEMO_OPS.slice(), workers = [];
-    for (var w = 0; w < 3; w++) {
-      var nm = names.splice(Math.floor(Math.random() * names.length), 1)[0];
-      var op = ops.splice(Math.floor(Math.random() * ops.length), 1)[0];
-      var op2 = ops.length ? ops.splice(Math.floor(Math.random() * ops.length), 1)[0] : op;
-      workers.push({ id: 'w' + (w + 1), name: nm, wid: freshWid(used), ops: [op, op2], base: 92 + Math.floor(Math.random() * 62) });
-    }
-    for (var d = 1; d <= n; d++) {
-      var date = dateOf(month, d);
-      var wd = new Date(date + 'T00:00:00').getDay();
-      if (wd === 5) continue;                 /* Fridays off */
-      if (Math.random() < 0.08) continue;     /* the odd other day off */
-      var rows = workers.map(function (wk) {
-        var v = {}, base = wk.base + Math.round((Math.random() - 0.5) * 24);
-        SHEET_HOURS.forEach(function (h, i) {
-          var val = base + Math.round((Math.random() - 0.5) * 34) - (i > 5 ? 5 : 0);
-          v[h] = [['', String(Math.max(40, val))]];
-        });
-        return { line: pick(wk.ops), stage: '', worker: wk.name, wid: wk.wid, target: String(DEMO_TARGET), pg: pg, v: v, demo: true };
-      });
-      all[JSON.stringify([date, line, pg])] = {
-        date: date, hall: line, dept: 'CARTON', pg: pg, name: '', break: 'b1230', rows: rows, demo: true
-      };
-    }
-    localStorage.setItem(HOUR_DB, JSON.stringify(all));
-
-    var key = recKey(month, pg, line);
-    store[key] = {
-      month: month, pg: pg, line: line, seq: 3, demo: true, days: {}, mode: {}, updated: Date.now(),
-      workers: workers.map(function (wk) { return { id: wk.id, name: wk.name, stage: wk.ops[0], target: DEMO_TARGET * 9 }; }),
-      sheets: workers.reduce(function (acc, wk) {
-        acc[wk.id] = { fingerId: wk.wid, jobStart: '', start: '', hours: {}, ops: {} };
-        return acc;
-      }, {})
-    };
-    saveStore();
-    var list = demoReports();
-    list.push({ month: month, pg: pg, line: line, at: Date.now() });
-    saveDemoReports(list);
-
-    cur.month = month; cur.pg = pg; cur.line = line;
-    localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: month, pg: pg, line: line }));
-    localStorage.setItem('alexCurrentReport_v1', JSON.stringify([dateOf(month, 1), line, pg]));
-    localStorage.setItem('alexTab_v1', 'sheet');
-    /* show it now, without a reload: a reload restores whatever report was open
-       before, which is exactly what left her on the old PG */
-    sheetCur.w = 0;
-    setTab('sheet');
-    render();
-    renderSheet();
-    flash('New demo report \u00b7 style ' + pg + ' \u00b7 ' + line + ' \u00b7 ' +
-      workers.map(function (wk) { return wk.name + ' ' + wk.wid; }).join(' + '));
-  }
-
-  function clearDemo() {
-    var list = demoReports(), pgs = {}, keys = {};
-    list.forEach(function (d) {
-      if (!d) return;
-      if (d.pg) pgs[norm(d.pg)] = 1;
-      if (d.month && d.pg && d.line) keys[recKey(d.month, d.pg, d.line)] = 1;
-    });
-    pgs['demo'] = 1;   /* the single PG DEMO that older versions wrote */
-    var removed = 0, gone = 0;
-    Object.keys(store).forEach(function (k) {
-      var r = store[k];
-      if (keys[k] || (r && (r.demo || pgs[norm(r.pg)]))) { delete store[k]; removed++; }
-    });
-    saveStore();
-    var all = hourlyReports();
-    Object.keys(all).forEach(function (k) {
-      var rep = all[k];
-      if (rep && (rep.demo || pgs[norm(rep.pg)])) { delete all[k]; gone++; }
-    });
-    localStorage.setItem(HOUR_DB, JSON.stringify(all));
-    saveDemoReports([]);
-    try {
-      var raw = localStorage.getItem('alexCurrentReport_v1'), p = raw ? JSON.parse(raw) : null;
-      if (Array.isArray(p) && p.length >= 3 && pgs[norm(p[2])]) localStorage.removeItem('alexCurrentReport_v1');
-    } catch (e) {}
-    /* land her back on her own newest report instead of an empty sheet */
-    var back = null, best = '';
-    Object.keys(all).forEach(function (k) {
-      var r = all[k];
-      if (!r || !r.date) return;
-      if (String(r.date) > best) { best = String(r.date); back = r; }
-    });
-    if (pgs[norm(cur.pg)]) {
-      cur.pg = back ? String(back.pg || '') : '';
-      cur.line = back ? String(back.hall || '') : '';
-      if (back) cur.month = String(back.date).slice(0, 7);
-      localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: cur.month, pg: cur.pg, line: cur.line }));
-      if (back) localStorage.setItem('alexCurrentReport_v1', JSON.stringify([String(back.date).slice(0, 10), cur.line, cur.pg]));
-    }
-    localStorage.setItem('alexTab_v1', 'sheet');
-    sheetCur.w = 0;
-    setTab('sheet');
-    render();
-    renderSheet();
-    flash('Demo data cleared \u00b7 ' + removed + (removed === 1 ? ' report' : ' reports') + ', ' + gone + (gone === 1 ? ' day' : ' days'));
   }
 
   /* ---------------- sheet view ---------------- */
@@ -1722,7 +1596,6 @@
       var x = store[k];
       if (x && String(x.pg || '').trim()) pgSet[String(x.pg).trim()] = 1;
     });
-    demoReports().forEach(function (d) { if (d && d.pg) pgSet[String(d.pg)] = 1; });
     var pgDl = $('#sheetPgList');
     if (pgDl) pgDl.innerHTML = Object.keys(pgSet).map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('');
 
@@ -2276,14 +2149,6 @@
         ? 'From the Hourly report: ' + bits.join(', ')
         : 'Nothing new from the Hourly report for ' + (String(w.name || '').trim() || 'this worker') + ' in ' + monthLabel(r.month));
     });
-    $('#sheetDemoFill').addEventListener('click', function () {
-      if (!confirm('Create a new demo report: a new style number, new workers and new finger IDs? Your real styles are not touched.')) return;
-      fillDemo();
-    });
-    $('#sheetDemoClear').addEventListener('click', function () {
-      if (!confirm('Delete every demo report (all the demo styles)? Real records are not touched.')) return;
-      clearDemo();
-    });
     $('#sheetPrintBtn').addEventListener('click', doPrintSheet);
     $('#sheetPdfBtn').addEventListener('click', function () {
       var r = rec();
@@ -2374,6 +2239,7 @@
     cur.month = /^\d{4}-\d{2}$/.test(sel.month || '') ? sel.month : String(dflt.date || todayISO()).slice(0, 7);
     cur.pg = sel.pg != null ? String(sel.pg) : String(dflt.pg || '');
     cur.line = sel.line != null ? String(sel.line) : String(dflt.line || '');
+    purgeDemo();
     writeSel();
 
     wire();
