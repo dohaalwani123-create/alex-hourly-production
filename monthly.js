@@ -1473,9 +1473,13 @@
   }
 
   /* ---------------- demo data (a throwaway PG so real records are untouched) ---------------- */
-  var DEMO_PG = 'DEMO', DEMO_LINE = 'ALEX - 3', DEMO_WID = '46175', DEMO_NAME = 'Menna';
+  var DEMO_PG = 'DEMO', DEMO_LINE = 'ALEX - 3';
   var DEMO_OPS = ['Plain sewing', 'Overlock', 'Hemming', 'Side seam'];
   var DEMO_TARGET = 130;
+  var DEMO_WORKERS = [
+    { id: 'w1', name: 'Menna', wid: '46175', ops: ['Plain sewing', 'Overlock', 'Hemming', 'Side seam'], base: 112 },
+    { id: 'w2', name: 'Sara', wid: '55210', ops: ['Cuff attaching', 'Pocket set', 'Buttonhole', 'Bartack'], base: 96 }
+  ];
 
   function fillDemo() {
     var month = cur.month || todayISO().slice(0, 7);
@@ -1487,15 +1491,17 @@
       var wd = new Date(date + 'T00:00:00').getDay();
       if (wd === 5) continue;                 /* Fridays off */
       if (rnd() < 0.08) continue;             /* the odd other day off */
-      var v = {}, base = 112 + Math.round(rnd() * 30);
-      SHEET_HOURS.forEach(function (h, i) {
-        var val = base + Math.round((rnd() - 0.5) * 36) - (i > 5 ? 6 : 0);
-        v[h] = [['', String(Math.max(40, val))]];
+      var rows = DEMO_WORKERS.map(function (wk) {
+        var v = {}, base = wk.base + Math.round(rnd() * 30);
+        SHEET_HOURS.forEach(function (h, i) {
+          var val = base + Math.round((rnd() - 0.5) * 36) - (i > 5 ? 6 : 0);
+          v[h] = [['', String(Math.max(40, val))]];
+        });
+        var op = wk.ops[Math.floor(rnd() * wk.ops.length)];
+        return { line: op, stage: '', worker: wk.name, wid: wk.wid, target: String(DEMO_TARGET), pg: DEMO_PG, v: v };
       });
-      var op = DEMO_OPS[Math.floor(rnd() * DEMO_OPS.length)];
       all[JSON.stringify([date, DEMO_LINE, DEMO_PG])] = {
-        date: date, hall: DEMO_LINE, dept: 'CARTON', pg: DEMO_PG, name: '', break: 'b1230',
-        rows: [{ line: op, stage: '', worker: DEMO_NAME, wid: DEMO_WID, target: String(DEMO_TARGET), pg: DEMO_PG, v: v }]
+        date: date, hall: DEMO_LINE, dept: 'CARTON', pg: DEMO_PG, name: '', break: 'b1230', rows: rows
       };
     }
     localStorage.setItem(HOUR_DB, JSON.stringify(all));
@@ -1503,8 +1509,11 @@
     var key = recKey(month, DEMO_PG, DEMO_LINE);
     store[key] = {
       month: month, pg: DEMO_PG, line: DEMO_LINE, seq: 1, days: {}, mode: {}, updated: Date.now(),
-      workers: [{ id: 'w1', name: DEMO_NAME, stage: DEMO_OPS[0], target: DEMO_TARGET * 9 }],
-      sheets: { w1: { fingerId: DEMO_WID, jobStart: '', start: '', hours: {}, ops: {} } }
+      workers: DEMO_WORKERS.map(function (wk) { return { id: wk.id, name: wk.name, stage: wk.ops[0], target: DEMO_TARGET * 9 }; }),
+      sheets: DEMO_WORKERS.reduce(function (acc, wk) {
+        acc[wk.id] = { fingerId: wk.wid, jobStart: '', start: '', hours: {}, ops: {} };
+        return acc;
+      }, {})
     };
     saveStore();
     cur.month = month; cur.pg = DEMO_PG; cur.line = DEMO_LINE;
