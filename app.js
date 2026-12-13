@@ -1235,6 +1235,7 @@
           line: r.line,
           pg: rep.pg || r.pg,
           stage: r.stage,
+          op: opLabel(r.stage, r.line),
           worker: r.worker,
           target: num(r.target),
           cells: cells,
@@ -1285,6 +1286,16 @@
   /* ---------------- CSV ---------------- */
   function operationName(r) { return '#' + r.no + (r.line ? ' ' + r.line : ''); }
 
+  /* the paper shows the operation number on its own: the line is written once
+     in the header. A row's own operation name only rides along when it says
+     something the stage does not, so nothing typed is lost. */
+  function opLabel(stage, line) {
+    var s = String(stage == null ? '' : stage).trim();
+    var l = String(line == null ? '' : line).trim();
+    if (l && l.toLowerCase() !== s.toLowerCase()) return s ? s + ' \u00b7 ' + l : l;
+    return s || l;
+  }
+
   function csvText(snap) {
     var rows = [];
     var cell = function (v) {
@@ -1302,11 +1313,11 @@
     push(['Actual output', snap.totals.actual, 'Day target', snap.totals.target,
       'Achievement', snap.totals.attain == null ? 'no target' : Math.round(snap.totals.attain * 100) + '%']);
     push([]);
-    push(['Operation', 'Stage', 'Operator', 'Target / hour'].concat(
+    push(['Line', 'Operation', 'Operator', 'Target / hour'].concat(
       snap.hours.map(function (h) { return snap.labels[h]; }),
       ['Total', 'Target total', 'Attainment %']));
     snap.rows.forEach(function (r) {
-      push([operationName(r), r.stage, r.worker, r.target || ''].concat(
+      push(['#' + r.no, r.op, r.worker, r.target || ''].concat(
         snap.hours.map(function (h) { return r.cells[h] ? r.cells[h].total : ''; }),
         [r.total, r.targetTotal || '', r.attain == null ? '' : Math.round(r.attain * 100)]
       ));
@@ -1336,7 +1347,7 @@
   function preparePrint() {
     var snap = snapshot();
     $('#phMeta').innerHTML = [
-      ['CARTON', ''], ['#PG', snap.pg], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
+      ['Department', snap.dept], ['#PG', snap.pg], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
     ].map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
     var headers = ['Line', 'Worker name', 'Operation', 'Target / hour'];
     snap.hours.forEach(function (h, i) {
@@ -1352,7 +1363,7 @@
       '<thead><tr>' + headers.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
     function td(value) { return '<td dir="auto">' + esc(value) + '</td>'; }
     snap.rows.forEach(function (r) {
-      html += '<tr>' + td('#' + r.no + (r.line ? ' ' + r.line : '')) + td(r.worker) + td(r.stage) + td(r.target || '');
+      html += '<tr>' + td('#' + r.no) + td(r.worker) + td(r.op) + td(r.target || '');
       snap.hours.forEach(function (h, i) {
         if (i === snap.breakIndex) html += '<td class="paper-break"></td>';
         html += td(r.cells[h] ? fmt(r.cells[h].total) : '');
