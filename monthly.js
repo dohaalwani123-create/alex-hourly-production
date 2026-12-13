@@ -1349,7 +1349,8 @@
         }
       }
     }
-    if (hourlyTarget && (!num(w.target) || s.targetAuto)) {
+    /* the hour target follows the Hourly report until she types one in the sheet */
+    if (hourlyTarget && !s.targetTyped) {
       var tgt = hourlyTarget * 9;
       if (num(w.target) !== tgt) tgtChanged = true;
       w.target = tgt;
@@ -1909,7 +1910,7 @@
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
       if (f === 'name') w.name = e.target.value;
       else if (f === 'stage') w.stage = e.target.value;
-      else if (f === 'hourly') { w.target = num(digits(e.target.value)) * 9; s.targetAuto = 0; }
+      else if (f === 'hourly') { w.target = num(digits(e.target.value)) * 9; s.targetTyped = 1; s.targetAuto = 0; }
       else s[f] = e.target.value;
       r.updated = Date.now();
       saveStore();
