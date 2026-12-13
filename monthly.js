@@ -387,6 +387,7 @@
       'th.sh-ht,td.sh-ht{width:50px;font-size:8.8px;color:var(--ink-3)}',
       'th.sh-h{width:42px}',
       '.sh-in{width:100%;height:28px;border:0;background:transparent;font-family:inherit;font-size:9.5px;font-weight:650;text-align:center;color:var(--ink);padding:0}',
+      '@media (max-width:640px){.sh-in{font-size:16px;height:34px}.shtab td,.shtab th{padding-top:2px;padding-bottom:2px}}',
       '.sh-in:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2px rgba(31,94,255,.35)}',
       'th.sh-n,td.sh-n{width:58px;font-size:9.2px;font-weight:700;color:var(--ink-2)}',
       'td.sh-prod{color:var(--ink);font-weight:750}',
@@ -488,6 +489,7 @@
       '  <div class="ghint">Grey rows are Fridays. Tap any hour to change it &middot; target = hour target &times; hours worked &middot; efficiency = production &divide; target</div>',
       '</section>',
       '<div class="mbar"><div class="mbar-in">',
+      '  <button class="btn" id="sheetPullBtn">Pull from Hourly</button>',
       '  <button class="btn btn-primary" id="sheetPdfBtn">PDF</button>',
       '  <button class="btn" id="sheetXlsBtn">Excel</button>',
       '  <button class="btn" id="sheetPrintBtn">Print</button>',
@@ -1265,31 +1267,53 @@
     return s;
   }
 
-  /* the worker's own hourly entries for this month, PG and line */
-  function seedHours(r, w, s) {
+  /* this worker's row in the Hourly report of one day: same line and PG first,
+     otherwise the same worker name on any line/PG so a mismatch never hides numbers */
+  function hourlyRowFor(r, w, iso) {
     var nm = norm(w.name);
-    if (!nm) return;
-    var n = daysInMonth(r.month);
-    var all = hourlyReports();
-    for (var d = 1; d <= n; d++) {
-      var iso = dateOf(r.month, d), found = null;
-      Object.keys(all).forEach(function (k) {
-        var rep = all[k];
-        if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
-        if (norm(rep.pg) !== norm(r.pg) || norm(rep.hall) !== norm(r.line)) return;
-        (rep.rows || []).forEach(function (row) {
-          if (norm(row.worker) !== nm) return;
-          if (String(w.stage || '').trim() && norm(row.stage) !== norm(w.stage)) return;
-          found = row;
-        });
+    if (!nm) return null;
+    var all = hourlyReports(), best = null, loose = null;
+    Object.keys(all).forEach(function (k) {
+      var rep = all[k];
+      if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
+      (rep.rows || []).forEach(function (row) {
+        if (norm(row.worker) !== nm) return;
+        if (String(w.stage || '').trim() && norm(row.stage) !== norm(w.stage)) return;
+        if (norm(rep.pg) === norm(r.pg) && norm(rep.hall) === norm(r.line)) best = row;
+        else if (!loose) loose = row;
       });
+    });
+    return best || loose;
+  }
+
+  function hasHours(s) {
+    return Object.keys(s.hours || {}).some(function (k) {
+      var a = s.hours[k] || [];
+      return a.some(function (x) { return x !== '' && x != null; });
+    });
+  }
+
+  /* fill the days that have no hours yet from the Hourly report */
+  function seedMissing(r, w, s) {
+    var nm = norm(w.name);
+    if (!nm) return 0;
+    var n = daysInMonth(r.month), added = 0;
+    for (var d = 1; d <= n; d++) {
+      if (s.hours[d] && s.hours[d].some(function (x) { return x !== '' && x != null; })) continue;
+      var found = hourlyRowFor(r, w, dateOf(r.month, d));
       if (!found) continue;
       var arr = SHEET_HOURS.map(function (h) {
         var v = found.v && found.v[h];
         return v == null || v === '' ? '' : numOf(v);
       });
-      if (arr.some(function (x) { return x !== ''; })) s.hours[d] = arr;
+      if (arr.some(function (x) { return x !== ''; })) { s.hours[d] = arr; added++; }
     }
+    return added;
+  }
+
+  /* the worker's own hourly entries for this month, PG and line */
+  function seedHours(r, w, s) {
+    seedMissing(r, w, s);
   }
 
   function sheetDay(w, s, d, r, wi) {
@@ -1378,6 +1402,12 @@
     var w = r.workers[sheetCur.w];
     var s = sheetOf(r, w);
     var n = daysInMonth(r.month);
+    /* a sheet that was created before the worker had a name never got its hours:
+       pull them the first time this worker is shown with nothing in it */
+    if (!hasHours(s) && String(w.name || '').trim() && seedMissing(r, w, s)) {
+      r.updated = Date.now();
+      saveStore();
+    }
 
     $('#sheetWho').innerHTML = r.workers.map(function (x, i) {
       return '<option value="' + i + '"' + (i === sheetCur.w ? ' selected' : '') + '>' + esc(String(x.name || '').trim() || 'Worker ' + (i + 1)) + '</option>';
@@ -1815,6 +1845,12 @@
       saveStore();
     });
     $('#sheetFields').addEventListener('change', function (e) { if (e.target.getAttribute('data-f')) renderSheet(); });
+    /* a tap on a filled cell should replace the number, not append to it */
+    $('#sheetBody').addEventListener('focusin', function (e) {
+      if (e.target && e.target.classList && e.target.classList.contains('sh-in')) {
+        try { e.target.select(); } catch (err) {}
+      }
+    });
     $('#sheetBody').addEventListener('input', function (e) {
       var el = e.target;
       if (!el.classList || !el.classList.contains('sh-in')) return;
@@ -1826,6 +1862,18 @@
       r.updated = Date.now();
       saveStore();
       refreshSheetRow(d);
+    });
+    $('#sheetPullBtn').addEventListener('click', function () {
+      var r = rec(), w = r.workers[sheetCur.w];
+      if (!w) return;
+      var s = sheetOf(r, w);
+      var added = seedMissing(r, w, s);
+      r.updated = Date.now();
+      saveStore();
+      renderSheet();
+      flash(added
+        ? 'Filled ' + added + ' ' + (added === 1 ? 'day' : 'days') + ' from the Hourly report'
+        : 'No Hourly entries found for ' + (String(w.name || '').trim() || 'this worker') + ' in ' + monthLabel(r.month));
     });
     $('#sheetPrintBtn').addEventListener('click', doPrintSheet);
     $('#sheetPdfBtn').addEventListener('click', function () {
