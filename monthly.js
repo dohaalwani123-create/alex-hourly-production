@@ -330,7 +330,7 @@
       '.wk .p.good{color:var(--good)}.wk .p.warn{color:var(--warn)}.wk .p.bad{color:var(--bad)}',
       '.hint{font-size:10px;color:var(--ink-4);font-weight:600;line-height:1.45}',
       '.mbar{position:fixed;left:0;right:0;bottom:0;z-index:35;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:none;justify-content:center}',
-      'body[data-tab="monthly"] .mbar{display:flex}',
+      'body[data-tab="sheet"] .mbar{display:flex}',
       '.mbar-in{width:100%;max-width:536px;display:flex;gap:8px}',
       '.mbar .btn-primary{flex:1.4 1 auto}',
       '.mseg{display:flex;gap:6px;padding:12px 12px 0}',
