@@ -1603,9 +1603,6 @@
       ['Worker name', w.name || '', 'name'],
       ['Finger ID', s.fingerId || '', 'fingerId'],
       ['Line', (s.reportLine || cur.line || ''), 'line'],
-      ['Job start date', s.jobStart || '', 'jobStart'],
-      ['Start date', s.start || '', 'start'],
-      ['Operation name', w.stage || '', 'stage'],
       ['Hour target', num(w.target) ? String(Math.round(num(w.target) / 9 * 100) / 100) : '', 'hourly'],
       ['Month', monthLabel(r.month), 'month']
     ].map(function (f) {
@@ -1661,12 +1658,7 @@
       '<td><i>WORKER NAME</i><b dir="auto">' + esc(String(w.name || '').trim()) + '</b></td>' +
       '<td><i>FINGER ID</i><b dir="auto">' + esc(s.fingerId || '') + '</b></td>' +
       '<td><i>LINE</i><b dir="auto">' + esc(s.reportLine || cur.line || '') + '</b></td>' +
-      '<td><i>JOB START DATE</i><b dir="auto">' + esc(s.jobStart || '') + '</b></td>' +
-      '</tr><tr>' +
-      '<td><i>START DATE</i><b dir="auto">' + esc(s.start || '') + '</b></td>' +
-      '<td><i>OPERATION NAME</i><b dir="auto">' + esc(String(w.stage || '').trim()) + '</b></td>' +
       '<td><i>HOUR TARGET</i><b>' + (num(w.target) ? fmt(num(w.target) / 9) : '') + '</b></td>' +
-      '<td><i>MONTH</i><b>' + esc(monthLabel(r.month)) + '</b></td>' +
       '</tr></table></div>' +
       '<table class="ps-grid"><colgroup>' + widths.map(function (x) { return '<col style="width:' + (x / sum * 100) + '%">'; }).join('') + '</colgroup>' +
       '<thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -1734,8 +1726,8 @@
 
       /* meta block: 4 boxes x 2 rows */
       var items = [
-        ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', cur.line || ''], ['JOB START DATE', s.jobStart || ''],
-        ['START DATE', s.start || ''], ['OPERATION NAME', String(w.stage || '').trim()], ['HOUR TARGET', num(w.target) ? fmt(num(w.target) / 9) : ''], ['MONTH', monthLabel(r.month)]
+        ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', cur.line || ''],
+        ['HOUR TARGET', num(w.target) ? fmt(num(w.target) / 9) : '']
       ];
       var cw = (avail - 190) / 4;
       items.forEach(function (it, i) {
@@ -1833,7 +1825,7 @@
       var s = sheetOf(r, w);
       rows.push(['ALEX APPARELS', 'Monthly worker sheet', monthLabel(r.month)]);
       rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', s.reportLine || cur.line || '']);
-      rows.push(['JOB START DATE', s.jobStart || '', 'START DATE', s.start || '', 'OPERATION NAME', String(w.stage || '').trim(), 'HOUR TARGET', num(w.target) ? Math.round(num(w.target) / 9 * 100) / 100 : '']);
+      rows.push(['HOUR TARGET', num(w.target) ? Math.round(num(w.target) / 9 * 100) / 100 : '']);
       rows.push(head);
       for (var d = 1; d <= n; d++) {
         var x = sheetDay(w, s, d, r, wi);
