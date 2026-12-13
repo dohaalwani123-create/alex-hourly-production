@@ -1393,7 +1393,7 @@
       ['Hour target', num(w.target) ? String(Math.round(num(w.target) / 9 * 100) / 100) : '', 'hourly'],
       ['Month', monthLabel(r.month), 'month']
     ].map(function (f) {
-      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' ? ' readonly' : '') + ' dir="auto"></label>';
+      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' || f[2] === 'line' ? ' readonly' : '') + ' dir="auto"></label>';
     }).join('');
 
     var head = '<tr><th class="sh-date">DATE</th><th class="sh-op">OPERATION NAME</th><th class="sh-ht">HOUR TARGET</th>' +
@@ -1808,7 +1808,6 @@
       if (!f) return;
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
       if (f === 'name') w.name = e.target.value;
-      else if (f === 'line') { cur.line = e.target.value; }
       else if (f === 'stage') w.stage = e.target.value;
       else if (f === 'hourly') w.target = num(digits(e.target.value)) * 9;
       else s[f] = e.target.value;
