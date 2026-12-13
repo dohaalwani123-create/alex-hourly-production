@@ -497,6 +497,12 @@
 
     $('#repPickDate').textContent = rep.date ? fmtDate(rep.date) : 'No date';
     $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.pg ? ' · PG ' + rep.pg : '');
+    /* on the Worker sheet the pill shows the sheet's own PG, not the hourly report's */
+    if (document.body.getAttribute('data-tab') === 'sheet') {
+      var ms = null;
+      try { ms = JSON.parse(localStorage.getItem('alexMonthlySel_v1') || 'null'); } catch (e) {}
+      if (ms && (ms.pg || ms.line)) $('#repPickHall').textContent = (ms.line || 'No hall') + (ms.pg ? ' \u00b7 PG ' + ms.pg : '');
+    }
     $('#pg').value = rep.pg;
     $('#date').value = rep.date;
     var seenPG = {};
@@ -1434,6 +1440,7 @@
     });
 
     $('#pgSwitch').addEventListener('submit', function (e) { e.preventDefault(); openByDateAndPg($('#date').value, $('#pg').value); });
+    document.addEventListener('alex-tab-change', renderStrip);
     ['dept', 'name'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () {
         save();
