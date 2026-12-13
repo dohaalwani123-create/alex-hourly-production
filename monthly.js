@@ -485,9 +485,11 @@
       '  <div class="mrow one"><label class="fld"><span>Worker</span><select id="sheetWho"></select></label>',
       '    <div class="swk-btns"><button type="button" class="btn" id="sheetAddWorker">+ Worker</button><button type="button" class="btn" id="sheetDelWorker">Remove</button></div>',
       '  </div>',
+      '  <div class="mrow one"><label class="fld"><span>Report PG</span><input id="sheetPg" dir="auto" list="sheetPgList" autocomplete="off" placeholder="No PG"></label></div>',
+      '  <datalist id="sheetPgList"></datalist>',
       '  <div class="mrow" id="sheetFields"></div>',
       '  <div class="mhint"><span>One page per worker in the PDF, the Excel and Print</span><span class="sub" id="sheetHint">the hourly numbers come from that worker&rsquo;s Hourly entries and stay editable</span></div>',
-      '  <div class="mrow one"><button type="button" class="btn" id="sheetDemoFill">Fill demo month (PG DEMO)</button><button type="button" class="btn btn-ghost" id="sheetDemoClear">Clear demo data</button></div>',
+      '  <div class="mrow one"><button type="button" class="btn" id="sheetDemoFill">New demo report (new PG)</button><button type="button" class="btn btn-ghost" id="sheetDemoClear">Clear demo data</button></div>',
       '</section>',
       '<section class="card mg">',
       '  <div class="mg-head"><h2 id="sheetSum">Worker sheet</h2><span class="sw">9 hours a day</span></div>',
@@ -1472,53 +1474,132 @@
     }
   }
 
-  /* ---------------- demo data (a throwaway PG so real records are untouched) ---------------- */
-  var DEMO_PG = 'DEMO', DEMO_LINE = 'ALEX - 3';
-  var DEMO_OPS = ['Plain sewing', 'Overlock', 'Hemming', 'Side seam'];
+  /* ---------------- demo data (throwaway PGs so real records are untouched) ---------------- */
+  var DEMO_LIST_KEY = 'alexDemoReports_v1';
   var DEMO_TARGET = 130;
-  var DEMO_WORKERS = [
-    { id: 'w1', name: 'Menna', wid: '46175', ops: ['Plain sewing', 'Overlock', 'Hemming', 'Side seam'], base: 112 },
-    { id: 'w2', name: 'Sara', wid: '55210', ops: ['Cuff attaching', 'Pocket set', 'Buttonhole', 'Bartack'], base: 96 }
-  ];
+  var DEMO_LINES = ['ALEX - 1', 'ALEX - 2', 'ALEX - 3'];
+  var DEMO_NAMES = ['Nour', 'Aya', 'Doaa', 'Hoda', 'Mona', 'Rania', 'Shaimaa', 'Yasmin', 'Amal', 'Heba',
+    'Nesma', 'Marwa', 'Salma', 'Reem', 'Eman', 'Rana', 'Dalia', 'Nada', 'Asmaa', 'Basma',
+    'Fatma', 'Sondos', 'Mariam', 'Israa', 'Hager', 'Noha', 'Ghada', 'Wafaa', 'Samar', 'Abeer'];
+  var DEMO_OPS = ['Plain sewing', 'Overlock', 'Hemming', 'Side seam', 'Cuff attaching', 'Pocket set',
+    'Buttonhole', 'Bartack', 'Shoulder join', 'Sleeve attach', 'Collar join', 'Label attach',
+    'Button attach', 'Ironing', 'Packing'];
 
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+  function demoReports() {
+    try {
+      var a = JSON.parse(localStorage.getItem(DEMO_LIST_KEY) || '[]');
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+  function saveDemoReports(a) { try { localStorage.setItem(DEMO_LIST_KEY, JSON.stringify(a)); } catch (e) {} }
+
+  /* every PG number and finger ID already in use, so a new demo never reuses one */
+  function usedIds() {
+    var pgs = {}, ids = {}, all = hourlyReports();
+    Object.keys(all).forEach(function (k) {
+      var r = all[k];
+      if (!r) return;
+      if (String(r.pg || '').trim()) pgs[norm(r.pg)] = 1;
+      (r.rows || []).forEach(function (row) { if (String(row.wid || '').trim()) ids[norm(row.wid)] = 1; });
+    });
+    Object.keys(store).forEach(function (k) {
+      var r = store[k];
+      if (!r) return;
+      if (String(r.pg || '').trim()) pgs[norm(r.pg)] = 1;
+      (r.workers || []).forEach(function (w) {
+        var sh = (r.sheets || {})[w.id] || {};
+        if (String(sh.fingerId || '').trim()) ids[norm(sh.fingerId)] = 1;
+      });
+    });
+    demoReports().forEach(function (d) { if (d && d.pg) pgs[norm(d.pg)] = 1; });
+    if (cur.pg) pgs[norm(cur.pg)] = 1;
+    return { pgs: pgs, ids: ids };
+  }
+  function freshPg(used) {
+    for (var i = 0; i < 400; i++) {
+      var n = String(90000 + Math.floor(Math.random() * 9999));
+      if (!used.pgs[norm(n)]) { used.pgs[norm(n)] = 1; return n; }
+    }
+    return 'D' + String(Date.now()).slice(-5);
+  }
+  function freshWid(used) {
+    for (var i = 0; i < 400; i++) {
+      var n = String(30000 + Math.floor(Math.random() * 49999));
+      if (!used.ids[norm(n)]) { used.ids[norm(n)] = 1; return n; }
+    }
+    return String(Date.now()).slice(-5);
+  }
+  /* which line a PG belongs to, so picking a PG in the sheet lands on the right one */
+  function pgLineFor(month, pg) {
+    var p = norm(pg), found = '';
+    Object.keys(store).forEach(function (k) {
+      var r = store[k];
+      if (found || !r || norm(r.pg) !== p) return;
+      if (String(r.month) === String(month)) found = String(r.line || '');
+    });
+    if (found) return found;
+    var all = hourlyReports();
+    Object.keys(all).forEach(function (k) {
+      var r = all[k];
+      if (found || !r || norm(r.pg) !== p) return;
+      if (String(r.date).slice(0, 7) === String(month)) found = String(r.hall || '');
+    });
+    return found;
+  }
+
+  /* every press makes a brand-new report: a new PG number, two new workers with
+     new finger IDs, new operations and new hours, so she can see fresh data land */
   function fillDemo() {
     var month = cur.month || todayISO().slice(0, 7);
     var n = daysInMonth(month), all = hourlyReports();
-    var seed = 20261213;
-    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    var used = usedIds();
+    var pg = freshPg(used);
+    var line = pick(DEMO_LINES);
+    var names = DEMO_NAMES.slice(), ops = DEMO_OPS.slice(), workers = [];
+    for (var w = 0; w < 2; w++) {
+      var nm = names.splice(Math.floor(Math.random() * names.length), 1)[0];
+      var op = ops.splice(Math.floor(Math.random() * ops.length), 1)[0];
+      var op2 = ops.length ? ops.splice(Math.floor(Math.random() * ops.length), 1)[0] : op;
+      workers.push({ id: 'w' + (w + 1), name: nm, wid: freshWid(used), ops: [op, op2], base: 92 + Math.floor(Math.random() * 62) });
+    }
     for (var d = 1; d <= n; d++) {
       var date = dateOf(month, d);
       var wd = new Date(date + 'T00:00:00').getDay();
       if (wd === 5) continue;                 /* Fridays off */
-      if (rnd() < 0.08) continue;             /* the odd other day off */
-      var rows = DEMO_WORKERS.map(function (wk) {
-        var v = {}, base = wk.base + Math.round(rnd() * 30);
+      if (Math.random() < 0.08) continue;     /* the odd other day off */
+      var rows = workers.map(function (wk) {
+        var v = {}, base = wk.base + Math.round((Math.random() - 0.5) * 24);
         SHEET_HOURS.forEach(function (h, i) {
-          var val = base + Math.round((rnd() - 0.5) * 36) - (i > 5 ? 6 : 0);
+          var val = base + Math.round((Math.random() - 0.5) * 34) - (i > 5 ? 5 : 0);
           v[h] = [['', String(Math.max(40, val))]];
         });
-        var op = wk.ops[Math.floor(rnd() * wk.ops.length)];
-        return { line: op, stage: '', worker: wk.name, wid: wk.wid, target: String(DEMO_TARGET), pg: DEMO_PG, v: v };
+        return { line: pick(wk.ops), stage: '', worker: wk.name, wid: wk.wid, target: String(DEMO_TARGET), pg: pg, v: v, demo: true };
       });
-      all[JSON.stringify([date, DEMO_LINE, DEMO_PG])] = {
-        date: date, hall: DEMO_LINE, dept: 'CARTON', pg: DEMO_PG, name: '', break: 'b1230', rows: rows
+      all[JSON.stringify([date, line, pg])] = {
+        date: date, hall: line, dept: 'CARTON', pg: pg, name: '', break: 'b1230', rows: rows, demo: true
       };
     }
     localStorage.setItem(HOUR_DB, JSON.stringify(all));
 
-    var key = recKey(month, DEMO_PG, DEMO_LINE);
+    var key = recKey(month, pg, line);
     store[key] = {
-      month: month, pg: DEMO_PG, line: DEMO_LINE, seq: 1, days: {}, mode: {}, updated: Date.now(),
-      workers: DEMO_WORKERS.map(function (wk) { return { id: wk.id, name: wk.name, stage: wk.ops[0], target: DEMO_TARGET * 9 }; }),
-      sheets: DEMO_WORKERS.reduce(function (acc, wk) {
+      month: month, pg: pg, line: line, seq: 2, demo: true, days: {}, mode: {}, updated: Date.now(),
+      workers: workers.map(function (wk) { return { id: wk.id, name: wk.name, stage: wk.ops[0], target: DEMO_TARGET * 9 }; }),
+      sheets: workers.reduce(function (acc, wk) {
         acc[wk.id] = { fingerId: wk.wid, jobStart: '', start: '', hours: {}, ops: {} };
         return acc;
       }, {})
     };
     saveStore();
-    cur.month = month; cur.pg = DEMO_PG; cur.line = DEMO_LINE;
-    localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: month, pg: DEMO_PG, line: DEMO_LINE }));
-    localStorage.setItem('alexCurrentReport_v1', JSON.stringify([dateOf(month, 1), DEMO_LINE, DEMO_PG]));
+    var list = demoReports();
+    list.push({ month: month, pg: pg, line: line, at: Date.now() });
+    saveDemoReports(list);
+
+    cur.month = month; cur.pg = pg; cur.line = line;
+    localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: month, pg: pg, line: line }));
+    localStorage.setItem('alexCurrentReport_v1', JSON.stringify([dateOf(month, 1), line, pg]));
     localStorage.setItem('alexTab_v1', 'sheet');
     /* show it now, without a reload: a reload restores whatever report was open
        before, which is exactly what left her on the old PG */
@@ -1526,28 +1607,55 @@
     setTab('sheet');
     render();
     renderSheet();
-    flash('Demo month ready in PG ' + DEMO_PG + ' \u00b7 line ' + DEMO_LINE + ' \u00b7 2 workers');
+    flash('New demo report \u00b7 PG ' + pg + ' \u00b7 ' + line + ' \u00b7 ' +
+      workers.map(function (wk) { return wk.name + ' ' + wk.wid; }).join(' + '));
   }
 
   function clearDemo() {
-    Object.keys(store).forEach(function (k) { if (/[|]demo[|]/i.test(k)) delete store[k]; });
+    var list = demoReports(), pgs = {}, keys = {};
+    list.forEach(function (d) {
+      if (!d) return;
+      if (d.pg) pgs[norm(d.pg)] = 1;
+      if (d.month && d.pg && d.line) keys[recKey(d.month, d.pg, d.line)] = 1;
+    });
+    pgs['demo'] = 1;   /* the single PG DEMO that older versions wrote */
+    var removed = 0, gone = 0;
+    Object.keys(store).forEach(function (k) {
+      var r = store[k];
+      if (keys[k] || (r && (r.demo || pgs[norm(r.pg)]))) { delete store[k]; removed++; }
+    });
     saveStore();
     var all = hourlyReports();
     Object.keys(all).forEach(function (k) {
       var rep = all[k];
-      if (rep && norm(rep.pg) === 'demo') delete all[k];
+      if (rep && (rep.demo || pgs[norm(rep.pg)])) { delete all[k]; gone++; }
     });
     localStorage.setItem(HOUR_DB, JSON.stringify(all));
-    if (norm(cur.pg) === 'demo') {
-      cur.pg = ''; cur.line = '';
-      localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: cur.month, pg: '', line: '' }));
+    saveDemoReports([]);
+    try {
+      var raw = localStorage.getItem('alexCurrentReport_v1'), p = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(p) && p.length >= 3 && pgs[norm(p[2])]) localStorage.removeItem('alexCurrentReport_v1');
+    } catch (e) {}
+    /* land her back on her own newest report instead of an empty sheet */
+    var back = null, best = '';
+    Object.keys(all).forEach(function (k) {
+      var r = all[k];
+      if (!r || !r.date) return;
+      if (String(r.date) > best) { best = String(r.date); back = r; }
+    });
+    if (pgs[norm(cur.pg)]) {
+      cur.pg = back ? String(back.pg || '') : '';
+      cur.line = back ? String(back.hall || '') : '';
+      if (back) cur.month = String(back.date).slice(0, 7);
+      localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: cur.month, pg: cur.pg, line: cur.line }));
+      if (back) localStorage.setItem('alexCurrentReport_v1', JSON.stringify([String(back.date).slice(0, 10), cur.line, cur.pg]));
     }
     localStorage.setItem('alexTab_v1', 'sheet');
     sheetCur.w = 0;
     setTab('sheet');
     render();
     renderSheet();
-    flash('Demo data cleared');
+    flash('Demo data cleared \u00b7 ' + removed + (removed === 1 ? ' report' : ' reports') + ', ' + gone + (gone === 1 ? ' day' : ' days'));
   }
 
   /* ---------------- sheet view ---------------- */
@@ -1577,6 +1685,21 @@
     $('#sheetWho').innerHTML = r.workers.map(function (x, i) {
       return '<option value="' + i + '"' + (i === sheetCur.w ? ' selected' : '') + '>' + esc(String(x.name || '').trim() || 'Worker ' + (i + 1)) + '</option>';
     }).join('');
+
+    var pgIn = $('#sheetPg');
+    if (pgIn) pgIn.value = cur.pg || '';
+    var pgSet = {}, allRep = hourlyReports();
+    Object.keys(allRep).forEach(function (k) {
+      var x = allRep[k];
+      if (x && String(x.pg || '').trim()) pgSet[String(x.pg).trim()] = 1;
+    });
+    Object.keys(store).forEach(function (k) {
+      var x = store[k];
+      if (x && String(x.pg || '').trim()) pgSet[String(x.pg).trim()] = 1;
+    });
+    demoReports().forEach(function (d) { if (d && d.pg) pgSet[String(d.pg)] = 1; });
+    var pgDl = $('#sheetPgList');
+    if (pgDl) pgDl.innerHTML = Object.keys(pgSet).map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('');
 
     $('#sheetFields').innerHTML = [
       ['Worker name', w.name || '', 'name'],
@@ -1862,6 +1985,8 @@
       if (paper) paper.innerHTML = '';
     }
     window.scrollTo(0, 0);
+    /* let the header pill follow the tab: on the sheet it shows the sheet's PG */
+    try { document.dispatchEvent(new CustomEvent('alex-tab-change')); } catch (e) {}
   }
 
   /* ---------------- workers ---------------- */
@@ -1998,6 +2123,18 @@
 
     /* worker sheet */
     $('#sheetWho').addEventListener('change', function () { sheetCur.w = +this.value || 0; renderSheet(); });
+    var sheetPgIn = $('#sheetPg');
+    if (sheetPgIn) sheetPgIn.addEventListener('change', function () {
+      var v = String(this.value || '').trim();
+      cur.pg = v;
+      var ln = v ? pgLineFor(cur.month, v) : '';
+      if (ln) cur.line = ln;
+      writeSel();
+      sheetCur.w = 0;
+      render();
+      renderSheet();
+      try { document.dispatchEvent(new CustomEvent('alex-tab-change')); } catch (e) {}
+    });
     $('#sheetAddWorker').addEventListener('click', function () { addWorker(); });
     $('#sheetDelWorker').addEventListener('click', function () { removeWorker(sheetCur.w); });
     $('#sheetFields').addEventListener('input', function (e) {
@@ -2091,11 +2228,11 @@
         : 'Nothing new from the Hourly report for ' + (String(w.name || '').trim() || 'this worker') + ' in ' + monthLabel(r.month));
     });
     $('#sheetDemoFill').addEventListener('click', function () {
-      if (!confirm('Fill PG DEMO with a month of made-up hours for ID 46175? Your real PGs are not touched.')) return;
+      if (!confirm('Create a new demo report: a new PG number, new workers and new finger IDs? Your real PGs are not touched.')) return;
       fillDemo();
     });
     $('#sheetDemoClear').addEventListener('click', function () {
-      if (!confirm('Delete all the demo data (PG DEMO)? Real records are not touched.')) return;
+      if (!confirm('Delete every demo report (all the demo PGs)? Real records are not touched.')) return;
       clearDemo();
     });
     $('#sheetPrintBtn').addEventListener('click', doPrintSheet);
