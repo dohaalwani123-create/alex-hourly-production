@@ -1338,13 +1338,13 @@
     $('#phMeta').innerHTML = [
       ['CARTON', ''], ['#PG', snap.pg], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
     ].map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
-    var headers = ['Line', '#PG', 'Worker name', 'Operation', 'Target / hour'];
+    var headers = ['Line', 'Worker name', 'Operation', 'Target / hour'];
     snap.hours.forEach(function (h, i) {
       if (i === snap.breakIndex) headers.push('Break<br>' + esc(snap.breakLabel));
       headers.push(esc(snap.labels[h]));
     });
     headers.push('Total');
-    var widths = [6, 5, 19, 12, 7];
+    var widths = [6, 21, 14, 7];
     snap.hours.forEach(function (h, i) { if (i === snap.breakIndex) widths.push(6); widths.push(5); });
     widths.push(7);
     var totalWidth = widths.reduce(function (sum, w) { return sum + w; }, 0);
@@ -1352,7 +1352,7 @@
       '<thead><tr>' + headers.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
     function td(value) { return '<td dir="auto">' + esc(value) + '</td>'; }
     snap.rows.forEach(function (r) {
-      html += '<tr>' + td('#' + r.no + (r.line ? ' ' + r.line : '')) + td(r.pg) + td(r.worker) + td(r.stage) + td(r.target || '');
+      html += '<tr>' + td('#' + r.no + (r.line ? ' ' + r.line : '')) + td(r.worker) + td(r.stage) + td(r.target || '');
       snap.hours.forEach(function (h, i) {
         if (i === snap.breakIndex) html += '<td class="paper-break"></td>';
         html += td(r.cells[h] ? fmt(r.cells[h].total) : '');
