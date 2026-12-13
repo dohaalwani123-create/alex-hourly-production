@@ -1548,7 +1548,7 @@
     return found;
   }
 
-  /* every press makes a brand-new report: a new PG number, two new workers with
+  /* every press makes a brand-new report: a new PG number, three new workers with
      new finger IDs, new operations and new hours, so she can see fresh data land */
   function fillDemo() {
     var month = cur.month || todayISO().slice(0, 7);
@@ -1557,7 +1557,7 @@
     var pg = freshPg(used);
     var line = pick(DEMO_LINES);
     var names = DEMO_NAMES.slice(), ops = DEMO_OPS.slice(), workers = [];
-    for (var w = 0; w < 2; w++) {
+    for (var w = 0; w < 3; w++) {
       var nm = names.splice(Math.floor(Math.random() * names.length), 1)[0];
       var op = ops.splice(Math.floor(Math.random() * ops.length), 1)[0];
       var op2 = ops.length ? ops.splice(Math.floor(Math.random() * ops.length), 1)[0] : op;
@@ -1584,7 +1584,7 @@
 
     var key = recKey(month, pg, line);
     store[key] = {
-      month: month, pg: pg, line: line, seq: 2, demo: true, days: {}, mode: {}, updated: Date.now(),
+      month: month, pg: pg, line: line, seq: 3, demo: true, days: {}, mode: {}, updated: Date.now(),
       workers: workers.map(function (wk) { return { id: wk.id, name: wk.name, stage: wk.ops[0], target: DEMO_TARGET * 9 }; }),
       sheets: workers.reduce(function (acc, wk) {
         acc[wk.id] = { fingerId: wk.wid, jobStart: '', start: '', hours: {}, ops: {} };
