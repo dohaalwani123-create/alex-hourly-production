@@ -1374,7 +1374,6 @@
       w.target = tgt;
       s.targetAuto = 1;
     }
-    if (matched && !String(w.stage || '').trim() && firstOp) w.stage = firstOp;
     if (matched && !String(w.name || '').trim() && firstName) w.name = firstName;
     return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged };
   }
@@ -1413,7 +1412,9 @@
         prod = keep; worked = 9; tgt = hourly * 9;
       }
     }
-    var op = String((s.ops && s.ops[d]) || w.stage || '').trim();
+    /* each day shows its own operation from that day's hourly row, never one
+       operation repeated down the month */
+    var op = String((s.ops && s.ops[d]) || '').trim();
     return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op };
   }
 
