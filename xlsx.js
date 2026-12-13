@@ -276,8 +276,8 @@ window.XLSXBuilder = (function () {
 
     /* table header — same columns, same order as the app */
     var head = [
+      { v: 'Line', s: S.head },
       { v: 'Operation', s: S.head },
-      { v: 'Stage', s: S.head },
       { v: 'Operator', s: S.head },
       { v: 'Target / hour', s: S.head }
     ];
@@ -292,8 +292,8 @@ window.XLSXBuilder = (function () {
     var first = 9;
     snap.rows.forEach(function (rd, i) {
       var cells = [
-        { v: '#' + rd.no + (rd.line ? ' ' + rd.line : ''), s: S.text },
-        { v: rd.stage, s: S.text },
+        { v: '#' + rd.no, s: S.text },
+        { v: rd.op, s: S.text },
         { v: rd.worker, s: S.text },
         { v: rd.target || '', s: S.num }
       ];
