@@ -251,6 +251,9 @@
   function apply(records, source) {
     if (!records || !records.length) return { added: 0, total: count() };
     var o = load(), added = 0;
+    /* the first import on a device replaces the built-in list instead of
+       growing it, so a newer file leaves nothing stale behind */
+    if (o.bundled) o = { ids: {}, updated: 0, source: '' };
     records.forEach(function (r) { o.ids[r.id] = r.rec; added++; });
     o.updated = Date.now();
     o.source = String(source || '');
