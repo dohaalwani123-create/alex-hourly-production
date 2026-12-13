@@ -417,6 +417,8 @@ table.grid col.c-line{width:5.4%}
 table.grid col.c-stage{width:9.8%}
 table.grid col.c-oper{width:11.6%}
 table.grid col.c-target{width:6.8%}
+table.grid col.c-wln{width:7.2%}
+table.grid td.c-wln-td input{font-size:12px}
 table.grid col.c-hour{width:5.02%}
 table.grid col.c-break{width:3.7%}
 table.grid col.c-total{width:7.4%}
