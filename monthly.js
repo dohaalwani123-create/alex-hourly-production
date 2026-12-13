@@ -345,10 +345,11 @@
       '.mst-form{display:flex;gap:8px;padding:0 12px 12px}',
       '.mst-form input{flex:1 1 auto;min-width:0;height:44px;border:1px solid var(--line-2);border-radius:10px;background:var(--canvas-2);font-family:inherit;font-size:14px;padding:0 10px}',
       '@media print{#monView,#monTabs,.mbar{display:none!important}body[data-tab="monthly"] .lines-sec{display:none!important}',
-      '.print-sign{margin-top:4mm!important}',
+      '.print-sign{margin-top:2mm!important;font-size:7pt!important}',
+      '.print-head{margin-bottom:2mm!important;padding-bottom:2mm!important}',
       '.print-note{margin-top:2mm!important}',
       '.paper-month{border-collapse:collapse;table-layout:fixed;width:100%;font-size:7pt}',
-      '.paper-month th,.paper-month td{border:.5pt solid #9aa5b1;padding:.5mm .4mm;text-align:center;overflow-wrap:anywhere;break-inside:avoid;line-height:1.18}',
+      '.paper-month th,.paper-month td{border:.5pt solid #9aa5b1;padding:.42mm .4mm;text-align:center;overflow-wrap:anywhere;break-inside:avoid;line-height:1.15}',
       '.paper-month thead{display:table-header-group}',
       '.paper-month tr{break-inside:avoid}',
       '.paper-month thead th,.paper-month tfoot td{background:#edf0f3;print-color-adjust:exact;-webkit-print-color-adjust:exact}',
@@ -357,11 +358,11 @@
       '.paper-month .pm-day{font-weight:700}',
       '.paper-month .pm-day span{display:inline;margin-left:1mm;font-size:6.2pt;color:#555;font-weight:600}',
       '.paper-month tfoot td{font-weight:700}',
-      '.pm-sum{display:flex;gap:5mm;margin-top:2mm;font-size:7.5pt}',
-      '.pm-sum div{flex:1 1 0;border:.6pt solid #b9c2cc;border-radius:2mm;padding:1.6mm 2.6mm}',
+      '.pm-sum{display:flex;gap:5mm;margin-top:1.6mm;font-size:7pt}',
+      '.pm-sum div{flex:1 1 0;border:.6pt solid #b9c2cc;border-radius:2mm;padding:1.2mm 2.4mm}',
       '.pm-sum i{font-style:normal;display:block;font-size:6.6pt;letter-spacing:.08em;text-transform:uppercase;color:#555;font-weight:700}',
       '.pm-sum b{display:block;font-size:10pt;font-weight:800;margin-top:.3mm}',
-      '.pm-legend{margin-top:1.5mm;font-size:6.6pt;color:#555}',
+      '.pm-legend{margin-top:1mm;font-size:6.2pt;color:#555}',
       '}'
     ].join('\n');
     var st = document.createElement('style');
