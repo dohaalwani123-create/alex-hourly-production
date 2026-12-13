@@ -311,9 +311,10 @@
   }
 
   function build() {
-    var anchor = $('#sheetDemoFill');
+    /* the row sits under the sheet's hint line */
+    var anchor = $('#sheetHint');
     if (!anchor || $('#mpImport')) return;
-    var row = anchor.closest('.mrow') || anchor.parentNode;
+    var row = anchor.closest('.mhint') || anchor.parentNode;
     var box = document.createElement('div');
     box.className = 'mrow one';
     box.id = 'mpRow';
