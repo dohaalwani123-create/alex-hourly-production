@@ -1474,7 +1474,8 @@
     /* fill the name, the line and the position from the manpower list, but only
        into fields she has not typed herself */
     function fillFromManpower(i, row, mp) {
-      [['worker', mp.name], ['wline', mp.line], ['stage', mp.stage]].forEach(function (pr) {
+      /* the stage is hers to fill: never taken from the manpower list */
+      [['worker', mp.name], ['wline', mp.line]].forEach(function (pr) {
         var field = pr[0], val = String(pr[1] || '').trim();
         if (!val) return;
         var els = $$('input[data-f="' + field + '"][data-i="' + i + '"]');
