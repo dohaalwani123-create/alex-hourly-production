@@ -191,7 +191,7 @@ window.PDFBuilder = (function () {
 
       T.draw(page, 'ALEX APPARELS', { x: M, y: y - 15, size: 15, font: bold, color: INK });
       T.draw(page, 'HOURLY PRODUCTION REPORT', { x: M, y: y - 26, size: 6.8, font: bold, color: MUTED });
-      var items = [['DEPARTMENT', snap.dept], ['#PG', snap.pg], ['HALL', snap.hall], ['NAME', snap.name], ['DATE', snap.dateLabel]];
+      var items = [['DEPARTMENT', snap.dept], ['STYLE', snap.pg], ['HALL', snap.hall], ['NAME', snap.name], ['DATE', snap.dateLabel]];
       var cw = (avail - 195) / items.length;
       items.forEach(function (it, i) {
         var bx = M + avail - (items.length - i) * cw;
