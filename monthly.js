@@ -487,6 +487,7 @@
       '  </div>',
       '  <div class="mrow" id="sheetFields"></div>',
       '  <div class="mhint"><span>One page per worker in the PDF, the Excel and Print</span><span class="sub" id="sheetHint">the hourly numbers come from that worker&rsquo;s Hourly entries and stay editable</span></div>',
+      '  <div class="mrow one"><button type="button" class="btn" id="sheetDemoFill">Fill demo month (PG DEMO)</button><button type="button" class="btn btn-ghost" id="sheetDemoClear">Clear demo data</button></div>',
       '</section>',
       '<section class="card mg">',
       '  <div class="mg-head"><h2 id="sheetSum">Worker sheet</h2><span class="sw">9 hours a day</span></div>',
@@ -1471,6 +1472,65 @@
     }
   }
 
+  /* ---------------- demo data (a throwaway PG so real records are untouched) ---------------- */
+  var DEMO_PG = 'DEMO', DEMO_LINE = 'ALEX - 3', DEMO_WID = '46175', DEMO_NAME = 'Menna';
+  var DEMO_OPS = ['Plain sewing', 'Overlock', 'Hemming', 'Side seam'];
+  var DEMO_TARGET = 130;
+
+  function fillDemo() {
+    var month = cur.month || todayISO().slice(0, 7);
+    var n = daysInMonth(month), all = hourlyReports();
+    var seed = 20261213;
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    for (var d = 1; d <= n; d++) {
+      var date = dateOf(month, d);
+      var wd = new Date(date + 'T00:00:00').getDay();
+      if (wd === 5) continue;                 /* Fridays off */
+      if (rnd() < 0.08) continue;             /* the odd other day off */
+      var v = {}, base = 112 + Math.round(rnd() * 30);
+      SHEET_HOURS.forEach(function (h, i) {
+        var val = base + Math.round((rnd() - 0.5) * 36) - (i > 5 ? 6 : 0);
+        v[h] = [['', String(Math.max(40, val))]];
+      });
+      var op = DEMO_OPS[Math.floor(rnd() * DEMO_OPS.length)];
+      all[JSON.stringify([date, DEMO_LINE, DEMO_PG])] = {
+        date: date, hall: DEMO_LINE, dept: 'CARTON', pg: DEMO_PG, name: '', break: 'b1230',
+        rows: [{ line: op, stage: '', worker: DEMO_NAME, wid: DEMO_WID, target: String(DEMO_TARGET), pg: DEMO_PG, v: v }]
+      };
+    }
+    localStorage.setItem(HOUR_DB, JSON.stringify(all));
+
+    var key = recKey(month, DEMO_PG, DEMO_LINE);
+    store[key] = {
+      month: month, pg: DEMO_PG, line: DEMO_LINE, seq: 1, days: {}, mode: {}, updated: Date.now(),
+      workers: [{ id: 'w1', name: DEMO_NAME, stage: DEMO_OPS[0], target: DEMO_TARGET * 9 }],
+      sheets: { w1: { fingerId: DEMO_WID, jobStart: '', start: '', hours: {}, ops: {} } }
+    };
+    saveStore();
+    cur.month = month; cur.pg = DEMO_PG; cur.line = DEMO_LINE;
+    localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: month, pg: DEMO_PG, line: DEMO_LINE }));
+    localStorage.setItem('alexCurrentReport_v1', JSON.stringify([dateOf(month, 1), DEMO_LINE, DEMO_PG]));
+    localStorage.setItem('alexTab_v1', 'sheet');
+    location.reload();
+  }
+
+  function clearDemo() {
+    Object.keys(store).forEach(function (k) { if (/[|]demo[|]/i.test(k)) delete store[k]; });
+    saveStore();
+    var all = hourlyReports();
+    Object.keys(all).forEach(function (k) {
+      var rep = all[k];
+      if (rep && norm(rep.pg) === 'demo') delete all[k];
+    });
+    localStorage.setItem(HOUR_DB, JSON.stringify(all));
+    if (norm(cur.pg) === 'demo') {
+      cur.pg = ''; cur.line = '';
+      localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: cur.month, pg: '', line: '' }));
+    }
+    localStorage.setItem('alexTab_v1', 'sheet');
+    location.reload();
+  }
+
   /* ---------------- sheet view ---------------- */
   function sheetIdNote(w, s) {
     var note = $('#sheetHint'), fid = String((s && s.fingerId) || '').trim();
@@ -2010,6 +2070,14 @@
       flash(bits.length
         ? 'From the Hourly report: ' + bits.join(', ')
         : 'Nothing new from the Hourly report for ' + (String(w.name || '').trim() || 'this worker') + ' in ' + monthLabel(r.month));
+    });
+    $('#sheetDemoFill').addEventListener('click', function () {
+      if (!confirm('Fill PG DEMO with a month of made-up hours for ID 46175? Your real PGs are not touched.')) return;
+      fillDemo();
+    });
+    $('#sheetDemoClear').addEventListener('click', function () {
+      if (!confirm('Delete all the demo data (PG DEMO)? Real records are not touched.')) return;
+      clearDemo();
     });
     $('#sheetPrintBtn').addEventListener('click', doPrintSheet);
     $('#sheetPdfBtn').addEventListener('click', function () {
