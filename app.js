@@ -1673,14 +1673,28 @@
     }
 
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      /* GitHub Pages serves sw.js with max-age=600, so a normal reload can keep
+         an old worker (and its cached build) for up to ten minutes. updateViaCache
+         'none' always checks the worker on the network, and when a new worker
+         takes over the page reloads once so the fresh build is what you see. */
+      var swapped = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (swapped) return;
+        swapped = true;
+        try { location.reload(); } catch (e) {}
+      });
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
           var warm = function () {
             var sw = reg.active || navigator.serviceWorker.controller;
             if (sw) sw.postMessage('warm');
           };
           if (navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(warm).catch(function () {});
           setTimeout(warm, 4000);
+          reg.update().catch(function () {});
+          document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) reg.update().catch(function () {});
+          });
         }).catch(function () {});
       });
     }
