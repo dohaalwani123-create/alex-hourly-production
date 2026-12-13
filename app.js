@@ -1481,6 +1481,21 @@
         if (v !== el.value) el.value = v;
       }
       row[f] = v;
+      /* an ID typed in a row fills the operator name from the manpower list,
+         but a name she typed herself is never replaced */
+      if (f === 'worker') {
+        $$('input[data-f="worker"][data-i="' + i + '"]').forEach(function (el2) { delete el2.dataset.auto; });
+      } else if (f === 'wid') {
+        var mp = window.Manpower && window.Manpower.name ? window.Manpower.name(v) : '';
+        if (mp) {
+          var nameEls = $$('input[data-f="worker"][data-i="' + i + '"]');
+          var wasAuto = nameEls.some(function (el2) { return el2.dataset.auto === '1'; });
+          if (!String(row.worker || '').trim() || wasAuto) {
+            row.worker = mp;
+            nameEls.forEach(function (el2) { el2.value = mp; el2.dataset.auto = '1'; });
+          }
+        }
+      }
       refresh();
       save();
     });
