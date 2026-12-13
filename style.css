@@ -414,13 +414,13 @@ table.grid td.st-good,table.grid .st-good{color:var(--good);font-weight:700}
 table.grid td.st-warn,table.grid .st-warn{color:var(--warn);font-weight:700}
 table.grid td.st-bad,table.grid .st-bad{color:var(--bad);font-weight:700}
 table.grid col.c-line{width:5.4%}
-table.grid col.c-stage{width:8.6%}
-table.grid col.c-oper{width:10.2%}
-table.grid col.c-target{width:6.2%}
-table.grid col.c-wln{width:6.6%}
-table.grid col.c-wid{width:6.4%}
-table.grid td.c-wln-td input{font-size:12px}
-table.grid col.c-hour{width:4.66%}
+table.grid col.c-stage{width:7.6%}
+table.grid col.c-oper{width:9.6%}
+table.grid col.c-target{width:5.6%}
+table.grid col.c-wln{width:9.2%}
+table.grid col.c-wid{width:5.8%}
+table.grid td.c-wln-td input{font-size:11px}
+table.grid col.c-hour{width:4.34%}
 table.grid col.c-break{width:3.7%}
 table.grid col.c-total{width:7.4%}
 table.grid col.c-ach{width:6.3%}
@@ -996,10 +996,12 @@ table.grid thead th.c-extra{background:#eef2f6;color:var(--warn)}
 
   /* column widths for print */
   table.grid col.c-line{width:6%}
-  table.grid col.c-stage{width:10%}
-  table.grid col.c-oper{width:12%}
-  table.grid col.c-target{width:6.5%}
-  table.grid col.c-hour{width:5.3%}
+  table.grid col.c-stage{width:8%}
+  table.grid col.c-oper{width:10%}
+  table.grid col.c-wid{width:5.5%}
+  table.grid col.c-wln{width:8.5%}
+  table.grid col.c-target{width:5.5%}
+  table.grid col.c-hour{width:4.6%}
   table.grid col.c-break{width:4.5%}
   table.grid col.c-total{width:6.5%}
   table.grid col.c-ach{width:6.2%}
