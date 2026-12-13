@@ -1478,9 +1478,7 @@
   var DEMO_LIST_KEY = 'alexDemoReports_v1';
   var DEMO_TARGET = 130;
   var DEMO_LINES = ['ALEX - 1', 'ALEX - 2', 'ALEX - 3'];
-  var DEMO_NAMES = ['Nour', 'Aya', 'Doaa', 'Hoda', 'Mona', 'Rania', 'Shaimaa', 'Yasmin', 'Amal', 'Heba',
-    'Nesma', 'Marwa', 'Salma', 'Reem', 'Eman', 'Rana', 'Dalia', 'Nada', 'Asmaa', 'Basma',
-    'Fatma', 'Sondos', 'Mariam', 'Israa', 'Hager', 'Noha', 'Ghada', 'Wafaa', 'Samar', 'Abeer'];
+  var DEMO_NAMES = ['Worker A', 'Worker B', 'Worker C', 'Worker D', 'Worker E', 'Worker F', 'Worker G', 'Worker H'];
   var DEMO_OPS = ['Plain sewing', 'Overlock', 'Hemming', 'Side seam', 'Cuff attaching', 'Pocket set',
     'Buttonhole', 'Bartack', 'Shoulder join', 'Sleeve attach', 'Collar join', 'Label attach',
     'Button attach', 'Ironing', 'Packing'];
@@ -1524,12 +1522,13 @@
     }
     return 'D' + String(Date.now()).slice(-5);
   }
+  /* demo finger IDs are marked D so they can never be mistaken for a real one */
   function freshWid(used) {
     for (var i = 0; i < 400; i++) {
-      var n = String(30000 + Math.floor(Math.random() * 49999));
+      var n = 'D' + String(1000 + Math.floor(Math.random() * 8999));
       if (!used.ids[norm(n)]) { used.ids[norm(n)] = 1; return n; }
     }
-    return String(Date.now()).slice(-5);
+    return 'D' + String(Date.now()).slice(-4);
   }
   /* which line a PG belongs to, so picking a PG in the sheet lands on the right one */
   function pgLineFor(month, pg) {
