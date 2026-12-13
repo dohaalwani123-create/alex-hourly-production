@@ -387,8 +387,12 @@
       'th.sh-ht,td.sh-ht{width:50px;font-size:8.8px;color:var(--ink-3)}',
       'th.sh-h{width:42px}',
       '.sh-in{width:100%;height:28px;border:0;background:transparent;font-family:inherit;font-size:9.5px;font-weight:650;text-align:center;color:var(--ink);padding:0}',
-      '@media (max-width:640px){.sh-in{font-size:16px;height:34px}.shtab td,.shtab th{padding-top:2px;padding-bottom:2px}}',
+      '@media (max-width:640px){table.shtab{width:auto}th.sh-ht,td.sh-ht{display:none}th.sh-date,td.sh-date{width:50px}th.sh-op,td.sh-op{width:58px}.sh-in{font-size:16px;height:34px}th.sh-h{width:31px}.sh-op-in{font-size:8px}.shtab td,.shtab th{padding-top:2px;padding-bottom:2px}}',
       '.sh-in:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2px rgba(31,94,255,.35)}',
+      '.sh-op-in{width:100%;height:26px;border:0;background:transparent;font-family:inherit;font-size:8.6px;color:var(--ink-2);padding:0 4px;text-align:start}',
+      '.sh-op-in:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2px rgba(31,94,255,.35)}',
+      '.mhint .sub.warn{color:#a0522d}',
+      '#grid col.c-wid{width:70px}.fld-wid{max-width:120px}',
       'th.sh-n,td.sh-n{width:58px;font-size:9.2px;font-weight:700;color:var(--ink-2)}',
       'td.sh-prod{color:var(--ink);font-weight:750}',
       'td.sh-diff.pos{color:var(--good)}td.sh-diff.neg{color:var(--bad)}',
@@ -481,7 +485,7 @@
       '    <div class="swk-btns"><button type="button" class="btn" id="sheetAddWorker">+ Worker</button><button type="button" class="btn" id="sheetDelWorker">Remove</button></div>',
       '  </div>',
       '  <div class="mrow" id="sheetFields"></div>',
-      '  <div class="mhint"><span>One page per worker in the PDF, the Excel and Print</span><span class="sub">the hourly numbers come from that worker&rsquo;s Hourly entries and stay editable</span></div>',
+      '  <div class="mhint"><span>One page per worker in the PDF, the Excel and Print</span><span class="sub" id="sheetHint">the hourly numbers come from that worker&rsquo;s Hourly entries and stay editable</span></div>',
       '</section>',
       '<section class="card mg">',
       '  <div class="mg-head"><h2 id="sheetSum">Worker sheet</h2><span class="sw">9 hours a day</span></div>',
@@ -1258,32 +1262,37 @@
     if (!r.sheets || typeof r.sheets !== 'object') r.sheets = {};
     var s = r.sheets[w.id];
     if (!s) {
-      s = r.sheets[w.id] = { fingerId: '', jobStart: '', start: '', hours: {} };
+      s = r.sheets[w.id] = { fingerId: '', jobStart: '', start: '', hours: {}, ops: {} };
       seedHours(r, w, s);
       r.updated = Date.now();
       saveStore();
     }
     if (!s.hours || typeof s.hours !== 'object') s.hours = {};
+    if (!s.ops || typeof s.ops !== 'object') s.ops = {};
     return s;
   }
 
   /* this worker's row in the Hourly report of one day: same line and PG first,
      otherwise the same worker name on any line/PG so a mismatch never hides numbers */
-  function hourlyRowFor(r, w, iso) {
-    var nm = norm(w.name);
-    if (!nm) return null;
-    var all = hourlyReports(), best = null, loose = null;
+  function hourlyRowFor(r, w, s, iso) {
+    var fid = norm(s && s.fingerId), nm = norm(w.name);
+    if (!fid && !nm) return null;
+    var all = hourlyReports(), byId = null, byName = null, score = 0;
     Object.keys(all).forEach(function (k) {
       var rep = all[k];
       if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
       (rep.rows || []).forEach(function (row) {
-        if (norm(row.worker) !== nm) return;
+        var rid = norm(row.wid);
+        /* a worker ID on both sides always decides, so two workers with the
+           same name can never take each other's numbers */
+        if (fid && rid) { if (rid === fid) byId = row; return; }
+        if (!nm || norm(row.worker) !== nm) return;
         if (String(w.stage || '').trim() && norm(row.stage) !== norm(w.stage)) return;
-        if (norm(rep.pg) === norm(r.pg) && norm(rep.hall) === norm(r.line)) best = row;
-        else if (!loose) loose = row;
+        var sc = (norm(rep.pg) === norm(r.pg) && norm(rep.hall) === norm(r.line)) ? 2 : 1;
+        if (!byName || sc > score) { byName = row; score = sc; }
       });
     });
-    return best || loose;
+    return byId || byName;
   }
 
   function hasHours(s) {
@@ -1293,21 +1302,27 @@
     });
   }
 
-  /* fill the days that have no hours yet from the Hourly report */
+  /* fill the days that have no hours yet from the Hourly report: the hourly
+     numbers, that day's operation name, and the worker's target if it is empty */
   function seedMissing(r, w, s) {
-    var nm = norm(w.name);
-    if (!nm) return 0;
-    var n = daysInMonth(r.month), added = 0;
+    var nm = norm(w.name), fid = norm(s && s.fingerId);
+    if (!nm && !fid) return 0;
+    var n = daysInMonth(r.month), added = 0, hourlyTarget = 0;
     for (var d = 1; d <= n; d++) {
-      if (s.hours[d] && s.hours[d].some(function (x) { return x !== '' && x != null; })) continue;
-      var found = hourlyRowFor(r, w, dateOf(r.month, d));
+      var found = hourlyRowFor(r, w, s, dateOf(r.month, d));
       if (!found) continue;
+      if (!hourlyTarget && num(found.target)) hourlyTarget = num(found.target);
+      if (s.hours[d] && s.hours[d].some(function (x) { return x !== '' && x != null; })) continue;
       var arr = SHEET_HOURS.map(function (h) {
         var v = found.v && found.v[h];
         return v == null || v === '' ? '' : numOf(v);
       });
-      if (arr.some(function (x) { return x !== ''; })) { s.hours[d] = arr; added++; }
+      if (!arr.some(function (x) { return x !== ''; })) continue;
+      s.hours[d] = arr;
+      if (!s.ops[d] && String(found.stage || '').trim()) s.ops[d] = String(found.stage).trim();
+      added++;
     }
+    if (!num(w.target) && hourlyTarget) w.target = hourlyTarget * 9;
     return added;
   }
 
@@ -1334,7 +1349,8 @@
         prod = keep; worked = 9; tgt = hourly * 9;
       }
     }
-    return { vals: vals, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null };
+    var op = String((s.ops && s.ops[d]) || w.stage || '').trim();
+    return { vals: vals, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op };
   }
 
   function sheetMonth(r, w, s, n, wi) {
@@ -1383,14 +1399,14 @@
     var T = sheetMonth(r, w, s, daysInMonth(r.month), sheetCur.w);
     var ft = document.querySelector('#sheetFoot tr');
     if (ft) {
-      var c = ft.querySelectorAll('td');
+      var c = ft.querySelectorAll('td'), k = c.length - 4;
       c[0].textContent = 'Total \u00b7 ' + T.days + ' days';
-      c[1].textContent = T.tgt ? fmt(T.tgt) : '';
-      c[2].textContent = T.prod ? fmt(T.prod) : '';
-      c[3].textContent = T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '';
-      c[3].className = 'sh-n ' + (T.diff >= 0 ? 'pos' : 'neg');
-      c[4].textContent = T.eff == null ? '' : T.eff.toFixed(1) + '%';
-      c[4].className = 'sh-n ' + (T.eff == null ? '' : effState(T.eff));
+      c[k].textContent = T.tgt ? fmt(T.tgt) : '';
+      c[k + 1].textContent = T.prod ? fmt(T.prod) : '';
+      c[k + 2].textContent = T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '';
+      c[k + 2].className = 'sh-n ' + (T.diff >= 0 ? 'pos' : 'neg');
+      c[k + 3].textContent = T.eff == null ? '' : T.eff.toFixed(1) + '%';
+      c[k + 3].className = 'sh-n ' + (T.eff == null ? '' : effState(T.eff));
     }
   }
 
@@ -1404,7 +1420,7 @@
     var n = daysInMonth(r.month);
     /* a sheet that was created before the worker had a name never got its hours:
        pull them the first time this worker is shown with nothing in it */
-    if (!hasHours(s) && String(w.name || '').trim() && seedMissing(r, w, s)) {
+    if (!hasHours(s) && (String(w.name || '').trim() || String(s.fingerId || '').trim()) && seedMissing(r, w, s)) {
       r.updated = Date.now();
       saveStore();
     }
@@ -1437,7 +1453,7 @@
       var we = isWeekend(r, d);
       body += '<tr class="' + (we ? 'we' : '') + '">' +
         '<td class="sh-date">' + dateShort(r, d) + '</td>' +
-        '<td class="sh-op">' + esc(String(w.stage || '').trim()) + '</td>' +
+        '<td class="sh-op"><input class="sh-op-in" data-d="' + d + '" dir="auto" aria-label="Day ' + d + ' operation" value="' + esc(x.op) + '"></td>' +
         '<td class="sh-ht">' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
         x.vals.map(function (v, i) {
           return '<td class="sh-h"><input class="sh-in" data-d="' + d + '" data-i="' + i + '" inputmode="numeric" value="' + (v == null ? '' : fmt(v)) + '" aria-label="Day ' + d + ' hour ' + (i + 1) + '"></td>';
@@ -1457,6 +1473,14 @@
       '<td class="sh-n ' + (T.eff == null ? '' : effState(T.eff)) + '">' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td></tr>';
 
     $('#sheetSum').textContent = monthLabel(r.month) + ' \u00b7 ' + (String(w.name || '').trim() || 'Worker') + ' \u00b7 ' + T.days + ' days worked';
+
+    var note = $('#sheetHint'), fid = String(s.fingerId || '').trim();
+    if (note) {
+      note.textContent = fid
+        ? 'Pulls this worker\u2019s hours by ID ' + fid + ' from the Hourly tab'
+        : 'No ID for this worker yet, so hours are matched by name. Put the same ID in the Hourly tab and here so two workers with the same name never mix.';
+      note.className = fid ? 'sub' : 'sub warn';
+    }
   }
 
   /* ---------------- sheet print (one page per worker) ---------------- */
@@ -1485,7 +1509,7 @@
     for (var d = 1; d <= n; d++) {
       var x = sheetDay(w, s, d, r, idx);
       html += '<tr class="' + (isWeekend(r, d) ? 'we' : '') + '">' +
-        '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(String(w.stage || '').trim()) + '</td>' +
+        '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(x.op) + '</td>' +
         '<td>' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
         x.vals.map(function (v) { return '<td>' + (v == null ? '' : fmt(v)) + '</td>'; }).join('') +
         '<td>' + (x.worked ? fmt(x.tgt) : '') + '</td><td>' + (x.worked ? fmt(x.prod) : '') + '</td>' +
@@ -1576,7 +1600,7 @@
         var day = sheetDay(w, s, d, r, wi);
         if (isWeekend(r, d)) page.drawRectangle({ x: M, y: y - rowH, width: avail, height: rowH, color: WE });
         T.draw(page, dateShort(r, d), { x: cols[0].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK });
-        T.draw(page, String(w.stage || '').trim(), { x: cols[1].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, maxW: cols[1].w - 4 });
+        T.draw(page, day.op, { x: cols[1].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, maxW: cols[1].w - 4 });
         T.draw(page, day.hourly ? fmt(day.hourly) : '', { x: cols[2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[2].w, align: 'center' });
         day.vals.forEach(function (v, i2) {
           if (v == null) return;
@@ -1649,7 +1673,7 @@
       rows.push(head);
       for (var d = 1; d <= n; d++) {
         var x = sheetDay(w, s, d, r, wi);
-        rows.push([dateShort(r, d), String(w.stage || '').trim(), x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
+        rows.push([dateShort(r, d), x.op, x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
           x.vals.map(function (v) { return v == null ? '' : v; }),
           [x.worked ? Math.round(x.tgt * 100) / 100 : '', x.worked ? Math.round(x.prod * 100) / 100 : '',
            x.worked ? Math.round(x.diff * 100) / 100 : '', x.eff == null ? '' : Math.round(x.eff * 10) / 10, '', '']
@@ -1847,12 +1871,22 @@
     $('#sheetFields').addEventListener('change', function (e) { if (e.target.getAttribute('data-f')) renderSheet(); });
     /* a tap on a filled cell should replace the number, not append to it */
     $('#sheetBody').addEventListener('focusin', function (e) {
-      if (e.target && e.target.classList && e.target.classList.contains('sh-in')) {
+      if (e.target && e.target.classList && (e.target.classList.contains('sh-in') || e.target.classList.contains('sh-op-in'))) {
         try { e.target.select(); } catch (err) {}
       }
     });
     $('#sheetBody').addEventListener('input', function (e) {
       var el = e.target;
+      if (el.classList && el.classList.contains('sh-op-in')) {
+        var dd = +el.getAttribute('data-d');
+        var rr = rec(), ww = rr.workers[sheetCur.w];
+        if (!ww) return;
+        var ss = sheetOf(rr, ww);
+        ss.ops[dd] = el.value;
+        rr.updated = Date.now();
+        saveStore();
+        return;
+      }
       if (!el.classList || !el.classList.contains('sh-in')) return;
       var d = +el.getAttribute('data-d'), i = +el.getAttribute('data-i');
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
