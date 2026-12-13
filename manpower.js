@@ -1,12 +1,17 @@
 /* Alex Apparels · Manpower list
-   Import the factory's manpower sheet once, on this device, and let an ID fill
-   the worker's name, line and position by itself.
+   The factory's manpower list ships with the app (manpower-data.js), so anyone
+   who opens it has the worker list ready and an ID fills the name and line by
+   itself. A newer file can be imported on the device, and that import then
+   replaces the built-in list there.
 
-   Privacy: only five fields are ever read from the file - employee code, English
-   name, cost center (line), position and location (hall). National ID, address,
-   mobile, dates, gender, pay grade, bank and insurance columns are never copied
-   into storage, shown or exported. The file itself is never uploaded or saved
-   anywhere: it is read in the page and thrown away. */
+   Privacy: only four fields are ever read from a file - employee code, English
+   name, cost center (line) and location (hall). National ID, address, mobile,
+   dates, gender, pay grade, bank and insurance columns are never copied into
+   storage, shown or exported. The file itself is never uploaded or saved
+   anywhere: it is read in the page and thrown away.
+
+   The bundled list is public - anyone with the link can read the names and
+   codes in it. Her production numbers stay in this browser only. */
 (function () {
   'use strict';
 
@@ -23,8 +28,16 @@
     if (cache) return cache;
     try {
       var o = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (o && typeof o === 'object' && o.ids && typeof o.ids === 'object') { cache = o; return cache; }
+      if (o && typeof o === 'object' && o.ids && typeof o.ids === 'object' && Object.keys(o.ids).length) {
+        cache = o; cache.bundled = false; return cache;
+      }
     } catch (e) {}
+    /* nothing imported on this device yet: use the list that came with the app */
+    var b = window.MANPOWER_BUNDLED;
+    if (b && b.ids && typeof b.ids === 'object' && Object.keys(b.ids).length) {
+      cache = { ids: b.ids, updated: b.updated || 0, source: b.source || 'built in', bundled: true };
+      return cache;
+    }
     cache = { ids: {}, updated: 0, source: '' };
     return cache;
   }
@@ -289,11 +302,14 @@
   function paint() {
     var st = $('#mpStatus');
     if (!st) return;
-    var n = count();
+    var o = load(), n = Object.keys(o.ids).length;
     st.textContent = n
-      ? 'Manpower list: ' + n + (n === 1 ? ' worker' : ' workers') + ' on this device'
+      ? 'Manpower list: ' + n + (n === 1 ? ' worker' : ' workers') + (o.bundled ? ' \u00b7 included with the app' : ' on this device')
       : 'Manpower list: not loaded yet';
     st.className = n ? 'sub' : 'sub warn';
+    /* nothing to clear when the list is the one that came with the app */
+    var clr = $('#mpClear');
+    if (clr) clr.hidden = !!o.bundled;
   }
 
   function injectStyle() {
@@ -368,11 +384,11 @@
         : 'No rows found. Each line needs an ID and a name.');
     });
     $('#mpClear').addEventListener('click', function () {
-      if (!confirm('Remove the manpower list from this device? Saved reports keep the names they already have.')) return;
+      if (!confirm('Remove the imported manpower list from this device? The list that came with the app is used again, and saved reports keep the names they already have.')) return;
       try { localStorage.removeItem(KEY); } catch (e) {}
       cache = null;
       paint();
-      toast('Manpower list removed');
+      toast('Imported list removed \u00b7 back to the list that came with the app');
     });
     paint();
   }
