@@ -1808,6 +1808,7 @@
       if (!f) return;
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
       if (f === 'name') w.name = e.target.value;
+      else if (f === 'line') { cur.line = e.target.value; }
       else if (f === 'stage') w.stage = e.target.value;
       else if (f === 'hourly') w.target = num(digits(e.target.value)) * 9;
       else s[f] = e.target.value;
