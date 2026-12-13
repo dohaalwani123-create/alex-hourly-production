@@ -241,7 +241,7 @@ window.XLSXBuilder = (function () {
       ['Date', snap.dateLabel],
       ['Hall', snap.hall || '—'],
       ['Department', snap.dept || '—'],
-      ['PG', snap.pg || '—'],
+      ['STYLE', snap.pg || '—'],
       ['Name', snap.name || '—']
     ];
     rows.push(rowXml(2, place(spans, metaPairs.map(function (p) {
