@@ -151,9 +151,9 @@ window.PDFBuilder = (function () {
 
     /* column weights */
     var cols = [
-      { k: 'line', head: 'Line', w: 6, align: 'left' },
-      { k: 'worker', head: 'Worker name', w: 21, align: 'left' },
-      { k: 'stage', head: 'Operation', w: 14, align: 'left' },
+      { k: 'line', head: 'Operation no', w: 8, align: 'left' },
+      { k: 'worker', head: 'Worker name', w: 20, align: 'left' },
+      { k: 'stage', head: 'Operation', w: 13, align: 'left' },
       { k: 'target', head: 'Target / hour', w: 7, align: 'center' }
     ];
     snap.hours.forEach(function (h, i) {
