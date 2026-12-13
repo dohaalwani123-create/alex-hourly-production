@@ -278,6 +278,25 @@
     });
     /* reports saved before the break was a choice open on the default window */
     r.break = breakById(r.break) ? r.break : DEFAULT_BREAK;
+    /* a number recorded at the break hour is not a slot of its own: move it into
+       the first free working hour so the nine hours always run 8:30 to 5:30 and
+       no cell is left empty behind a filled one */
+    var winH = windowFor(r.break).hours;
+    r.rows.forEach(function (row) {
+      var v = row.v || {};
+      Object.keys(v).forEach(function (k) {
+        if (winH.indexOf(k) > -1) return;
+        var val = v[k];
+        var free = null;
+        for (var i = 0; i < winH.length; i++) {
+          if (!hasEntry(v[winH[i]])) { free = winH[i]; break; }
+        }
+        if (!free) return;
+        delete v[k];
+        v[free] = val;
+        r.migrated = 1;
+      });
+    });
     return r;
   }
 
@@ -385,6 +404,7 @@
     var r = all[k];
     if (!r) return;
     rep = normalizeReport(r);
+    if (rep.migrated) { delete rep.migrated; save(); }
     curKey = k;
     $('#date').value = rep.date || '';
     $('#hall').value = rep.hall || '';
