@@ -276,7 +276,7 @@ window.XLSXBuilder = (function () {
 
     /* table header — same columns, same order as the app */
     var head = [
-      { v: 'Line', s: S.head },
+      { v: 'Operation no', s: S.head },
       { v: 'Operation', s: S.head },
       { v: 'Operator', s: S.head },
       { v: 'Target / hour', s: S.head }
