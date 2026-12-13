@@ -17,6 +17,7 @@
   var store = {};
   var cur = { month: '', pg: '', line: '' };
   var isMonthly = false;
+  var isSheet = false;
   var hourlyCache = null;
   var dayCur = { d: 0 };
   var stageCur = -1;
@@ -363,6 +364,54 @@
       '.pm-sum i{font-style:normal;display:block;font-size:6.6pt;letter-spacing:.08em;text-transform:uppercase;color:#555;font-weight:700}',
       '.pm-sum b{display:block;font-size:10pt;font-weight:800;margin-top:.3mm}',
       '.pm-legend{margin-top:1mm;font-size:6.2pt;color:#555}',
+      '}',
+      '#sheetView{display:none;flex-direction:column;gap:12px;padding-bottom:calc(var(--bar-h) + 16px)}',
+      'body[data-tab="sheet"] #sheetView{display:flex}',
+      'body[data-tab="sheet"] .strip,body[data-tab="sheet"] .breakbar,body[data-tab="sheet"] .chart-card,body[data-tab="sheet"] .lines-sec,body[data-tab="sheet"] .page-foot,body[data-tab="sheet"] .actionbar{display:none!important}',
+      '@media (min-width:900px){#sheetView{grid-column:1 / -1}}',
+      '.spick{padding:11px 12px 12px;display:flex;flex-direction:column;gap:9px}',
+      '.spick .mrow{display:grid;grid-template-columns:1fr 1fr;gap:9px}',
+      '.spick .mrow.one{grid-template-columns:1fr;gap:6px}',
+      '.spick select{height:40px;font-size:13.5px;font-weight:650;border:1px solid var(--line-2);border-radius:var(--r-1);background:var(--canvas-2);padding:0 10px;font-family:inherit;width:100%;color:var(--ink)}',
+      '.swk-btns{display:flex;gap:6px}',
+      '.swk-btns .btn{height:34px;padding:0 10px;font-size:11.5px;font-weight:700;flex:1 1 0}',
+      '.sh-wrap{position:relative;overflow-x:auto;border-top:1px solid var(--line)}',
+      'table.shtab{border-collapse:separate;border-spacing:0;table-layout:fixed;width:1000px;font-size:10px}',
+      'table.shtab th,table.shtab td{padding:0;text-align:center;vertical-align:middle;border-bottom:1px solid #eef1f4;height:30px}',
+      'table.shtab thead th{background:#f7f9fb;border-bottom:1px solid var(--line-2);font-size:7.4px;font-weight:750;letter-spacing:.02em;color:var(--ink-3);height:32px}',
+      'table.shtab tr.we td{background:#eff3f6}',
+      'th.sh-date{position:sticky;left:0;z-index:3;background:#f2f5f8;width:62px}',
+      'td.sh-date{position:sticky;left:0;z-index:2;background:#f7f9fb;width:62px;font-weight:750;color:var(--ink-2);font-size:9.5px}',
+      'table.shtab tr.we td.sh-date{background:#e7edf2}',
+      'th.sh-op,td.sh-op{width:80px;text-align:start;padding-left:5px!important;font-size:8.6px;color:var(--ink-2)}',
+      'th.sh-ht,td.sh-ht{width:50px;font-size:8.8px;color:var(--ink-3)}',
+      'th.sh-h{width:42px}',
+      '.sh-in{width:100%;height:28px;border:0;background:transparent;font-family:inherit;font-size:9.5px;font-weight:650;text-align:center;color:var(--ink);padding:0}',
+      '.sh-in:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2px rgba(31,94,255,.35)}',
+      'th.sh-n,td.sh-n{width:58px;font-size:9.2px;font-weight:700;color:var(--ink-2)}',
+      'td.sh-prod{color:var(--ink);font-weight:750}',
+      'td.sh-diff.pos{color:var(--good)}td.sh-diff.neg{color:var(--bad)}',
+      'td.sh-eff.good{color:var(--good)}td.sh-eff.warn{color:var(--warn)}td.sh-eff.bad{color:var(--bad)}',
+      'tr.sh-tot td{background:#eef4fa;border-top:2px solid var(--brand);height:36px;font-weight:750;color:var(--brand);font-size:9.6px}',
+      '@media print{',
+      '#sheetView{display:none!important}body[data-tab="sheet"] .lines-sec{display:none!important}',
+      'body[data-tab="sheet"] .print-head{display:none!important}',
+      '.paper-sheet{font-size:7pt}',
+      '.paper-sheet.pb{break-after:page;page-break-after:always}',
+      '.ps-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6mm;margin-bottom:2mm}',
+      '.ps-brand strong{display:block;font-size:11pt;font-weight:800;letter-spacing:.06em}',
+      '.ps-brand span{display:block;font-size:6pt;letter-spacing:.12em;text-transform:uppercase;color:#444;margin-top:.5mm}',
+      '.ps-meta{border-collapse:collapse;font-size:6.2pt}',
+      '.ps-meta td{border:.5pt solid #9aa5b1;padding:.8mm 1.8mm;min-width:24mm}',
+      '.ps-meta i{display:block;font-style:normal;font-size:4.8pt;letter-spacing:.08em;color:#666;font-weight:700}',
+      '.ps-meta b{font-weight:700}',
+      '.ps-grid{border-collapse:collapse;table-layout:fixed;width:100%;font-size:6.2pt}',
+      '.ps-grid th,.ps-grid td{border:.5pt solid #9aa5b1;padding:.55mm .3mm;text-align:center;line-height:1.18;overflow-wrap:anywhere;break-inside:avoid}',
+      '.ps-grid th{background:#edf0f3;font-size:5.4pt;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}',
+      '.ps-grid td.lft{text-align:start}',
+      '.ps-grid tr.we td{background:#d9e0e6;print-color-adjust:exact;-webkit-print-color-adjust:exact}',
+      '.ps-grid tfoot td{background:#edf0f3;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}',
+      '.ps-note{margin-top:1.2mm;font-size:5.4pt;color:#555}',
       '}'
     ].join('\n');
     var st = document.createElement('style');
@@ -381,7 +430,7 @@
     tabs.className = 'tabs';
     tabs.setAttribute('role', 'tablist');
     tabs.innerHTML = '<button type="button" role="tab" data-tab="hourly" aria-selected="true">Hourly</button>' +
-      '<button type="button" role="tab" data-tab="monthly" aria-selected="false">Monthly</button>';
+      '<button type="button" role="tab" data-tab="sheet" aria-selected="false">Worker sheet</button>';
     main.insertBefore(tabs, main.firstChild);
 
     var view = document.createElement('section');
@@ -422,6 +471,29 @@
       '</div></div>'
     ].join('\n');
     main.appendChild(view);
+
+    var sheet = document.createElement('section');
+    sheet.id = 'sheetView';
+    sheet.innerHTML = [
+      '<section class="card spick">',
+      '  <div class="mrow one"><label class="fld"><span>Worker</span><select id="sheetWho"></select></label>',
+      '    <div class="swk-btns"><button type="button" class="btn" id="sheetAddWorker">+ Worker</button><button type="button" class="btn" id="sheetDelWorker">Remove</button></div>',
+      '  </div>',
+      '  <div class="mrow" id="sheetFields"></div>',
+      '  <div class="mhint"><span>One page per worker in the PDF, the Excel and Print</span><span class="sub">the hourly numbers come from that worker&rsquo;s Hourly entries and stay editable</span></div>',
+      '</section>',
+      '<section class="card mg">',
+      '  <div class="mg-head"><h2 id="sheetSum">Worker sheet</h2><span class="sw">9 hours a day</span></div>',
+      '  <div class="sh-wrap"><table class="shtab"><thead id="sheetHead"></thead><tbody id="sheetBody"></tbody><tfoot id="sheetFoot"></tfoot></table></div>',
+      '  <div class="ghint">Grey rows are Fridays. Tap any hour to change it &middot; target = hour target &times; hours worked &middot; efficiency = production &divide; target</div>',
+      '</section>',
+      '<div class="mbar"><div class="mbar-in">',
+      '  <button class="btn btn-primary" id="sheetPdfBtn">PDF</button>',
+      '  <button class="btn" id="sheetXlsBtn">Excel</button>',
+      '  <button class="btn" id="sheetPrintBtn">Print</button>',
+      '</div></div>'
+    ].join('\n');
+    main.appendChild(sheet);
 
     var extra = document.createElement('div');
     extra.innerHTML = [
@@ -482,6 +554,7 @@
       '    <button class="icon-btn" id="meClose" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>',
       '  </div>',
       '  <div class="sheet-scroll">',
+      '    <button class="opt" data-exp="pdf"><span class="opt-ico opt-pdf" aria-hidden="true">PDF</span><span class="opt-txt"><b>PDF document</b><small>One A4 landscape page with the whole month, the totals and the signature line</small></span><span class="opt-go" aria-hidden="true">&rsaquo;</span></button>',
       '    <button class="opt" data-exp="xlsx"><span class="opt-ico opt-xls" aria-hidden="true">XLS</span><span class="opt-txt"><b>Excel workbook</b><small>The whole month, one column pair per worker</small></span><span class="opt-go" aria-hidden="true">&rsaquo;</span></button>',
       '    <button class="opt" data-exp="csv"><span class="opt-ico opt-csv" aria-hidden="true">CSV</span><span class="opt-txt"><b>CSV file</b><small>Plain text, opens in any spreadsheet app</small></span><span class="opt-go" aria-hidden="true">&rsaquo;</span></button>',
       '    <button class="opt" data-exp="print"><span class="opt-ico opt-prt" aria-hidden="true">PRN</span><span class="opt-txt"><b>Print</b><small>Paper copy of the month, A4 landscape</small></span><span class="opt-go" aria-hidden="true">&rsaquo;</span></button>',
@@ -780,6 +853,17 @@
     });
     return out + '</sheetData></worksheet>';
   }
+  function xlsxFromRows(rows, sheetName) {
+    var files = [
+      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>' },
+      { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xesc(sheetName || 'Sheet') + '" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>' },
+      { name: 'xl/worksheets/sheet1.xml', data: sheetXml(rows) }
+    ];
+    return window.XLSXBuilder.zip(files);
+  }
+
   function xlsxOf(r) {
     var files = [
       { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>' },
@@ -816,6 +900,17 @@
     var r = rec();
     $('#monExpDlg').close();
     if (kind === 'print') { doPrintMonth(); return; }
+    if (kind === 'pdf') {
+      flash('Building the PDF\u2026');
+      buildMonthPdf(r).then(function (bytes) {
+        if (saveBlob(new Blob([bytes], { type: 'application/pdf' }), fileName('pdf'))) flash('PDF saved to your downloads');
+        else flash('Could not save the PDF on this device');
+      }).catch(function (e) {
+        flash('PDF export failed. Use Print instead.');
+        if (window.console) console.error(e);
+      });
+      return;
+    }
     if (kind === 'csv') {
       if (saveBlob(new Blob([csvOf(r)], { type: 'text/csv;charset=utf-8' }), fileName('csv'))) flash('CSV saved to your downloads');
       return;
@@ -890,21 +985,682 @@
     setTimeout(function () { window.print(); }, 60);
   }
 
+
+  /* ---------------- PDF export (same page as Print) ---------------- */
+  var pdfLibs = null, pdfFonts = null;
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('Could not load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function pdfLibsReady() {
+    if (pdfLibs) return pdfLibs;
+    pdfLibs = Promise.resolve()
+      .then(function () { return window.PDFLib ? null : loadScript('vendor/pdf-lib.min.js'); })
+      .then(function () { return window.fontkit ? null : loadScript('vendor/fontkit.umd.min.js'); })
+      .then(function () {
+        if (!window.PDFLib) throw new Error('pdf-lib missing');
+        if (!window.fontkit) throw new Error('fontkit missing');
+        return { PDFLib: window.PDFLib, fontkit: window.fontkit };
+      });
+    return pdfLibs;
+  }
+
+  function pdfFontBufs() {
+    if (pdfFonts) return pdfFonts;
+    pdfFonts = Promise.all([
+      fetch('fonts/plex-ar-regular.ttf').then(function (r) { return r.arrayBuffer(); }),
+      fetch('fonts/plex-ar-bold.ttf').then(function (r) { return r.arrayBuffer(); })
+    ]);
+    return pdfFonts;
+  }
+
+  /* ---------- text with right-to-left runs ---------- */
+  var AR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+  function splitRuns(text) {
+    var out = [], cur = null;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (/\s/.test(ch) && cur) { cur.t += ch; continue; }
+      var rtl = AR_RE.test(ch);
+      if (!cur || cur.rtl !== rtl) { cur = { rtl: rtl, t: ch }; out.push(cur); }
+      else cur.t += ch;
+    }
+    return out;
+  }
+
+  function textKit() {
+    function measure(text, font, size) {
+      var rs = splitRuns(String(text == null ? '' : text)), w = 0;
+      for (var i = 0; i < rs.length; i++) {
+        try { w += font.widthOfTextAtSize(rs[i].t, size); } catch (e) { w += rs[i].t.length * size * 0.5; }
+      }
+      return w;
+    }
+    function fit(text, font, size, maxW) {
+      text = String(text == null ? '' : text);
+      if (!maxW || measure(text, font, size) <= maxW) return text;
+      var lo = 0, hi = text.length;
+      while (lo < hi) {
+        var mid = Math.ceil((lo + hi) / 2);
+        if (measure(text.slice(0, mid) + '\u2026', font, size) <= maxW) lo = mid; else hi = mid - 1;
+      }
+      return lo > 0 ? text.slice(0, lo) + '\u2026' : '';
+    }
+    function draw(page, text, o) {
+      text = String(text == null ? '' : text);
+      if (!text) return 0;
+      var str = o.maxW ? fit(text, o.font, o.size, o.maxW) : text;
+      var rs = splitRuns(str), total = 0;
+      rs.forEach(function (r) { r.w = measure(r.t, o.font, o.size); total += r.w; });
+      var baseRtl = false;
+      for (var i = 0; i < str.length; i++) { if (/\s/.test(str.charAt(i))) continue; baseRtl = AR_RE.test(str.charAt(i)); break; }
+      var order = baseRtl ? rs.slice().reverse() : rs;
+      var x = o.x;
+      if (o.align === 'center') x = o.x + ((o.w || 0) - total) / 2;
+      else if (o.align === 'right') x = o.x + (o.w || 0) - total;
+      for (var k = 0; k < order.length; k++) {
+        if (order[k].t.length) page.drawText(order[k].t, { x: x, y: o.y, size: o.size, font: o.font, color: o.color });
+        x += order[k].w;
+      }
+      return total;
+    }
+    return { draw: draw, measure: measure, fit: fit };
+  }
+
+  /* ---------- the month sheet ---------- */
+  function renderMonthPdf(doc, regular, bold, PDFLib, r) {
+    var rgb = PDFLib.rgb, T = textKit();
+    var INK = rgb(0.059, 0.09, 0.125), MUTED = rgb(0.42, 0.47, 0.52);
+    var LINE = rgb(0.66, 0.71, 0.76), HEAD_BG = rgb(0.929, 0.945, 0.957);
+    var GOOD = rgb(0.043, 0.478, 0.294), WARN = rgb(0.635, 0.384, 0.039), BAD = rgb(0.702, 0.149, 0.118);
+
+    var PAGE_W = 841.89, PAGE_H = 595.28, M = 30;
+    var avail = PAGE_W - M * 2;
+    var n = daysInMonth(r.month);
+    var W = Math.max(1, r.workers.length);
+    var autoMap = {};
+
+    var page = doc.addPage([PAGE_W, PAGE_H]);
+    var top = PAGE_H - M;
+
+    /* title + meta boxes */
+    T.draw(page, 'ALEX APPARELS', { x: M, y: top - 15, size: 15, font: bold, color: INK });
+    T.draw(page, 'MONTHLY PRODUCTION REPORT', { x: M, y: top - 26, size: 6.8, font: bold, color: MUTED });
+    var items = [['MONTH', monthLabel(r.month)], ['#PG', r.pg], ['LINE', r.line], ['WORKERS', String(W)], ['DAYS', String(n)]];
+    var cw = (avail - 195) / items.length;
+    items.forEach(function (it, i) {
+      var bx = M + avail - (items.length - i) * cw;
+      page.drawRectangle({ x: bx, y: top - 29, width: cw, height: 28, borderColor: LINE, borderWidth: 0.6 });
+      T.draw(page, it[0], { x: bx, y: top - 16, size: 6, font: bold, color: MUTED, w: cw - 6, align: 'center' });
+      T.draw(page, it[1] || '', { x: bx, y: top - 21, size: 9, font: bold, color: INK, w: cw - 6, align: 'center', maxW: cw - 6 });
+    });
+
+    /* columns: day + two per worker */
+    var dayW = 34;
+    var pairW = (avail - dayW) / W;
+    var cols = [{ x: M, w: dayW }];
+    for (var i2 = 0; i2 < W * 2; i2++) cols.push({ x: M + dayW + i2 * (pairW / 2), w: pairW / 2 });
+
+    var tableTop = top - 42;
+    var h1 = 22, h2 = 11;
+    var footH = 44;      /* summary boxes */
+    var signH = 30;      /* legend + signatures */
+    var rowsTop = tableTop - h1 - h2;
+    var rowsBottom = M + footH + signH;
+    var rowH = Math.min(13, (rowsTop - rowsBottom) / (n + 1));
+
+    /* header rows */
+    page.drawRectangle({ x: M, y: tableTop - h1 - h2, width: avail, height: h1 + h2, color: HEAD_BG });
+    T.draw(page, 'Day', { x: cols[0].x, y: tableTop - 14, size: 6.6, font: bold, color: INK, w: cols[0].w, align: 'center' });
+    r.workers.forEach(function (w, i) {
+      var x0 = M + dayW + i * pairW, ww = pairW;
+      T.draw(page, String(w.name || '').trim() || 'Worker', { x: x0, y: tableTop - 9, size: 7.2, font: bold, color: INK, w: ww, align: 'center', maxW: ww - 4 });
+      T.draw(page, (String(w.stage || '').trim() || 'no stage') + ' \u00b7 tgt ' + (num(w.target) ? fmt(w.target) : '0'),
+        { x: x0, y: tableTop - 18, size: 6, font: regular, color: MUTED, w: ww, align: 'center', maxW: ww - 4 });
+      T.draw(page, 'Output', { x: x0, y: tableTop - h1 - 8, size: 6.2, font: bold, color: INK, w: ww / 2, align: 'center' });
+      T.draw(page, 'Eff %', { x: x0 + ww / 2, y: tableTop - h1 - 8, size: 6.2, font: bold, color: INK, w: ww / 2, align: 'center' });
+    });
+
+    /* day rows */
+    var y = rowsTop;
+    for (var d = 1; d <= n; d++) {
+      var iso = dateOf(r.month, d);
+      if (!autoMap[iso]) autoMap[iso] = hourlyDay(iso);
+      var mode = modeOf(r, d);
+      if (d % 2 === 0) page.drawRectangle({ x: M, y: y - rowH, width: avail, height: rowH, color: rgb(0.975, 0.98, 0.985) });
+      T.draw(page, String(d) + ' ' + weekdayLetter(r.month, d) + '\u00b7' + (mode === 'auto' ? 'A' : 'M'),
+        { x: cols[0].x, y: y - rowH + 3.6, size: 6.4, font: bold, color: INK, w: cols[0].w, align: 'center' });
+      for (var i3 = 0; i3 < W; i3++) {
+        var t = num(r.workers[i3].target);
+        var cell = valueOf(r, d, i3, autoMap[iso]);
+        var cx = M + dayW + i3 * pairW;
+        if (cell) {
+          T.draw(page, fmt(cell.v), { x: cx, y: y - rowH + 3.6, size: 6.4, font: regular, color: INK, w: pairW / 2, align: 'center' });
+          if (t) {
+            var pc = cell.v / t * 100;
+            T.draw(page, Math.round(pc) + '%', {
+              x: cx + pairW / 2, y: y - rowH + 3.6, size: 6.4, font: bold,
+              color: pc >= 100 ? GOOD : pc >= 85 ? WARN : BAD, w: pairW / 2, align: 'center'
+            });
+          }
+        }
+      }
+      y -= rowH;
+    }
+
+    /* total row */
+    var T2 = monthTotals(r);
+    page.drawRectangle({ x: M, y: y - rowH - 2, width: avail, height: rowH + 2, color: HEAD_BG });
+    T.draw(page, 'Total', { x: cols[0].x, y: y - rowH + 3.4, size: 6.6, font: bold, color: INK, w: cols[0].w, align: 'center' });
+    T2.workers.forEach(function (t, i4) {
+      var cx2 = M + dayW + i4 * pairW;
+      T.draw(page, t.days ? fmt(t.total) : '', { x: cx2, y: y - rowH + 3.4, size: 6.4, font: bold, color: INK, w: pairW / 2, align: 'center' });
+      T.draw(page, t.eff == null ? '' : t.eff.toFixed(1) + '%', { x: cx2 + pairW / 2, y: y - rowH + 3.4, size: 6.4, font: bold, color: INK, w: pairW / 2, align: 'center' });
+    });
+    y -= rowH + 2;
+
+    /* grid lines */
+    var gridTop = tableTop, gridBottom = y;
+    for (var c = 0; c <= 1 + W * 2; c++) {
+      var gx = c === 0 ? M : M + dayW + (c - 1) * (pairW / 2);
+      page.drawLine({ start: { x: gx, y: gridTop }, end: { x: gx, y: gridBottom }, thickness: 0.5, color: LINE });
+    }
+    page.drawLine({ start: { x: M + avail, y: gridTop }, end: { x: M + avail, y: gridBottom }, thickness: 0.5, color: LINE });
+    var ly = gridTop;
+    page.drawLine({ start: { x: M, y: ly }, end: { x: M + avail, y: ly }, thickness: 0.7, color: LINE });
+    ly = tableTop - h1 - h2;
+    page.drawLine({ start: { x: M, y: ly }, end: { x: M + avail, y: ly }, thickness: 0.6, color: LINE });
+    ly = tableTop - h1;
+    page.drawLine({ start: { x: M, y: ly }, end: { x: M + avail, y: ly }, thickness: 0.4, color: LINE });
+    for (var d2 = 0; d2 <= n; d2++) {
+      ly = rowsTop - d2 * rowH;
+      page.drawLine({ start: { x: M, y: ly }, end: { x: M + avail, y: ly }, thickness: 0.4, color: LINE });
+    }
+    page.drawLine({ start: { x: M, y: gridBottom }, end: { x: M + avail, y: gridBottom }, thickness: 0.7, color: LINE });
+
+    /* month-end boxes */
+    var by = gridBottom - 8;
+    var boxes = [
+      ['TOTAL OUTPUT', T2.total ? fmt(T2.total) : '\u2014'],
+      ['AVERAGE EFFICIENCY', T2.eff == null ? '\u2014' : T2.eff.toFixed(1) + '%'],
+      ['WORKERS', String(W)]
+    ];
+    var bw = (avail - 16) / 3;
+    boxes.forEach(function (b, i5) {
+      var bx2 = M + i5 * (bw + 8);
+      page.drawRectangle({ x: bx2, y: by - 26, width: bw, height: 26, borderColor: LINE, borderWidth: 0.6 });
+      T.draw(page, b[0], { x: bx2 + 6, y: by - 9, size: 5.8, font: bold, color: MUTED });
+      T.draw(page, b[1], { x: bx2 + 6, y: by - 21, size: 10.5, font: bold, color: INK });
+    });
+
+    /* legend + signatures */
+    var ly2 = by - 34;
+    T.draw(page, 'A = filled from that day\u2019s Hourly report \u00b7 M = typed here \u00b7 efficiency = actual \u00f7 that worker\u2019s day target',
+      { x: M, y: ly2, size: 6, font: regular, color: MUTED });
+    var signY = M + 8;
+    ['Supervisor', 'Production manager', 'Factory manager', 'IE manager'].forEach(function (s, i6) {
+      var sx = M + i6 * (avail / 4), sw = avail / 4 - 14;
+      page.drawLine({ start: { x: sx, y: signY + 10 }, end: { x: sx + sw, y: signY + 10 }, thickness: 0.5, color: LINE });
+      T.draw(page, s, { x: sx, y: signY, size: 6.4, font: regular, color: MUTED });
+    });
+
+    return doc;
+  }
+
+  function buildMonthPdf(r) {
+    return pdfLibsReady().then(function (libs) {
+      var PDFLib = libs.PDFLib;
+      return PDFLib.PDFDocument.create().then(function (doc) {
+        doc.registerFontkit(libs.fontkit);
+        return pdfFontBufs().then(function (bufs) {
+          return Promise.all([
+            doc.embedFont(bufs[0], { subset: true }),
+            doc.embedFont(bufs[1], { subset: true })
+          ]).then(function (f) {
+            return renderMonthPdf(doc, f[0], f[1], PDFLib, r);
+          });
+        });
+      }).then(function (doc2) {
+        return doc2.save({ useObjectStreams: false });
+      });
+    });
+  }
+
+
+  /* ================= per-worker monthly sheet ================= */
+  var SHEET_HOURS = ['8.30', '9.30', '10.30', '11.30', '1.30', '2.30', '3.30', '4.30', '5.30'];
+  var SHEET_HEAD = ['1st H', '2nd H', '3rd H', '4th H', '5th H', '6th H', '7th H', '8th H', '9th H'];
+  var sheetCur = { w: 0 };
+
+  function numOf(v) {
+    if (!Array.isArray(v)) return num(v);
+    var s = 0;
+    v.forEach(function (p) {
+      if (!Array.isArray(p)) return;
+      var c = p[0] === '' || p[0] == null ? 1 : num(p[0]);
+      s += c * num(p[1]);
+    });
+    return s;
+  }
+
+  function sheetOf(r, w) {
+    if (!r.sheets || typeof r.sheets !== 'object') r.sheets = {};
+    var s = r.sheets[w.id];
+    if (!s) {
+      s = r.sheets[w.id] = { fingerId: '', jobStart: '', start: '', hours: {} };
+      seedHours(r, w, s);
+      r.updated = Date.now();
+      saveStore();
+    }
+    if (!s.hours || typeof s.hours !== 'object') s.hours = {};
+    return s;
+  }
+
+  /* the worker's own hourly entries for this month, PG and line */
+  function seedHours(r, w, s) {
+    var nm = norm(w.name);
+    if (!nm) return;
+    var n = daysInMonth(r.month);
+    var all = hourlyReports();
+    for (var d = 1; d <= n; d++) {
+      var iso = dateOf(r.month, d), found = null;
+      Object.keys(all).forEach(function (k) {
+        var rep = all[k];
+        if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
+        if (norm(rep.pg) !== norm(r.pg) || norm(rep.hall) !== norm(r.line)) return;
+        (rep.rows || []).forEach(function (row) {
+          if (norm(row.worker) !== nm) return;
+          if (String(w.stage || '').trim() && norm(row.stage) !== norm(w.stage)) return;
+          found = row;
+        });
+      });
+      if (!found) continue;
+      var arr = SHEET_HOURS.map(function (h) {
+        var v = found.v && found.v[h];
+        return v == null || v === '' ? '' : numOf(v);
+      });
+      if (arr.some(function (x) { return x !== ''; })) s.hours[d] = arr;
+    }
+  }
+
+  function sheetDay(w, s, d, r, wi) {
+    var hours = s.hours[d] || [];
+    var vals = [], worked = 0, prod = 0;
+    for (var i = 0; i < 9; i++) {
+      var v = hours[i];
+      var n = v == null || v === '' ? null : num(v);
+      vals.push(n);
+      if (n != null) { worked++; prod += n; }
+    }
+    var hourly = num(w.target) / 9;
+    var tgt = worked ? hourly * worked : 0;
+    /* a day total typed in the old monthly grid is kept and shown as a full day */
+    if (!worked) {
+      var keep = typed(r, d, wi);
+      if (keep != null && keep !== 0) {
+        prod = keep; worked = 9; tgt = hourly * 9;
+      }
+    }
+    return { vals: vals, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null };
+  }
+
+  function sheetMonth(r, w, s, n, wi) {
+    var tot = { prod: 0, tgt: 0, days: 0 };
+    for (var d = 1; d <= n; d++) {
+      var x = sheetDay(w, s, d, r, wi);
+      if (!x.worked) continue;
+      tot.prod += x.prod; tot.tgt += x.tgt; tot.days++;
+    }
+    tot.diff = tot.prod - tot.tgt;
+    tot.eff = tot.tgt ? tot.prod / tot.tgt * 100 : null;
+    return tot;
+  }
+
+  function isWeekend(r, d) {
+    var p = String(r.month || '').split('-');
+    return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, d).getDay() === 5; /* Friday */
+  }
+  function dateShort(r, d) {
+    var p = String(r.month || '').split('-');
+    return (parseInt(p[1], 10)) + '/' + d + '/' + p[0];
+  }
+
+  function sheetFileName(ext) {
+    var base = 'Alex_WorkerSheet_' + (cur.month || todayISO().slice(0, 7));
+    if (cur.pg) base += '_PG_' + String(cur.pg).replace(/[^\w-]+/g, '_');
+    if (cur.line) base += '_' + String(cur.line).replace(/[^\w-]+/g, '_');
+    return base + '.' + ext;
+  }
+
+  function refreshSheetRow(d) {
+    var r = rec(), w = r.workers[sheetCur.w];
+    if (!w) return;
+    var s = sheetOf(r, w);
+    var x = sheetDay(w, s, d, r, sheetCur.w);
+    var tr = document.querySelector('#sheetBody tr:nth-child(' + d + ')');
+    if (tr) {
+      var tds = tr.querySelectorAll('td'), n = tds.length;
+      tds[n - 4].textContent = x.worked ? fmt(x.tgt) : '';
+      tds[n - 3].textContent = x.worked ? fmt(x.prod) : '';
+      tds[n - 2].textContent = x.worked ? (x.diff > 0 ? '+' : '') + fmt(x.diff) : '';
+      tds[n - 2].className = 'sh-n sh-diff ' + (x.worked ? (x.diff >= 0 ? 'pos' : 'neg') : '');
+      tds[n - 1].textContent = x.eff == null ? '' : Math.round(x.eff) + '%';
+      tds[n - 1].className = 'sh-n sh-eff ' + (x.eff == null ? '' : effState(x.eff));
+    }
+    var T = sheetMonth(r, w, s, daysInMonth(r.month), sheetCur.w);
+    var ft = document.querySelector('#sheetFoot tr');
+    if (ft) {
+      var c = ft.querySelectorAll('td');
+      c[0].textContent = 'Total \u00b7 ' + T.days + ' days';
+      c[1].textContent = T.tgt ? fmt(T.tgt) : '';
+      c[2].textContent = T.prod ? fmt(T.prod) : '';
+      c[3].textContent = T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '';
+      c[3].className = 'sh-n ' + (T.diff >= 0 ? 'pos' : 'neg');
+      c[4].textContent = T.eff == null ? '' : T.eff.toFixed(1) + '%';
+      c[4].className = 'sh-n ' + (T.eff == null ? '' : effState(T.eff));
+    }
+  }
+
+  /* ---------------- sheet view ---------------- */
+  function renderSheet() {
+    var r = rec();
+    if (!r.workers.length) return;
+    if (sheetCur.w >= r.workers.length) sheetCur.w = 0;
+    var w = r.workers[sheetCur.w];
+    var s = sheetOf(r, w);
+    var n = daysInMonth(r.month);
+
+    $('#sheetWho').innerHTML = r.workers.map(function (x, i) {
+      return '<option value="' + i + '"' + (i === sheetCur.w ? ' selected' : '') + '>' + esc(String(x.name || '').trim() || 'Worker ' + (i + 1)) + '</option>';
+    }).join('');
+
+    $('#sheetFields').innerHTML = [
+      ['Worker name', w.name || '', 'name'],
+      ['Finger ID', s.fingerId || '', 'fingerId'],
+      ['Line', cur.line || '', 'line'],
+      ['Job start date', s.jobStart || '', 'jobStart'],
+      ['Start date', s.start || '', 'start'],
+      ['Operation name', w.stage || '', 'stage'],
+      ['Hour target', num(w.target) ? String(Math.round(num(w.target) / 9 * 100) / 100) : '', 'hourly'],
+      ['Month', monthLabel(r.month), 'month']
+    ].map(function (f) {
+      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' ? ' readonly' : '') + ' dir="auto"></label>';
+    }).join('');
+
+    var head = '<tr><th class="sh-date">DATE</th><th class="sh-op">OPERATION NAME</th><th class="sh-ht">HOUR TARGET</th>' +
+      SHEET_HEAD.map(function (h) { return '<th class="sh-h">' + h + '</th>'; }).join('') +
+      '<th class="sh-n">TARGET</th><th class="sh-n">PRODUCTION</th><th class="sh-n">DIFFERENCE</th><th class="sh-n">EFFICIENCY %</th></tr>';
+    $('#sheetHead').innerHTML = head;
+
+    var body = '';
+    for (var d = 1; d <= n; d++) {
+      var x = sheetDay(w, s, d, r, sheetCur.w);
+      var we = isWeekend(r, d);
+      body += '<tr class="' + (we ? 'we' : '') + '">' +
+        '<td class="sh-date">' + dateShort(r, d) + '</td>' +
+        '<td class="sh-op">' + esc(String(w.stage || '').trim()) + '</td>' +
+        '<td class="sh-ht">' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
+        x.vals.map(function (v, i) {
+          return '<td class="sh-h"><input class="sh-in" data-d="' + d + '" data-i="' + i + '" inputmode="numeric" value="' + (v == null ? '' : fmt(v)) + '" aria-label="Day ' + d + ' hour ' + (i + 1) + '"></td>';
+        }).join('') +
+        '<td class="sh-n">' + (x.worked ? fmt(x.tgt) : '') + '</td>' +
+        '<td class="sh-n sh-prod">' + (x.worked ? fmt(x.prod) : '') + '</td>' +
+        '<td class="sh-n sh-diff ' + (x.worked ? (x.diff >= 0 ? 'pos' : 'neg') : '') + '">' + (x.worked ? (x.diff > 0 ? '+' : '') + fmt(x.diff) : '') + '</td>' +
+        '<td class="sh-n sh-eff ' + (x.eff == null ? '' : effState(x.eff)) + '">' + (x.eff == null ? '' : Math.round(x.eff) + '%') + '</td>' +
+        '</tr>';
+    }
+    $('#sheetBody').innerHTML = body;
+
+    var T = sheetMonth(r, w, s, n, sheetCur.w);
+    $('#sheetFoot').innerHTML = '<tr class="sh-tot"><td colspan="3">Total \u00b7 ' + T.days + ' days</td><td colspan="9"></td>' +
+      '<td class="sh-n">' + (T.tgt ? fmt(T.tgt) : '') + '</td><td class="sh-n">' + (T.prod ? fmt(T.prod) : '') + '</td>' +
+      '<td class="sh-n ' + (T.diff >= 0 ? 'pos' : 'neg') + '">' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
+      '<td class="sh-n ' + (T.eff == null ? '' : effState(T.eff)) + '">' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td></tr>';
+
+    $('#sheetSum').textContent = monthLabel(r.month) + ' \u00b7 ' + (String(w.name || '').trim() || 'Worker') + ' \u00b7 ' + T.days + ' days worked';
+  }
+
+  /* ---------------- sheet print (one page per worker) ---------------- */
+  function sheetPageHtml(r, w, idx, last) {
+    var s = sheetOf(r, w);
+    var n = daysInMonth(r.month);
+    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
+    var widths = [7, 11, 5.5].concat([4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4], [5.5, 6.5, 6, 6, 8, 8]);
+    var sum = widths.reduce(function (a, b) { return a + b; }, 0);
+    var html = '<div class="paper-sheet' + (last ? '' : ' pb') + '">' +
+      '<div class="ps-top">' +
+      '<div class="ps-brand"><strong>ALEX APPARELS</strong><span>Monthly worker sheet \u00b7 ' + esc(monthLabel(r.month)) + '</span></div>' +
+      '<table class="ps-meta"><tr>' +
+      '<td><i>WORKER NAME</i><b dir="auto">' + esc(String(w.name || '').trim()) + '</b></td>' +
+      '<td><i>FINGER ID</i><b dir="auto">' + esc(s.fingerId || '') + '</b></td>' +
+      '<td><i>LINE</i><b dir="auto">' + esc(cur.line || '') + '</b></td>' +
+      '<td><i>JOB START DATE</i><b dir="auto">' + esc(s.jobStart || '') + '</b></td>' +
+      '</tr><tr>' +
+      '<td><i>START DATE</i><b dir="auto">' + esc(s.start || '') + '</b></td>' +
+      '<td><i>OPERATION NAME</i><b dir="auto">' + esc(String(w.stage || '').trim()) + '</b></td>' +
+      '<td><i>HOUR TARGET</i><b>' + (num(w.target) ? fmt(num(w.target) / 9) : '') + '</b></td>' +
+      '<td><i>MONTH</i><b>' + esc(monthLabel(r.month)) + '</b></td>' +
+      '</tr></table></div>' +
+      '<table class="ps-grid"><colgroup>' + widths.map(function (x) { return '<col style="width:' + (x / sum * 100) + '%">'; }).join('') + '</colgroup>' +
+      '<thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+    for (var d = 1; d <= n; d++) {
+      var x = sheetDay(w, s, d, r, idx);
+      html += '<tr class="' + (isWeekend(r, d) ? 'we' : '') + '">' +
+        '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(String(w.stage || '').trim()) + '</td>' +
+        '<td>' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
+        x.vals.map(function (v) { return '<td>' + (v == null ? '' : fmt(v)) + '</td>'; }).join('') +
+        '<td>' + (x.worked ? fmt(x.tgt) : '') + '</td><td>' + (x.worked ? fmt(x.prod) : '') + '</td>' +
+        '<td>' + (x.worked ? (x.diff > 0 ? '+' : '') + fmt(x.diff) : '') + '</td>' +
+        '<td>' + (x.eff == null ? '' : Math.round(x.eff) + '%') + '</td><td></td><td></td></tr>';
+    }
+    var T = sheetMonth(r, w, s, n, idx);
+    html += '</tbody><tfoot><tr><td colspan="3">TOTAL \u00b7 ' + T.days + ' days</td><td colspan="9"></td>' +
+      '<td>' + (T.tgt ? fmt(T.tgt) : '') + '</td><td>' + (T.prod ? fmt(T.prod) : '') + '</td>' +
+      '<td>' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
+      '<td>' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td><td></td><td></td></tr></tfoot></table>' +
+      '<p class="ps-note">Page ' + (idx + 1) + ' of ' + r.workers.length + ' \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target</p>' +
+      '</div>';
+    return html;
+  }
+
+  function prepareSheetPrint() {
+    var r = rec();
+    var brand = $('.print-head .ph-brand span');
+    if (brand) brand.textContent = 'Monthly worker sheet';
+    var box = $('#phMeta');
+    if (box) box.innerHTML = '';
+    var ph = $('.print-head');
+    if (ph) ph.style.display = 'none';
+    $('#paperTable').innerHTML = r.workers.map(function (w, i) {
+      return sheetPageHtml(r, w, i, i === r.workers.length - 1);
+    }).join('');
+    $('#printNote').textContent = '';
+  }
+
+  function doPrintSheet() {
+    prepareSheetPrint();
+    setTimeout(function () { window.print(); }, 60);
+  }
+
+  /* ---------------- sheet PDF ---------------- */
+  function renderSheetPdf(doc, regular, bold, PDFLib, r) {
+    var rgb = PDFLib.rgb, T = textKit();
+    var INK = rgb(0.059, 0.09, 0.125), MUTED = rgb(0.42, 0.47, 0.52);
+    var LINE = rgb(0.66, 0.71, 0.76), HEAD_BG = rgb(0.93, 0.945, 0.957), WE = rgb(0.855, 0.875, 0.898);
+    var GOOD = rgb(0.043, 0.478, 0.294), WARN = rgb(0.635, 0.384, 0.039), BAD = rgb(0.702, 0.149, 0.118);
+    var PAGE_W = 841.89, PAGE_H = 595.28, M = 22;
+    var avail = PAGE_W - M * 2;
+    var n = daysInMonth(r.month);
+
+    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
+    var weights = [7, 11, 5.5].concat([4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4], [5.5, 6.5, 6, 6, 8, 8]);
+    var sumW = weights.reduce(function (a, b) { return a + b; }, 0);
+    var x = M, cols = weights.map(function (w) { var c = { x: x, w: (w / sumW) * avail }; x += c.w; return c; });
+
+    r.workers.forEach(function (w, wi) {
+      var s = sheetOf(r, w);
+      var page = doc.addPage([PAGE_W, PAGE_H]);
+      var top = PAGE_H - M;
+
+      T.draw(page, 'ALEX APPARELS', { x: M, y: top - 13, size: 13, font: bold, color: INK });
+      T.draw(page, 'MONTHLY WORKER SHEET', { x: M, y: top - 22, size: 6.4, font: bold, color: MUTED });
+
+      /* meta block: 4 boxes x 2 rows */
+      var items = [
+        ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', cur.line || ''], ['JOB START DATE', s.jobStart || ''],
+        ['START DATE', s.start || ''], ['OPERATION NAME', String(w.stage || '').trim()], ['HOUR TARGET', num(w.target) ? fmt(num(w.target) / 9) : ''], ['MONTH', monthLabel(r.month)]
+      ];
+      var cw = (avail - 190) / 4;
+      items.forEach(function (it, i) {
+        var col = i % 4, row = Math.floor(i / 4);
+        var bx = M + avail - (4 - col) * cw;
+        var by = top - 24 - row * 15;
+        page.drawRectangle({ x: bx, y: by, width: cw, height: 15, borderColor: LINE, borderWidth: 0.6 });
+        T.draw(page, it[0], { x: bx + 3, y: by + 8.6, size: 4.6, font: bold, color: MUTED });
+        T.draw(page, it[1] || '', { x: bx + 3, y: by + 2.4, size: 7, font: bold, color: INK, maxW: cw - 6 });
+      });
+
+      /* table */
+      var tableTop = top - 56;
+      var headH = 12;
+      page.drawRectangle({ x: M, y: tableTop - headH, width: avail, height: headH, color: HEAD_BG });
+      head.forEach(function (h, i) {
+        T.draw(page, h, { x: cols[i].x, y: tableTop - 8.4, size: 4.9, font: bold, color: INK, w: cols[i].w, align: 'center', maxW: cols[i].w - 2 });
+      });
+
+      var footH = 16;
+      var rowsTop = tableTop - headH;
+      var rowH = Math.min(13.4, (rowsTop - (M + footH)) / (n + 1));
+
+      var y = rowsTop;
+      for (var d = 1; d <= n; d++) {
+        var day = sheetDay(w, s, d, r, wi);
+        if (isWeekend(r, d)) page.drawRectangle({ x: M, y: y - rowH, width: avail, height: rowH, color: WE });
+        T.draw(page, dateShort(r, d), { x: cols[0].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK });
+        T.draw(page, String(w.stage || '').trim(), { x: cols[1].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, maxW: cols[1].w - 4 });
+        T.draw(page, day.hourly ? fmt(day.hourly) : '', { x: cols[2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[2].w, align: 'center' });
+        day.vals.forEach(function (v, i2) {
+          if (v == null) return;
+          T.draw(page, fmt(v), { x: cols[3 + i2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[3 + i2].w, align: 'center' });
+        });
+        var cT = cols[12], cP = cols[13], cD = cols[14], cE = cols[15];
+        if (day.worked) {
+          T.draw(page, fmt(day.tgt), { x: cT.x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cT.w, align: 'center' });
+          T.draw(page, fmt(day.prod), { x: cP.x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cP.w, align: 'center' });
+          T.draw(page, (day.diff > 0 ? '+' : '') + fmt(day.diff), { x: cD.x, y: y - rowH + 3.6, size: 5.6, font: regular, color: day.diff >= 0 ? GOOD : BAD, w: cD.w, align: 'center' });
+          T.draw(page, Math.round(day.eff) + '%', { x: cE.x, y: y - rowH + 3.6, size: 5.6, font: bold, color: day.eff >= 100 ? GOOD : day.eff >= 85 ? WARN : BAD, w: cE.w, align: 'center' });
+        }
+        y -= rowH;
+      }
+
+      /* total row */
+      var TM = sheetMonth(r, w, s, n, wi);
+      page.drawRectangle({ x: M, y: y - footH, width: avail, height: footH, color: HEAD_BG });
+      T.draw(page, 'TOTAL \u00b7 ' + TM.days + ' days', { x: cols[0].x + 2, y: y - footH + 5, size: 5.8, font: bold, color: INK });
+      T.draw(page, TM.tgt ? fmt(TM.tgt) : '', { x: cols[12].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[12].w, align: 'center' });
+      T.draw(page, TM.prod ? fmt(TM.prod) : '', { x: cols[13].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[13].w, align: 'center' });
+      T.draw(page, TM.days ? (TM.diff > 0 ? '+' : '') + fmt(TM.diff) : '', { x: cols[14].x, y: y - footH + 5, size: 5.8, font: bold, color: TM.diff >= 0 ? GOOD : BAD, w: cols[14].w, align: 'center' });
+      T.draw(page, TM.eff == null ? '' : TM.eff.toFixed(1) + '%', { x: cols[15].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[15].w, align: 'center' });
+
+      /* grid */
+      var gridTop = tableTop, gridBottom = y - footH;
+      cols.forEach(function (c) {
+        page.drawLine({ start: { x: c.x, y: gridTop }, end: { x: c.x, y: gridBottom }, thickness: 0.4, color: LINE });
+      });
+      page.drawLine({ start: { x: M + avail, y: gridTop }, end: { x: M + avail, y: gridBottom }, thickness: 0.4, color: LINE });
+      page.drawLine({ start: { x: M, y: gridTop }, end: { x: M + avail, y: gridTop }, thickness: 0.7, color: LINE });
+      page.drawLine({ start: { x: M, y: tableTop - headH }, end: { x: M + avail, y: tableTop - headH }, thickness: 0.5, color: LINE });
+      for (var d3 = 0; d3 <= n; d3++) {
+        var ly = rowsTop - d3 * rowH;
+        page.drawLine({ start: { x: M, y: ly }, end: { x: M + avail, y: ly }, thickness: 0.35, color: LINE });
+      }
+      page.drawLine({ start: { x: M, y: gridBottom }, end: { x: M + avail, y: gridBottom }, thickness: 0.6, color: LINE });
+
+      T.draw(page, 'Page ' + (wi + 1) + ' of ' + r.workers.length + ' \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target',
+        { x: M, y: M - 4, size: 5.4, font: regular, color: MUTED });
+    });
+
+    return doc;
+  }
+
+  function buildSheetPdf(r) {
+    return pdfLibsReady().then(function (libs) {
+      var PDFLib = libs.PDFLib;
+      return PDFLib.PDFDocument.create().then(function (doc) {
+        doc.registerFontkit(libs.fontkit);
+        return pdfFontBufs().then(function (bufs) {
+          return Promise.all([
+            doc.embedFont(bufs[0], { subset: true }),
+            doc.embedFont(bufs[1], { subset: true })
+          ]).then(function (f) { return renderSheetPdf(doc, f[0], f[1], PDFLib, r); });
+        });
+      }).then(function (doc2) { return doc2.save({ useObjectStreams: false }); });
+    });
+  }
+
+  /* ---------------- sheet Excel ---------------- */
+  function sheetMatrix(r) {
+    var rows = [], n = daysInMonth(r.month);
+    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
+    r.workers.forEach(function (w, wi) {
+      var s = sheetOf(r, w);
+      rows.push(['ALEX APPARELS', 'Monthly worker sheet', monthLabel(r.month)]);
+      rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', cur.line || '']);
+      rows.push(['JOB START DATE', s.jobStart || '', 'START DATE', s.start || '', 'OPERATION NAME', String(w.stage || '').trim(), 'HOUR TARGET', num(w.target) ? Math.round(num(w.target) / 9 * 100) / 100 : '']);
+      rows.push(head);
+      for (var d = 1; d <= n; d++) {
+        var x = sheetDay(w, s, d, r, wi);
+        rows.push([dateShort(r, d), String(w.stage || '').trim(), x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
+          x.vals.map(function (v) { return v == null ? '' : v; }),
+          [x.worked ? Math.round(x.tgt * 100) / 100 : '', x.worked ? Math.round(x.prod * 100) / 100 : '',
+           x.worked ? Math.round(x.diff * 100) / 100 : '', x.eff == null ? '' : Math.round(x.eff * 10) / 10, '', '']
+        ));
+      }
+      var T = sheetMonth(r, w, s, n, wi);
+      rows.push(['TOTAL', T.days + ' days', ''].concat(new Array(9).fill(''),
+        [Math.round(T.tgt * 100) / 100, Math.round(T.prod * 100) / 100, Math.round(T.diff * 100) / 100, T.eff == null ? '' : Math.round(T.eff * 10) / 10, '', '']));
+      if (wi < r.workers.length - 1) { rows.push([]); rows.push([]); }
+    });
+    return rows;
+  }
+
+  function sheetCsv(r) {
+    var cell = function (v) {
+      var str = String(v == null ? '' : v);
+      if (typeof v === 'string' && (/^\s*[=+@-]/.test(str) || /^[\t\r\n]/.test(str))) str = "'" + str;
+      return '"' + str.replace(/"/g, '""') + '"';
+    };
+    return '\uFEFF' + sheetMatrix(r).map(function (row) { return row.map(cell).join(','); }).join('\r\n');
+  }
+
   /* ---------------- tab ---------------- */
   function setTab(which) {
-    isMonthly = which === 'monthly';
-    document.body.setAttribute('data-tab', isMonthly ? 'monthly' : 'hourly');
+    if (which === 'monthly') which = 'sheet';   /* the old monthly grid is gone */
+    isSheet = which === 'sheet';
+    isMonthly = false;
+    document.body.setAttribute('data-tab', isSheet ? 'sheet' : 'hourly');
     $$('#monTabs button').forEach(function (b) {
       var on = b.getAttribute('data-tab') === which;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     try { localStorage.setItem(TAB_KEY, which); } catch (e) {}
-    if (isMonthly) {
-      render();
+    if (isSheet) {
+      renderSheet();
     } else {
       var brand = $('.print-head .ph-brand span');
       if (brand) brand.textContent = 'Hourly Production Report';
+      var ph = $('.print-head');
+      if (ph) ph.style.display = '';
       var paper = $('#paperTable');
       if (paper) paper.innerHTML = '';
     }
@@ -918,8 +1674,9 @@
     r.workers.push({ id: 'w' + (++r.seq), name: '', stage: '', target: 0 });
     r.updated = Date.now();
     saveStore();
+    sheetCur.w = r.workers.length - 1;
+    renderSheet();
     render();
-    setTimeout(function () { var el = $$('#monThead .mnm').pop(); if (el) el.focus(); }, 80);
   }
 
   function removeWorker(i) {
@@ -938,6 +1695,8 @@
     });
     r.updated = Date.now();
     saveStore();
+    if (sheetCur.w >= r.workers.length) sheetCur.w = Math.max(0, r.workers.length - 1);
+    renderSheet();
     render();
   }
 
@@ -1038,7 +1797,54 @@
 
     /* the hourly report rebuilds its own paper sheet on beforeprint; this runs
        after it, so printing from the Monthly tab prints the month instead */
-    window.addEventListener('beforeprint', function () { if (isMonthly) prepareMonthPrint(); });
+    window.addEventListener('beforeprint', function () { if (isSheet) prepareSheetPrint(); });
+
+    /* worker sheet */
+    $('#sheetWho').addEventListener('change', function () { sheetCur.w = +this.value || 0; renderSheet(); });
+    $('#sheetAddWorker').addEventListener('click', function () { addWorker(); });
+    $('#sheetDelWorker').addEventListener('click', function () { removeWorker(sheetCur.w); });
+    $('#sheetFields').addEventListener('input', function (e) {
+      var f = e.target.getAttribute('data-f');
+      if (!f) return;
+      var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
+      if (f === 'name') w.name = e.target.value;
+      else if (f === 'stage') w.stage = e.target.value;
+      else if (f === 'hourly') w.target = num(digits(e.target.value)) * 9;
+      else s[f] = e.target.value;
+      r.updated = Date.now();
+      saveStore();
+    });
+    $('#sheetFields').addEventListener('change', function (e) { if (e.target.getAttribute('data-f')) renderSheet(); });
+    $('#sheetBody').addEventListener('input', function (e) {
+      var el = e.target;
+      if (!el.classList || !el.classList.contains('sh-in')) return;
+      var d = +el.getAttribute('data-d'), i = +el.getAttribute('data-i');
+      var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
+      if (!s.hours[d]) s.hours[d] = ['', '', '', '', '', '', '', '', ''];
+      var v = digits(el.value).trim();
+      s.hours[d][i] = v === '' ? '' : num(v);
+      r.updated = Date.now();
+      saveStore();
+      refreshSheetRow(d);
+    });
+    $('#sheetPrintBtn').addEventListener('click', doPrintSheet);
+    $('#sheetPdfBtn').addEventListener('click', function () {
+      var r = rec();
+      flash('Building the PDF\u2026');
+      buildSheetPdf(r).then(function (bytes) {
+        if (saveBlob(new Blob([bytes], { type: 'application/pdf' }), sheetFileName('pdf'))) flash('PDF saved to your downloads');
+        else flash('Could not save the PDF on this device');
+      }).catch(function (e) {
+        flash('PDF export failed. Use Print instead.');
+        if (window.console) console.error(e);
+      });
+    });
+    $('#sheetXlsBtn').addEventListener('click', function () {
+      try {
+        var bytes = xlsxFromRows(sheetMatrix(rec()), 'Sheet');
+        if (saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), sheetFileName('xlsx'))) flash('Excel workbook saved to your downloads');
+      } catch (e) { flash('Excel export failed: ' + e.message); }
+    });
 
     $('#monExportBtn').addEventListener('click', function () { $('#monExpDlg').showModal(); });
     $('#monPrintBtn').addEventListener('click', doPrintMonth);
@@ -1117,7 +1923,7 @@
 
     var tab = 'hourly';
     try { tab = localStorage.getItem(TAB_KEY) || 'hourly'; } catch (e) {}
-    setTab(tab === 'monthly' ? 'monthly' : 'hourly');
+    setTab(tab === 'sheet' || tab === 'monthly' ? 'sheet' : 'hourly');
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
