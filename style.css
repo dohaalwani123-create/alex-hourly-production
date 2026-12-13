@@ -414,12 +414,13 @@ table.grid td.st-good,table.grid .st-good{color:var(--good);font-weight:700}
 table.grid td.st-warn,table.grid .st-warn{color:var(--warn);font-weight:700}
 table.grid td.st-bad,table.grid .st-bad{color:var(--bad);font-weight:700}
 table.grid col.c-line{width:5.4%}
-table.grid col.c-stage{width:9.8%}
-table.grid col.c-oper{width:11.6%}
-table.grid col.c-target{width:6.8%}
-table.grid col.c-wln{width:7.2%}
+table.grid col.c-stage{width:8.6%}
+table.grid col.c-oper{width:10.2%}
+table.grid col.c-target{width:6.2%}
+table.grid col.c-wln{width:6.6%}
+table.grid col.c-wid{width:6.4%}
 table.grid td.c-wln-td input{font-size:12px}
-table.grid col.c-hour{width:5.02%}
+table.grid col.c-hour{width:4.66%}
 table.grid col.c-break{width:3.7%}
 table.grid col.c-total{width:7.4%}
 table.grid col.c-ach{width:6.3%}
