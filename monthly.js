@@ -1685,6 +1685,12 @@
       return '<option value="' + i + '"' + (i === sheetCur.w ? ' selected' : '') + '>' + esc(String(x.name || '').trim() || 'Worker ' + (i + 1)) + '</option>';
     }).join('');
 
+    /* a worker with an ID but no name yet takes the name from the manpower list */
+    if (!String(w.name || '').trim() && String(s.fingerId || '').trim() && window.Manpower && window.Manpower.name) {
+      var mpName0 = window.Manpower.name(s.fingerId);
+      if (mpName0) { w.name = mpName0; s.nameAuto = mpName0; r.updated = Date.now(); saveStore(); }
+    }
+
     var pgIn = $('#sheetPg');
     if (pgIn) pgIn.value = cur.pg || '';
     var pgSet = {}, allRep = hourlyReports();
@@ -2161,7 +2167,24 @@
           if (sum) sum.textContent = monthLabel(r.month) + ' \u00b7 ' + (String(w.name || '').trim() || 'Worker') + ' \u00b7 ' +
             sheetMonth(r, w, s, daysInMonth(r.month), sheetCur.w).days + ' days worked';
         }
-        if (f === 'fingerId') sheetIdNote(w, s);
+        if (f === 'fingerId') {
+          sheetIdNote(w, s);
+          /* the ID alone can name the worker, from the imported manpower list */
+          var mpn = window.Manpower && window.Manpower.name ? window.Manpower.name(s.fingerId) : '';
+          if (mpn && (!String(w.name || '').trim() || s.nameAuto === w.name)) {
+            w.name = mpn;
+            s.nameAuto = mpn;
+            r.updated = Date.now();
+            saveStore();
+            var nmIn = document.querySelector('#sheetFields input[data-f="name"]');
+            if (nmIn) nmIn.value = mpn;
+            var opt2 = document.querySelector('#sheetWho option[value="' + sheetCur.w + '"]');
+            if (opt2) opt2.textContent = mpn;
+            var sum2 = $('#sheetSum');
+            if (sum2) sum2.textContent = monthLabel(r.month) + ' \u00b7 ' + mpn + ' \u00b7 ' +
+              sheetMonth(r, w, s, daysInMonth(r.month), sheetCur.w).days + ' days worked';
+          }
+        }
         return;
       }
       var pos = String(e.target.value || '').length;
