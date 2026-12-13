@@ -1313,7 +1313,7 @@
     push(['Actual output', snap.totals.actual, 'Day target', snap.totals.target,
       'Achievement', snap.totals.attain == null ? 'no target' : Math.round(snap.totals.attain * 100) + '%']);
     push([]);
-    push(['Line', 'Operation', 'Operator', 'Target / hour'].concat(
+    push(['Operation no', 'Operation', 'Operator', 'Target / hour'].concat(
       snap.hours.map(function (h) { return snap.labels[h]; }),
       ['Total', 'Target total', 'Attainment %']));
     snap.rows.forEach(function (r) {
@@ -1349,13 +1349,13 @@
     $('#phMeta').innerHTML = [
       ['Department', snap.dept], ['#PG', snap.pg], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
     ].map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
-    var headers = ['Line', 'Worker name', 'Operation', 'Target / hour'];
+    var headers = ['Operation no', 'Worker name', 'Operation', 'Target / hour'];
     snap.hours.forEach(function (h, i) {
       if (i === snap.breakIndex) headers.push('Break<br>' + esc(snap.breakLabel));
       headers.push(esc(snap.labels[h]));
     });
     headers.push('Total');
-    var widths = [6, 21, 14, 7];
+    var widths = [8, 20, 13, 7];
     snap.hours.forEach(function (h, i) { if (i === snap.breakIndex) widths.push(6); widths.push(5); });
     widths.push(7);
     var totalWidth = widths.reduce(function (sum, w) { return sum + w; }, 0);
