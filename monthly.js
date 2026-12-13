@@ -392,7 +392,8 @@
       '.sh-op-in{width:100%;height:26px;border:0;background:transparent;font-family:inherit;font-size:8.6px;color:var(--ink-2);padding:0 4px;text-align:start}',
       '.sh-op-in:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2px rgba(31,94,255,.35)}',
       '.mhint .sub.warn{color:#a0522d}',
-      '#grid col.c-wid{width:70px}.fld-wid{max-width:120px}',
+      '#grid col.c-line{width:10.5%}#grid col.c-wid{width:5.8%}.fld-wid{max-width:120px}',
+      'table.grid col.c-wid{width:5.8%}',
       'th.sh-n,td.sh-n{width:58px;font-size:9.2px;font-weight:700;color:var(--ink-2)}',
       'td.sh-prod{color:var(--ink);font-weight:750}',
       'td.sh-diff.pos{color:var(--good)}td.sh-diff.neg{color:var(--bad)}',
@@ -1275,10 +1276,10 @@
 
   /* this worker's row in the Hourly report of one day: same line and PG first,
      otherwise the same worker name on any line/PG so a mismatch never hides numbers */
-  function hourlyRowFor(r, w, s, iso) {
+  function hourlyRowFor(r, w, s, iso, cache) {
     var fid = norm(s && s.fingerId), nm = norm(w.name);
     if (!fid && !nm) return null;
-    var all = hourlyReports(), byId = null, byName = null, score = 0;
+    var all = cache || hourlyReports(), byId = null, byName = null, score = 0;
     Object.keys(all).forEach(function (k) {
       var rep = all[k];
       if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
@@ -1303,38 +1304,53 @@
     });
   }
 
-  /* fill the days that have no hours yet from the Hourly report: the hourly
-     numbers, that day's operation name, and the worker's target if it is empty */
+  /* keep the sheet in step with the Hourly report: fill days that have no hours,
+     refresh the per-day operation, and clear the days whose Hourly entry was
+     deleted. Anything typed in the sheet wins and is never touched again. */
   function seedMissing(r, w, s) {
     var nm = norm(w.name), fid = norm(s && s.fingerId);
-    if (!nm && !fid) return 0;
+    if (!nm && !fid) return { days: 0, ops: 0, cleared: 0 };
     if (!s.ops) s.ops = {};
     if (!s.opsAuto) s.opsAuto = {};
-    var n = daysInMonth(r.month), added = 0, ops = 0, hourlyTarget = 0;
+    if (!s.autoH) s.autoH = {};
+    var all = hourlyReports(), n = daysInMonth(r.month);
+    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0;
     for (var d = 1; d <= n; d++) {
-      var found = hourlyRowFor(r, w, s, dateOf(r.month, d));
-      if (!found) continue;
+      var found = hourlyRowFor(r, w, s, dateOf(r.month, d), all);
+      var auto = !!s.autoH[d];
+      if (!found) {
+        if (auto && s.hours[d]) { delete s.hours[d]; delete s.autoH[d]; cleared++; }
+        if (auto && s.opsAuto[d]) { delete s.ops[d]; delete s.opsAuto[d]; }
+        continue;
+      }
       if (!hourlyTarget && num(found.target)) hourlyTarget = num(found.target);
-      /* the operation name comes from the Hourly row too, and is refreshed on
-         every pull unless the sheet's own cell was typed by hand */
       var stage = String(found.stage || '').trim();
-      var mine = String((s.ops && s.ops[d]) || '').trim();
+      var mine = String(s.ops[d] || '').trim();
       if (stage && (!mine || s.opsAuto[d])) {
         if (mine !== stage) ops++;
         s.ops[d] = stage;
         s.opsAuto[d] = 1;
       }
-      if (s.hours[d] && s.hours[d].some(function (x) { return x !== '' && x != null; })) continue;
       var arr = SHEET_HOURS.map(function (h) {
         var v = found.v && found.v[h];
         return v == null || v === '' ? '' : numOf(v);
       });
-      if (!arr.some(function (x) { return x !== ''; })) continue;
-      s.hours[d] = arr;
-      added++;
+      var hasAny = arr.some(function (x) { return x !== ''; });
+      var mineHas = s.hours[d] && s.hours[d].some(function (x) { return x !== '' && x != null; });
+      if (auto || !mineHas) {
+        if (hasAny) {
+          if (JSON.stringify(s.hours[d] || []) !== JSON.stringify(arr)) days++;
+          s.hours[d] = arr;
+          s.autoH[d] = 1;
+        } else if (auto && s.hours[d]) {
+          delete s.hours[d];
+          delete s.autoH[d];
+          cleared++;
+        }
+      }
     }
     if (!num(w.target) && hourlyTarget) w.target = hourlyTarget * 9;
-    return { days: added, ops: ops };
+    return { days: days, ops: ops, cleared: cleared };
   }
 
   /* the worker's own hourly entries for this month, PG and line */
@@ -1440,9 +1456,9 @@
     var n = daysInMonth(r.month);
     /* a sheet that was created before the worker had a name never got its hours:
        pull them the first time this worker is shown with nothing in it */
-    if (!hasHours(s) && (String(w.name || '').trim() || String(s.fingerId || '').trim())) {
+    if (String(w.name || '').trim() || String(s.fingerId || '').trim()) {
       var pulled = seedMissing(r, w, s);
-      if (pulled.days || pulled.ops) { r.updated = Date.now(); saveStore(); }
+      if (pulled.days || pulled.ops || pulled.cleared) { r.updated = Date.now(); saveStore(); }
     }
 
     $('#sheetWho').innerHTML = r.workers.map(function (x, i) {
@@ -1932,6 +1948,7 @@
       if (!s.hours[d]) s.hours[d] = ['', '', '', '', '', '', '', '', ''];
       var v = digits(el.value).trim();
       s.hours[d][i] = v === '' ? '' : num(v);
+      if (s.autoH) delete s.autoH[d];
       r.updated = Date.now();
       saveStore();
       refreshSheetRow(d);
@@ -1947,6 +1964,7 @@
       var bits = [];
       if (got.days) bits.push('filled ' + got.days + ' ' + (got.days === 1 ? 'day' : 'days'));
       if (got.ops) bits.push('updated ' + got.ops + ' operation ' + (got.ops === 1 ? 'name' : 'names'));
+      if (got.cleared) bits.push('cleared ' + got.cleared + ' ' + (got.cleared === 1 ? 'day' : 'days') + ' deleted in Hourly');
       flash(bits.length
         ? 'From the Hourly report: ' + bits.join(', ')
         : 'Nothing new from the Hourly report for ' + (String(w.name || '').trim() || 'this worker') + ' in ' + monthLabel(r.month));
