@@ -1309,12 +1309,12 @@
      deleted. Anything typed in the sheet wins and is never touched again. */
   function seedMissing(r, w, s) {
     var nm = norm(w.name), fid = norm(s && s.fingerId);
-    if (!nm && !fid) return { days: 0, ops: 0, cleared: 0 };
+    if (!nm && !fid) return { days: 0, ops: 0, cleared: 0, target: false };
     if (!s.ops) s.ops = {};
     if (!s.opsAuto) s.opsAuto = {};
     if (!s.autoH) s.autoH = {};
     var all = hourlyReports(), n = daysInMonth(r.month);
-    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0;
+    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false;
     for (var d = 1; d <= n; d++) {
       var found = hourlyRowFor(r, w, s, dateOf(r.month, d), all);
       var auto = !!s.autoH[d];
@@ -1349,8 +1349,13 @@
         }
       }
     }
-    if (!num(w.target) && hourlyTarget) w.target = hourlyTarget * 9;
-    return { days: days, ops: ops, cleared: cleared };
+    if (hourlyTarget && (!num(w.target) || s.targetAuto)) {
+      var tgt = hourlyTarget * 9;
+      if (num(w.target) !== tgt) tgtChanged = true;
+      w.target = tgt;
+      s.targetAuto = 1;
+    }
+    return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged };
   }
 
   /* the worker's own hourly entries for this month, PG and line */
@@ -1469,7 +1474,7 @@
        pull them the first time this worker is shown with nothing in it */
     if (String(w.name || '').trim() || String(s.fingerId || '').trim()) {
       var pulled = seedMissing(r, w, s);
-      if (pulled.days || pulled.ops || pulled.cleared) { r.updated = Date.now(); saveStore(); }
+      if (pulled.days || pulled.ops || pulled.cleared || pulled.target) { r.updated = Date.now(); saveStore(); }
     }
 
     $('#sheetWho').innerHTML = r.workers.map(function (x, i) {
@@ -1904,7 +1909,7 @@
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
       if (f === 'name') w.name = e.target.value;
       else if (f === 'stage') w.stage = e.target.value;
-      else if (f === 'hourly') w.target = num(digits(e.target.value)) * 9;
+      else if (f === 'hourly') { w.target = num(digits(e.target.value)) * 9; s.targetAuto = 0; }
       else s[f] = e.target.value;
       r.updated = Date.now();
       saveStore();
@@ -1932,6 +1937,11 @@
       if (again) {
         again.focus();
         try { again.setSelectionRange(pos, pos); } catch (err) {}
+      }
+    });
+    $('#sheetFields').addEventListener('focusin', function (e) {
+      if (e.target && e.target.tagName === 'INPUT' && !e.target.readOnly) {
+        try { e.target.select(); } catch (err) {}
       }
     });
     /* a tap on a filled cell should replace the number, not append to it */
@@ -1978,6 +1988,7 @@
       if (got.days) bits.push('filled ' + got.days + ' ' + (got.days === 1 ? 'day' : 'days'));
       if (got.ops) bits.push('updated ' + got.ops + ' operation ' + (got.ops === 1 ? 'name' : 'names'));
       if (got.cleared) bits.push('cleared ' + got.cleared + ' ' + (got.cleared === 1 ? 'day' : 'days') + ' deleted in Hourly');
+      if (got.target) bits.push('target from Hourly');
       flash(bits.length
         ? 'From the Hourly report: ' + bits.join(', ')
         : 'Nothing new from the Hourly report for ' + (String(w.name || '').trim() || 'this worker') + ' in ' + monthLabel(r.month));
