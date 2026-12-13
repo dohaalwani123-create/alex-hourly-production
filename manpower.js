@@ -42,7 +42,7 @@
     return cache;
   }
   function save(o) {
-    try { localStorage.setItem(KEY, JSON.stringify(o)); cache = o; return true; }
+    try { localStorage.setItem(KEY, JSON.stringify(o)); o.bundled = false; cache = o; return true; }
     catch (e) { return false; }
   }
   function idOf(v) {
@@ -240,7 +240,7 @@
     String(text || '').split(/\r?\n/).forEach(function (line) {
       line = trim(line);
       if (!line) return;
-      rows.push(line.split(/\t|;|,|\|/));
+      rows.push(line.split(/\t|;|,|\||\s{2,}/));
     });
     return rowsToRecords(rows);
   }
