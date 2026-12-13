@@ -1318,7 +1318,7 @@
     if (!s.opsAuto) s.opsAuto = {};
     if (!s.autoH) s.autoH = {};
     var all = hourlyReports(), n = daysInMonth(r.month);
-    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstOp = '', firstName = '';
+    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '';
     for (var d = 1; d <= n; d++) {
       var found = hourlyRowFor(r, w, s, dateOf(r.month, d), all);
       var auto = !!s.autoH[d];
@@ -1331,14 +1331,20 @@
       if (!hourlyTarget && num(found.target)) hourlyTarget = num(found.target);
       if (!s.reportLine && String(found.__hall || '').trim()) s.reportLine = String(found.__hall).trim();
       if (!String(s.fingerId || '').trim() && String(found.wid || '').trim()) s.fingerId = String(found.wid).trim();
-      var stage = String(found.line || found.stage || '').trim();
-      if (!firstOp) firstOp = stage;
+      /* the day's operation is the operation name of that day's hourly row, and
+         nothing else: the stage is hers to fill and is never copied in here */
+      var opName = String(found.line || '').trim();
       if (!firstName && String(found.worker || '').trim()) firstName = String(found.worker).trim();
       var mine = String(s.ops[d] || '').trim();
-      if (stage && (!mine || s.opsAuto[d])) {
-        if (mine !== stage) ops++;
-        s.ops[d] = stage;
+      if (opName && (!mine || s.opsAuto[d])) {
+        if (mine !== opName) ops++;
+        s.ops[d] = opName;
         s.opsAuto[d] = 1;
+      } else if (!opName && s.opsAuto[d]) {
+        /* the operation was removed from that day's hourly row, so drop the copy */
+        delete s.ops[d];
+        delete s.opsAuto[d];
+        ops++;
       }
       var arr = SHEET_HOURS.map(function (h) {
         var v = found.v && found.v[h];
