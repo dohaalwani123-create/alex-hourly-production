@@ -9,15 +9,12 @@
   var DEFAULT_DEPT = 'IE';
   var STAGE_DB = 'alexStages_v1';
 
-  /* Shift shape lives here: the day starts at SHIFT_START_MIN, runs WORK_HOURS
-     working hours, and one hour is taken off at the chosen break window.
-     The clock labels record the start of each hour. */
-  var SHIFT_START_MIN = 8 * 60 + 30;
-  /* The shift the paper describes, shown under the break selector.
-     Doha's shift runs 7:30 - 5:30; the hourly columns still start at 8:30
-     until she decides whether a 7:30 column is added. */
-  var SHIFT_SPAN = '7:30 – 5:30';
-  var WORK_HOURS = 9;
+  /* Shift shape lives here: the day runs from SHIFT_START_MIN to SHIFT_END_MIN
+     and each cell is the output of the hour that ENDS at its label, so the cell
+     marked 8:30 holds 7:30 - 8:30. The chosen break takes one hour out of the
+     day; that hour gets no cell at all, not an empty one. */
+  var SHIFT_START_MIN = 7 * 60 + 30;
+  var SHIFT_END_MIN = 17 * 60 + 30;
   var BREAK_MIN = 60;
   var BREAKS = [
     { id: 'b1230', start: 12 * 60 + 30 },
@@ -28,8 +25,9 @@
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
-  /* an hour key is the clock hour the hour starts, e.g. 8:30 -> '8.30'.
-     Saved reports from earlier versions already use exactly this shape. */
+  /* an hour key is the clock time a cell's hour ends at, e.g. the 7:30 - 8:30
+     hour -> '8.30'. Saved reports from earlier versions already use this
+     shape for every cell that still exists. */
   function hourKey(min) {
     var h = Math.floor(min / 60) % 24, m = min % 60;
     return (((h + 11) % 12) + 1) + '.' + pad2(m);
@@ -53,12 +51,12 @@
   function windowFor(id) {
     var b = breakById(id) || BREAKS[0];
     if (WIN_CACHE[b.id]) return WIN_CACHE[b.id];
-    var hours = [], m = SHIFT_START_MIN, after = 0;
-    while (hours.length < WORK_HOURS) {
-      if (m === b.start) { m += BREAK_MIN; continue; }
-      hours.push(hourKey(m));
-      if (m < b.start) after++;
-      m += 60;
+    var hours = [], after = 0;
+    for (var m = SHIFT_START_MIN; m + 60 <= SHIFT_END_MIN; m += 60) {
+      var end = m + 60;
+      if (m >= b.start && m < b.start + BREAK_MIN) continue;   /* the break hour has no cell */
+      hours.push(hourKey(end));
+      if (end <= b.start) after++;
     }
     var w = {
       id: b.id,
@@ -68,7 +66,7 @@
       to: hourLabel(hourKey(b.start + BREAK_MIN)),
       label: hourLabel(hourKey(b.start)) + ' – ' + hourLabel(hourKey(b.start + BREAK_MIN)),
       startLabel: hourLabel(hourKey(SHIFT_START_MIN)),
-      endLabel: hourLabel(hours[hours.length - 1])
+      endLabel: hourLabel(hourKey(SHIFT_END_MIN))
     };
     WIN_CACHE[b.id] = w;
     return w;
@@ -457,7 +455,7 @@
     if (!target) return { text: 'No target', state: '', hint: 'Set a target per hour to see pace.' };
     if (actual >= target) return { text: 'Target met', state: 'good', hint: actual > target ? fmt(actual - target) + ' above target' : 'Day target reached' };
     var hs = winHours();
-    var elapsed = hs.filter(function (h) { return mins >= hourMin(h) + 60; }).length;
+    var elapsed = hs.filter(function (h) { return mins >= hourMin(h); }).length;
     var remaining = hs.length - elapsed;
     var short = target - actual;
     if (!remaining) return { text: fmt(short) + ' short', state: 'bad', hint: fmt(short) + ' below the day target at shift end' };
@@ -814,7 +812,7 @@
     var meta = $('#breakMeta');
     if (meta) {
       var ex = extraHours();
-      meta.textContent = WORK_HOURS + ' hours · ' + SHIFT_SPAN +
+      meta.textContent = w.hours.length + ' hours · ' + w.startLabel + ' – ' + w.endLabel +
         (ex.length ? ' · * Kept output at ' + ex.map(hourLabel).join(', ') + ' is included in totals' : '');
     }
   }
@@ -827,7 +825,7 @@
     save();
     renderAll();
     var ex = extraHours();
-    toast('Break ' + w.label + ' · ' + WORK_HOURS + ' hours' +
+    toast('Break ' + w.label + ' · ' + w.hours.length + ' hours' +
       (ex.length ? ' · kept ' + ex.map(hourLabel).join(', ') : ''), { duration: 3400 });
   }
 
