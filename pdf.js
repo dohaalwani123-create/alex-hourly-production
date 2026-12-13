@@ -152,9 +152,8 @@ window.PDFBuilder = (function () {
     /* column weights */
     var cols = [
       { k: 'line', head: 'Line', w: 6, align: 'left' },
-      { k: 'pg', head: '#PG', w: 5, align: 'center' },
-      { k: 'worker', head: 'Worker name', w: 19, align: 'left' },
-      { k: 'stage', head: 'Operation', w: 12, align: 'left' },
+      { k: 'worker', head: 'Worker name', w: 21, align: 'left' },
+      { k: 'stage', head: 'Operation', w: 14, align: 'left' },
       { k: 'target', head: 'Target / hour', w: 7, align: 'center' }
     ];
     snap.hours.forEach(function (h, i) {
@@ -238,7 +237,6 @@ window.PDFBuilder = (function () {
           var color = INK;
           var f = regular;
           if (c.k === 'line') text = '#' + r.no + (r.line ? ' ' + r.line : '');
-          else if (c.k === 'pg') text = r.pg || '';
           else if (c.k === 'stage') text = r.stage || '';
           else if (c.k === 'worker') text = r.worker || '';
           else if (c.k === 'target') text = r.target ? r.target.toLocaleString('en-US') : '';
@@ -251,7 +249,7 @@ window.PDFBuilder = (function () {
           if (!text) return;
           var size = 8.2, max = c.px - 8;
           var lines = [text];
-          if (c.k === 'worker' || c.k === 'stage' || c.k === 'line' || c.k === 'pg') {
+          if (c.k === 'worker' || c.k === 'stage' || c.k === 'line') {
             lines = [];
             var pending = '';
             text.trim().split(/\s+/).forEach(function (word) {
