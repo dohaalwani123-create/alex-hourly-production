@@ -445,7 +445,7 @@
       '<section class="card mpick">',
       '  <div class="mrow">',
       '    <label class="fld"><span>Month</span><input id="monMonth" type="month" autocomplete="off"></label>',
-      '    <label class="fld"><span>Report PG</span><input id="monPg" dir="auto" list="monPgList" placeholder="No PG" autocomplete="off"></label>',
+      '    <label class="fld"><span>Style</span><input id="monPg" dir="auto" list="monPgList" placeholder="No style" autocomplete="off"></label>',
       '  </div>',
       '  <div class="mrow one">',
       '    <label class="fld"><span>Line</span><input id="monLine" dir="auto" list="monLineList" placeholder="Line" autocomplete="off"></label>',
@@ -485,11 +485,11 @@
       '  <div class="mrow one"><label class="fld"><span>Worker</span><select id="sheetWho"></select></label>',
       '    <div class="swk-btns"><button type="button" class="btn" id="sheetAddWorker">+ Worker</button><button type="button" class="btn" id="sheetDelWorker">Remove</button></div>',
       '  </div>',
-      '  <div class="mrow one"><label class="fld"><span>Report PG</span><input id="sheetPg" dir="auto" list="sheetPgList" autocomplete="off" placeholder="No PG"></label></div>',
+      '  <div class="mrow one"><label class="fld"><span>Style</span><input id="sheetPg" dir="auto" list="sheetPgList" autocomplete="off" placeholder="No style"></label></div>',
       '  <datalist id="sheetPgList"></datalist>',
       '  <div class="mrow" id="sheetFields"></div>',
       '  <div class="mhint"><span>One page per worker in the PDF, the Excel and Print</span><span class="sub" id="sheetHint">the hourly numbers come from that worker&rsquo;s Hourly entries and stay editable</span></div>',
-      '  <div class="mrow one"><button type="button" class="btn" id="sheetDemoFill">New demo report (new PG)</button><button type="button" class="btn btn-ghost" id="sheetDemoClear">Clear demo data</button></div>',
+      '  <div class="mrow one"><button type="button" class="btn" id="sheetDemoFill">New demo report (new style)</button><button type="button" class="btn btn-ghost" id="sheetDemoClear">Clear demo data</button></div>',
       '</section>',
       '<section class="card mg">',
       '  <div class="mg-head"><h2 id="sheetSum">Worker sheet</h2><span class="sw">9 hours a day</span></div>',
@@ -1606,7 +1606,7 @@
     setTab('sheet');
     render();
     renderSheet();
-    flash('New demo report \u00b7 PG ' + pg + ' \u00b7 ' + line + ' \u00b7 ' +
+    flash('New demo report \u00b7 style ' + pg + ' \u00b7 ' + line + ' \u00b7 ' +
       workers.map(function (wk) { return wk.name + ' ' + wk.wid; }).join(' + '));
   }
 
@@ -1686,9 +1686,15 @@
     }).join('');
 
     /* a worker with an ID but no name yet takes the name from the manpower list */
-    if (!String(w.name || '').trim() && String(s.fingerId || '').trim() && window.Manpower && window.Manpower.name) {
-      var mpName0 = window.Manpower.name(s.fingerId);
-      if (mpName0) { w.name = mpName0; s.nameAuto = mpName0; r.updated = Date.now(); saveStore(); }
+    if (String(s.fingerId || '').trim() && window.Manpower && window.Manpower.info) {
+      var mp0 = window.Manpower.info(s.fingerId);
+      if (mp0) {
+        var changed0 = false;
+        if (mp0.name && !String(w.name || '').trim()) { w.name = mp0.name; s.nameAuto = mp0.name; changed0 = true; }
+        if (mp0.line && !String(s.reportLine || '').trim()) { s.reportLine = mp0.line; changed0 = true; }
+        if (mp0.stage && !String(w.stage || '').trim()) { w.stage = mp0.stage; s.stageAuto = mp0.stage; changed0 = true; }
+        if (changed0) { r.updated = Date.now(); saveStore(); }
+      }
     }
 
     var pgIn = $('#sheetPg');
@@ -2170,7 +2176,13 @@
         if (f === 'fingerId') {
           sheetIdNote(w, s);
           /* the ID alone can name the worker, from the imported manpower list */
-          var mpn = window.Manpower && window.Manpower.name ? window.Manpower.name(s.fingerId) : '';
+          var mpi = window.Manpower && window.Manpower.info ? window.Manpower.info(s.fingerId) : null;
+          var mpn = mpi ? mpi.name : '';
+          if (mpi && mpi.line && !String(s.reportLine || '').trim()) s.reportLine = mpi.line;
+          if (mpi && mpi.stage && (!String(w.stage || '').trim() || s.stageAuto === w.stage)) {
+            w.stage = mpi.stage;
+            s.stageAuto = mpi.stage;
+          }
           if (mpn && (!String(w.name || '').trim() || s.nameAuto === w.name)) {
             w.name = mpn;
             s.nameAuto = mpn;
@@ -2184,6 +2196,11 @@
             if (sum2) sum2.textContent = monthLabel(r.month) + ' \u00b7 ' + mpn + ' \u00b7 ' +
               sheetMonth(r, w, s, daysInMonth(r.month), sheetCur.w).days + ' days worked';
           }
+          /* show the line and the position the list gave us, without rebuilding the form */
+          var lnIn = document.querySelector('#sheetFields input[data-f="line"]');
+          if (lnIn) lnIn.value = String(s.reportLine || cur.line || '');
+          var stIn = document.querySelector('#sheetFields input[data-f="stage"]');
+          if (stIn) stIn.value = String(w.stage || '');
         }
         return;
       }
@@ -2250,11 +2267,11 @@
         : 'Nothing new from the Hourly report for ' + (String(w.name || '').trim() || 'this worker') + ' in ' + monthLabel(r.month));
     });
     $('#sheetDemoFill').addEventListener('click', function () {
-      if (!confirm('Create a new demo report: a new PG number, new workers and new finger IDs? Your real PGs are not touched.')) return;
+      if (!confirm('Create a new demo report: a new style number, new workers and new finger IDs? Your real styles are not touched.')) return;
       fillDemo();
     });
     $('#sheetDemoClear').addEventListener('click', function () {
-      if (!confirm('Delete every demo report (all the demo PGs)? Real records are not touched.')) return;
+      if (!confirm('Delete every demo report (all the demo styles)? Real records are not touched.')) return;
       clearDemo();
     });
     $('#sheetPrintBtn').addEventListener('click', doPrintSheet);
