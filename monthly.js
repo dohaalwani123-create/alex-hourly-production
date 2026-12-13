@@ -1358,15 +1358,26 @@
     seedMissing(r, w, s);
   }
 
-  function sheetDay(w, s, d, r, wi) {
-    var hours = s.hours[d] || [];
-    var vals = [], worked = 0, prod = 0;
-    for (var i = 0; i < 9; i++) {
-      var v = hours[i];
-      var n = v == null || v === '' ? null : num(v);
-      vals.push(n);
-      if (n != null) { worked++; prod += n; }
+  /* the nine hour slots, packed: the values she filled sit back to back with
+     no gap in the middle, so the break position never splits the run */
+  function sheetSlots(hours) {
+    var keys = [], vals = [];
+    for (var i = 0; i < SHEET_HOURS.length; i++) {
+      var v = hours ? hours[i] : null;
+      if (v == null || v === '') continue;
+      keys.push(i);
+      vals.push(v);
     }
+    return { keys: keys, vals: vals };
+  }
+
+  function sheetDay(w, s, d, r, wi) {
+    var packed = sheetSlots(s.hours[d]);
+    var vals = packed.vals.map(function (v) { return num(v); });
+    var worked = vals.length, prod = 0;
+    for (var i = 0; i < vals.length; i++) prod += vals[i];
+    while (vals.length < 9) vals.push(null);
+    vals = vals.slice(0, 9);
     var hourly = num(w.target) / 9;
     var tgt = worked ? hourly * worked : 0;
     /* a day total typed in the old monthly grid is kept and shown as a full day */
@@ -1377,7 +1388,7 @@
       }
     }
     var op = String((s.ops && s.ops[d]) || w.stage || '').trim();
-    return { vals: vals, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op };
+    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op };
   }
 
   function sheetMonth(r, w, s, n, wi) {
@@ -1947,7 +1958,9 @@
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
       if (!s.hours[d]) s.hours[d] = ['', '', '', '', '', '', '', '', ''];
       var v = digits(el.value).trim();
-      s.hours[d][i] = v === '' ? '' : num(v);
+      var shown = sheetDay(w, s, d, r, sheetCur.w);
+      var key = (shown.keys && i < shown.keys.length) ? shown.keys[i] : i;
+      s.hours[d][key] = v === '' ? '' : num(v);
       if (s.autoH) delete s.autoH[d];
       r.updated = Date.now();
       saveStore();
