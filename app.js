@@ -1473,14 +1473,14 @@
 
     /* fill the name, the line and the position from the manpower list, but only
        into fields she has not typed herself */
-    function fillFromManpower(i, row, mp) {
+    function fillFromManpower(i, row, mp, force) {
       /* the stage is hers to fill: never taken from the manpower list */
       [['worker', mp.name], ['wline', mp.line]].forEach(function (pr) {
         var field = pr[0], val = String(pr[1] || '').trim();
         if (!val) return;
         var els = $$('input[data-f="' + field + '"][data-i="' + i + '"]');
         var wasAuto = els.some(function (el2) { return el2.dataset.auto === '1'; });
-        if (String(row[field] || '').trim() && !wasAuto) return;
+        if (!force && String(row[field] || '').trim() && !wasAuto) return;
         row[field] = val;
         els.forEach(function (el2) { el2.value = val; el2.dataset.auto = '1'; });
         if (field === 'stage') {
@@ -1513,7 +1513,12 @@
         $$('input[data-f="' + f + '"][data-i="' + i + '"]').forEach(function (el2) { delete el2.dataset.auto; });
       } else if (f === 'wid') {
         var mp = window.Manpower && window.Manpower.info ? window.Manpower.info(v) : null;
-        if (mp) fillFromManpower(i, row, mp);
+        /* editing the ID on a row that already has a name re-reads the list at
+           once, so the name and line follow the new ID */
+        var prevWid = row.__lastWid == null ? '' : String(row.__lastWid);
+        var idChanged = String(v) !== prevWid;
+        row.__lastWid = String(v);
+        if (mp) fillFromManpower(i, row, mp, idChanged);
       }
       refresh();
       save();
