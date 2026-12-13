@@ -531,8 +531,7 @@
         var arr = r.v && r.v[h];
         var has = hasEntry(arr);
         var ex = isExtraHour(h);
-        return (j === brk ? '<span class="brk-slot"><i></i><b>' + esc(w.label) + ' break</b><i></i></span>' : '') +
-          '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
+        return '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
           '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
           '<span class="hr-b"></span></button>';
@@ -606,8 +605,7 @@
         var arr = r.v && r.v[h];
         var has = hasEntry(arr);
         var ex = isExtraHour(h);
-        return (j === brk ? '<span class="brk-slot"><i></i><b>' + esc(w.label) + ' break</b><i></i></span>' : '') +
-          '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '"' +
+        return '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '"' +
           (ex ? ' title="Kept from the other break window"' : '') + '>' +
           '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
@@ -648,7 +646,6 @@
     var cg = document.createElement('colgroup');
     var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-wid"><col class="c-target">';
     hs.forEach(function (h, i) {
-      if (i === brk) cols += '<col class="c-break">';
       cols += '<col class="c-hour' + (isExtraHour(h) ? ' c-extra' : '') + '">';
     });
     cols += '<col class="c-total"><col class="c-ach"><col class="c-x">';
@@ -657,7 +654,6 @@
 
     var head = '<tr><th class="c-line">Operation</th><th>Stage</th><th>Operator</th><th class="c-wid">ID</th><th>Target<br>/ hour</th>';
     hs.forEach(function (h, i) {
-      if (i === brk) head += '<th class="c-break" title="Break ' + esc(w.label) + '">Break</th>';
       head += '<th class="c-h' + (isExtraHour(h) ? ' c-extra' : '') + '">' + hourLabel(h) + (isExtraHour(h) ? '*' : '') + '</th>';
     });
     head += '<th>Total</th><th>Attain</th><th class="c-x"></th></tr>';
@@ -666,7 +662,6 @@
     var body = rep.rows.map(function (r, i) {
       var cells = '';
       hs.forEach(function (h, j) {
-        if (j === brk) cells += '<td class="c-break"></td>';
         var arr = r.v && r.v[h];
         var has = hasEntry(arr);
         cells += '<td class="c-num' + (isExtraHour(h) ? ' c-extra' : '') + '"><button type="button" class="hr" data-view="grid" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
@@ -691,7 +686,6 @@
 
     var foot = '<tr><th class="c-line">Total</th><td colspan="4"></td>';
     hs.forEach(function (h, j) {
-      if (j === brk) foot += '<td class="c-break"></td>';
       foot += '<td' + (isExtraHour(h) ? ' class="c-extra"' : '') + ' data-hsum="' + h + '">0</td>';
     });
     foot += '<td data-sum>0</td><td data-attain></td><td class="c-x"></td></tr>';
@@ -702,8 +696,7 @@
   function renderChart() {
     var brk = curWin().breakAfter;
     var html = viewHours().map(function (h, i) {
-      return (i === brk ? '<div class="col-brk" aria-hidden="true"></div>' : '') +
-        '<div class="col' + (isExtraHour(h) ? ' col-extra' : '') + '" data-h="' + h + '">' +
+      return '<div class="col' + (isExtraHour(h) ? ' col-extra' : '') + '" data-h="' + h + '">' +
           '<div class="col-bars"><span class="bar-t"></span><span class="bar-a"></span></div>' +
           '<span class="col-lbl">' + hourLabel(h) + '</span>' +
         '</div>';
