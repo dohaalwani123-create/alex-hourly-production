@@ -13,6 +13,10 @@
      working hours, and one hour is taken off at the chosen break window.
      The clock labels record the start of each hour. */
   var SHIFT_START_MIN = 8 * 60 + 30;
+  /* The shift the paper describes, shown under the break selector.
+     Doha's shift runs 7:30 - 5:30; the hourly columns still start at 8:30
+     until she decides whether a 7:30 column is added. */
+  var SHIFT_SPAN = '7:30 – 5:30';
   var WORK_HOURS = 9;
   var BREAK_MIN = 60;
   var BREAKS = [
@@ -64,7 +68,7 @@
       to: hourLabel(hourKey(b.start + BREAK_MIN)),
       label: hourLabel(hourKey(b.start)) + ' – ' + hourLabel(hourKey(b.start + BREAK_MIN)),
       startLabel: hourLabel(hourKey(SHIFT_START_MIN)),
-      endLabel: hourLabel(hourKey(hourMin(hours[hours.length - 1]) + 60))
+      endLabel: hourLabel(hours[hours.length - 1])
     };
     WIN_CACHE[b.id] = w;
     return w;
@@ -810,7 +814,7 @@
     var meta = $('#breakMeta');
     if (meta) {
       var ex = extraHours();
-      meta.textContent = WORK_HOURS + ' hours · ' + w.startLabel + ' – ' + w.endLabel +
+      meta.textContent = WORK_HOURS + ' hours · ' + SHIFT_SPAN +
         (ex.length ? ' · * Kept output at ' + ex.map(hourLabel).join(', ') + ' is included in totals' : '');
     }
   }
