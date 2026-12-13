@@ -1520,7 +1520,13 @@
     localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: month, pg: DEMO_PG, line: DEMO_LINE }));
     localStorage.setItem('alexCurrentReport_v1', JSON.stringify([dateOf(month, 1), DEMO_LINE, DEMO_PG]));
     localStorage.setItem('alexTab_v1', 'sheet');
-    location.reload();
+    /* show it now, without a reload: a reload restores whatever report was open
+       before, which is exactly what left her on the old PG */
+    sheetCur.w = 0;
+    setTab('sheet');
+    render();
+    renderSheet();
+    flash('Demo month ready in PG ' + DEMO_PG + ' \u00b7 line ' + DEMO_LINE + ' \u00b7 2 workers');
   }
 
   function clearDemo() {
@@ -1537,7 +1543,11 @@
       localStorage.setItem('alexMonthlySel_v1', JSON.stringify({ month: cur.month, pg: '', line: '' }));
     }
     localStorage.setItem('alexTab_v1', 'sheet');
-    location.reload();
+    sheetCur.w = 0;
+    setTab('sheet');
+    render();
+    renderSheet();
+    flash('Demo data cleared');
   }
 
   /* ---------------- sheet view ---------------- */
