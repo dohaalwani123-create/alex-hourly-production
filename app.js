@@ -622,6 +622,15 @@
       '</button>';
   }
 
+  /* the position and the grade come straight from the manpower list: they are
+     reference data, never typed here */
+  function subOf(row) {
+    return [String(row.pos || '').trim(), String(row.grade || '').trim()].filter(Boolean).join(' \u00b7 ');
+  }
+  function paintSub(i, row) {
+    $$('[data-sub="' + i + '"]').forEach(function (el) { el.textContent = subOf(row); });
+  }
+
   function renderCards() {
     $('#viewToggle').textContent = wantCompact() ? 'Cards' : 'Compact';
     if (wantCompact()) { renderCompact(); return; }
@@ -1488,15 +1497,6 @@
 
     /* fill the name, the line and the position from the manpower list, but only
        into fields she has not typed herself */
-    /* the position and the grade come straight from the manpower list: they are
-       reference data, never typed here */
-    function subOf(row) {
-      return [String(row.pos || '').trim(), String(row.grade || '').trim()].filter(Boolean).join(' \u00b7 ');
-    }
-    function paintSub(i, row) {
-      $$('[data-sub="' + i + '"]').forEach(function (el) { el.textContent = subOf(row); });
-    }
-
     function fillFromManpower(i, row, mp, force) {
       /* the stage is hers to fill: never taken from the manpower list */
       row.pos = String(mp.stage || '').trim();
