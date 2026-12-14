@@ -4,8 +4,9 @@
    itself. A newer file can be imported on the device, and that import then
    replaces the built-in list there.
 
-   Privacy: only four fields are ever read from a file - employee code, English
-   name, cost center (line) and location (hall). National ID, address, mobile,
+   Privacy: only five fields are ever read from a file - employee code, English
+   name, cost center (line), position and location (hall) - plus the pay grade,
+   which is kept on the device only and never written into the public list. National ID, address, mobile,
    dates, gender, pay grade, bank and insurance columns are never copied into
    storage, shown or exported. The file itself is never uploaded or saved
    anywhere: it is read in the page and thrown away.
@@ -65,11 +66,12 @@
     { key: 'id', test: /employee code|emp code|^code$|^id$|finger|بصمة|كود/ },
     { key: 'l', test: /cost cent(er|re)|^line$|^line no\.?$|^line number$/ },
     { key: 's', test: /position|job title|^title$|^job$|وظيفة/ },
+    { key: 'g', test: /pay\s*grade|^grade$|^grade\s*name$|^level$/ },
     { key: 'h', test: /^location$|^hall$|^site$/ }
   ];
 
   function mapHeader(row) {
-    var map = {}, order = ['n', 'id', 'l', 's', 'h'];
+    var map = {}, order = ['n', 'id', 'l', 's', 'g', 'h'];
     var seen = {};
     (row || []).forEach(function (cell, i) {
       var v = trim(cell).toLowerCase();
@@ -103,6 +105,7 @@
         if (!rec.n) continue;
         if (map.l != null) rec.l = trim(r[map.l]);
         if (map.s != null) rec.s = trim(r[map.s]);
+        if (map.g != null) rec.g = trim(r[map.g]);
         if (map.h != null) rec.h = trim(r[map.h]);
         if (seen[id]) continue;
         seen[id] = 1;
@@ -287,8 +290,8 @@
     var o = load(), k = idOf(id);
     var v = k ? o.ids[k] : null;
     if (!v) return null;
-    if (typeof v === 'string') return { name: v, line: '', stage: '', hall: '' };
-    return { name: v.n || '', line: v.l || '', stage: v.s || '', hall: v.h || '' };
+    if (typeof v === 'string') return { name: v, line: '', stage: '', hall: '', grade: '' };
+    return { name: v.n || '', line: v.l || '', stage: v.s || '', hall: v.h || '', grade: v.g || '' };
   }
   function name(id) { var i = info(id); return i ? i.name : ''; }
 
