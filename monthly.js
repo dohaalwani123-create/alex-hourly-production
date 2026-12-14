@@ -493,7 +493,7 @@
       '<section class="card mg">',
       '  <div class="mg-head"><h2 id="sheetSum">Worker sheet</h2><span class="sw">9 hours a day</span></div>',
       '  <div class="sh-wrap"><table class="shtab"><thead id="sheetHead"></thead><tbody id="sheetBody"></tbody><tfoot id="sheetFoot"></tfoot></table></div>',
-      '  <div class="ghint">Grey rows are Fridays. Tap any hour to change it &middot; target = hour target &times; hours worked &middot; efficiency = production &divide; target</div>',
+      '  <div class="ghint">Grey rows are Fridays. Tap any hour to change it &middot; target = hour target &times; hours worked &middot; efficiency = production &divide; target. The bottom row adds up the days: its efficiency is the month&rsquo;s production &divide; the month&rsquo;s target, not an average of the day percentages.</div>',
       '</section>',
       '<div class="mbar"><div class="mbar-in">',
       '  <button class="btn" id="sheetPullBtn">Pull from Hourly</button>',
@@ -1412,11 +1412,13 @@
     vals = vals.slice(0, 9);
     var hourly = num(w.target) / 9;
     var tgt = worked ? hourly * worked : 0;
-    /* a day total typed in the old monthly grid is kept and shown as a full day */
+    /* a day total typed in the old monthly grid is kept and shown as a full day,
+       in the last hour cell so the row's cells always add up to its production */
     if (!worked) {
       var keep = typed(r, d, wi);
       if (keep != null && keep !== 0) {
         prod = keep; worked = 9; tgt = hourly * 9;
+        vals = [null, null, null, null, null, null, null, null, keep];
       }
     }
     /* each day shows its own operation from that day's hourly row, never one
