@@ -1514,14 +1514,23 @@
     return (parseInt(p[1], 10)) + '/' + d + '/' + p[0];
   }
 
-  /* the hour target the header shows: the first real target in the month, taken
-     from the Hourly rows the days were pulled from */
-  function hourTargetOf(w, s, n) {
+  /* the hour target the header shows, taken from the Hourly rows of the days that
+     were worked. When the days carry different targets it lists them, so the
+     header never claims one number the days do not use. */
+  function hourTargetLabel(w, s, n) {
+    var seen = [];
     for (var d = 1; d <= (n || 31); d++) {
       var t = (s && s.tgtOf && s.tgtOf[d] != null) ? String(s.tgtOf[d]).trim() : '';
-      if (t !== '' && num(t)) return num(t);
+      if (t === '' || !num(t)) continue;
+      var hrs = (s && s.hours && s.hours[d]) || [];
+      if (!hrs.some(function (x) { return x !== '' && x != null; })) continue;
+      if (seen.indexOf(num(t)) === -1) seen.push(num(t));
     }
-    return num(s && s.tgtHour) || num(w && w.target) / 9;
+    if (!seen.length) {
+      var fallback = num(s && s.tgtHour) || num(w && w.target) / 9;
+      return fallback ? fmt(fallback) : '';
+    }
+    return seen.map(fmt).join(' / ');
   }
 
   /* every style this worker worked in the month, in day order */
@@ -1763,7 +1772,7 @@
       '<td><i>WORKER NAME</i><b dir="auto">' + esc(String(w.name || '').trim()) + '</b></td>' +
       '<td><i>FINGER ID</i><b dir="auto">' + esc(s.fingerId || '') + '</b></td>' +
       '<td><i>LINE</i><b dir="auto">' + esc(s.reportLine || cur.line || '') + '</b></td>' +
-      '<td><i>HOUR TARGET</i><b>' + (hourTargetOf(w, s, n) ? fmt(hourTargetOf(w, s, n)) : '') + '</b></td>' +
+      '<td><i>HOUR TARGET</i><b>' + esc(hourTargetLabel(w, s, n)) + '</b></td>' +
       '</tr><tr>' +
       '<td colspan="2"><i>POSITION</i><b dir="auto">' + esc(s.position || '') + '</b></td>' +
       '<td colspan="2"><i>GRADE</i><b dir="auto">' + esc(s.grade || '') + '</b></td>' +
@@ -1838,7 +1847,7 @@
       /* meta block: 4 boxes x 2 rows */
       var items = [
         ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', cur.line || ''],
-        ['HOUR TARGET', hourTargetOf(w, s, n) ? fmt(hourTargetOf(w, s, n)) : ''],
+        ['HOUR TARGET', hourTargetLabel(w, s, n)],
         ['POSITION', s.position || ''], ['GRADE', s.grade || ''], ['STYLES', stylesOf(s, n).join(', ')]
       ];
       var cw = (avail - 190) / 4;
@@ -1940,7 +1949,7 @@
       var s = sheetOf(r, w);
       rows.push(['ALEX APPARELS', 'Monthly worker sheet', monthLabel(r.month)]);
       rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', s.reportLine || cur.line || '']);
-      rows.push(['POSITION', s.position || '', 'GRADE', s.grade || '', 'HOUR TARGET', hourTargetOf(w, s, n) ? Math.round(hourTargetOf(w, s, n) * 100) / 100 : '']);
+      rows.push(['POSITION', s.position || '', 'GRADE', s.grade || '', 'HOUR TARGET', hourTargetLabel(w, s, n)]);
       rows.push(['STYLES', stylesOf(s, n).join(', ')]);
       rows.push(head);
       for (var d = 1; d <= n; d++) {
