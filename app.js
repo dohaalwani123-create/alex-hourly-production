@@ -627,7 +627,7 @@
   /* the position and the grade come straight from the manpower list: they are
      reference data, never typed here */
   function subOf(row) {
-    return [String(row.pos || '').trim(), String(row.grade || '').trim()].filter(Boolean).join(' \u00b7 ');
+    return String(row.pos || '').trim();
   }
   function paintSub(i, row) {
     $$('[data-sub="' + i + '"]').forEach(function (el) { el.textContent = subOf(row); });
@@ -688,7 +688,7 @@
     var old = table.querySelector('colgroup');
     if (old) table.removeChild(old);
     var cg = document.createElement('colgroup');
-    var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-wid"><col class="c-wln"><col class="c-target">';
+    var cols = '<col class="c-line"><col class="c-stage"><col class="c-oper"><col class="c-wid"><col class="c-wln"><col class="c-grade"><col class="c-target">';
     hs.forEach(function (h, i) {
       cols += '<col class="c-hour' + (isExtraHour(h) ? ' c-extra' : '') + '">';
     });
@@ -696,7 +696,7 @@
     cg.innerHTML = cols;
     table.insertBefore(cg, table.firstChild);
 
-    var head = '<tr><th class="c-line">Operation</th><th>Stage</th><th>Operator</th><th class="c-wid">ID</th><th class="c-wln">Line</th><th>Target<br>/ hour</th>';
+    var head = '<tr><th class="c-line">Operation</th><th>Stage</th><th>Operator</th><th class="c-wid">ID</th><th class="c-wln">Line</th><th class="c-grade">Grade</th><th>Target<br>/ hour</th>';
     hs.forEach(function (h, i) {
       head += '<th class="c-h' + (isExtraHour(h) ? ' c-extra' : '') + '">' + hourLabel(h) + (isExtraHour(h) ? '*' : '') + '</th>';
     });
@@ -719,6 +719,7 @@
         '<td><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="—" aria-label="Operator" value="' + esc(r.worker) + '"><i class="op-sub" data-sub="' + i + '">' + esc(subOf(r)) + '</i></td>' +
         '<td class="c-wid-td"><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="—" aria-label="Worker ID" value="' + esc(r.wid) + '"></td>' +
         '<td class="c-wln-td"><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="—" aria-label="Worker line" value="' + esc(r.wline || '') + '"></td>' +
+        '<td class="c-grade-td"><input data-i="' + i + '" data-f="grade" dir="auto" readonly placeholder="—" aria-label="Grade" value="' + esc(r.grade || '') + '"></td>' +
         '<td><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="—" aria-label="Target per hour" value="' + esc(r.target) + '"></td>' +
         cells +
         '<td class="c-t" data-rowtotal>' + fmt(rowTotal(r)) + '</td>' +
@@ -729,7 +730,7 @@
     }).join('');
     $('#gridBody').innerHTML = body;
 
-    var foot = '<tr><th class="c-line">Total</th><td colspan="4"></td>';
+    var foot = '<tr><th class="c-line">Total</th><td colspan="5"></td>';
     hs.forEach(function (h, j) {
       foot += '<td' + (isExtraHour(h) ? ' class="c-extra"' : '') + ' data-hsum="' + h + '">0</td>';
     });
