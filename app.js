@@ -576,7 +576,7 @@
         '<div class="lc-detail"' + (open ? '' : ' hidden') + '>' +
           '<div class="lc-name">' +
             '<input class="f-line" data-i="' + i + '" data-f="line" dir="auto" placeholder="Operation" aria-label="Operation name" value="' + esc(r.line) + '">' +
-            '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
+            '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"><i class="op-sub" data-sub="' + i + '">' + esc(subOf(r)) + '</i></label>' +
             '<label class="fld fld-wid"><span>ID</span><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="Finger ID" aria-label="Worker ID" value="' + esc(r.wid) + '"></label>' +
             '<label class="fld"><span>Line</span><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="Line" aria-label="Worker line" value="' + esc(r.wline || '') + '"></label>' +
           '</div>' +
@@ -701,7 +701,7 @@
       return '<tr data-i="' + i + '">' +
         '<td class="c-line op-grid"><span class="op-no">' + (i + 1) + '</span><input data-i="' + i + '" data-f="line" dir="auto" placeholder="—" aria-label="Operation name" value="' + esc(r.line) + '"></td>' +
         '<td class="c-stage-td">' + stageBtn(r, i, true) + '</td>' +
-        '<td><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="—" aria-label="Operator" value="' + esc(r.worker) + '"></td>' +
+        '<td><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="—" aria-label="Operator" value="' + esc(r.worker) + '"><i class="op-sub" data-sub="' + i + '">' + esc(subOf(r)) + '</i></td>' +
         '<td class="c-wid-td"><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="—" aria-label="Worker ID" value="' + esc(r.wid) + '"></td>' +
         '<td class="c-wln-td"><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="—" aria-label="Worker line" value="' + esc(r.wline || '') + '"></td>' +
         '<td><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="—" aria-label="Target per hour" value="' + esc(r.target) + '"></td>' +
@@ -1473,8 +1473,20 @@
 
     /* fill the name, the line and the position from the manpower list, but only
        into fields she has not typed herself */
+    /* the position and the grade come straight from the manpower list: they are
+       reference data, never typed here */
+    function subOf(row) {
+      return [String(row.pos || '').trim(), String(row.grade || '').trim()].filter(Boolean).join(' \u00b7 ');
+    }
+    function paintSub(i, row) {
+      $$('[data-sub="' + i + '"]').forEach(function (el) { el.textContent = subOf(row); });
+    }
+
     function fillFromManpower(i, row, mp, force) {
       /* the stage is hers to fill: never taken from the manpower list */
+      row.pos = String(mp.stage || '').trim();
+      row.grade = String(mp.grade || '').trim();
+      paintSub(i, row);
       [['worker', mp.name], ['wline', mp.line]].forEach(function (pr) {
         var field = pr[0], val = String(pr[1] || '').trim();
         if (!val) return;
