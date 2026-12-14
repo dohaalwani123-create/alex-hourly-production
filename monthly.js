@@ -1746,7 +1746,10 @@
         var by = top - 24 - row * 15;
         page.drawRectangle({ x: bx, y: by, width: cw, height: 15, borderColor: LINE, borderWidth: 0.6 });
         T.draw(page, it[0], { x: bx + 3, y: by + 8.6, size: 4.6, font: bold, color: MUTED });
-        T.draw(page, it[1] || '', { x: bx + 3, y: by + 2.4, size: 7, font: bold, color: INK, maxW: cw - 6 });
+        /* a long worker name shrinks to fit its box instead of being cut off */
+        var vtext = String(it[1] || ''), vmax = cw - 6, vsize = 7;
+        while (vsize > 4.4 && T.measure(vtext, bold, vsize) > vmax) vsize -= 0.2;
+        T.draw(page, vtext, { x: bx + 3, y: by + 2.4, size: Math.max(4.4, vsize), font: bold, color: INK, maxW: vmax });
       });
 
       /* table */
