@@ -5,8 +5,8 @@
    replaces the built-in list there.
 
    Privacy: only five fields are ever read from a file - employee code, English
-   name, cost center (line), position and location (hall) - plus the pay grade,
-   which is kept on the device only and never written into the public list. National ID, address, mobile,
+   name, cost center (line), position and pay grade - plus the location (hall).
+   Nothing else from the HR file is copied, stored, shown or exported. National ID, address, mobile,
    dates, gender, pay grade, bank and insurance columns are never copied into
    storage, shown or exported. The file itself is never uploaded or saved
    anywhere: it is read in the page and thrown away.
