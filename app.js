@@ -651,7 +651,7 @@
         '</div>' +
         '<div class="line-fields">' +
           '<div class="fld fld-stage"><span>Stage</span>' + stageBtn(r, i, false) + '</div>' +
-          '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
+          '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"><i class="op-sub" data-sub="' + i + '">' + esc(subOf(r)) + '</i></label>' +
           '<label class="fld fld-wid"><span>ID</span><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="Finger ID" aria-label="Worker ID" value="' + esc(r.wid) + '"></label>' +
           '<label class="fld"><span>Line</span><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="Line" aria-label="Worker line" value="' + esc(r.wline || '') + '"></label>' +
           '<label class="fld"><span>Target / h</span><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="0" value="' + esc(r.target) + '"></label>' +
