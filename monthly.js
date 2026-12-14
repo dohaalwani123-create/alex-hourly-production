@@ -1330,9 +1330,11 @@
       if (!hourlyTarget && num(found.target)) hourlyTarget = num(found.target);
       if (!s.reportLine && String(found.__hall || '').trim()) s.reportLine = String(found.__hall).trim();
       if (!String(s.fingerId || '').trim() && String(found.wid || '').trim()) s.fingerId = String(found.wid).trim();
-      /* the day's operation is the operation name of that day's hourly row, and
-         nothing else: the stage is hers to fill and is never copied in here */
-      var opName = String(found.line || '').trim();
+      /* the day's operation is what that day's hourly row carries: the operation
+         written on the row, or the stage she picked for it - in this app the
+         stage is the operation (Plain sewing, Sleeves, Packing...). The sheet's
+         own stage field is never written from here. */
+      var opName = String(found.line || found.stage || '').trim();
       if (!firstName && String(found.worker || '').trim()) firstName = String(found.worker).trim();
       var mine = String(s.ops[d] || '').trim();
       if (opName && (!mine || s.opsAuto[d])) {
