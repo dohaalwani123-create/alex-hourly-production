@@ -1474,7 +1474,8 @@
     var ft = document.querySelector('#sheetFoot tr');
     if (ft) {
       var c = ft.querySelectorAll('td'), k = c.length - 4;
-      c[0].textContent = 'Total \u00b7 ' + T.days + ' days';
+      if (c[0]) c[0].textContent = 'TOTAL';
+      if (c[1]) c[1].textContent = T.days + ' days';
       c[k].textContent = T.tgt ? fmt(T.tgt) : '';
       c[k + 1].textContent = T.prod ? fmt(T.prod) : '';
       c[k + 2].textContent = T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '';
@@ -1638,7 +1639,11 @@
     $('#sheetBody').innerHTML = body;
 
     var T = sheetMonth(r, w, s, n, sheetCur.w);
-    $('#sheetFoot').innerHTML = '<tr class="sh-tot"><td colspan="3">Total \u00b7 ' + T.days + ' days</td><td colspan="9"></td>' +
+    /* one cell per column, exactly like the day rows, so each total sits under
+       its own header on the phone layout and the wide table alike */
+    $('#sheetFoot').innerHTML = '<tr class="sh-tot">' +
+      '<td class="sh-date">TOTAL</td><td class="sh-op">' + T.days + ' days</td><td class="sh-ht"></td>' +
+      SHEET_HEAD.map(function () { return '<td class="sh-h"></td>'; }).join('') +
       '<td class="sh-n">' + (T.tgt ? fmt(T.tgt) : '') + '</td><td class="sh-n">' + (T.prod ? fmt(T.prod) : '') + '</td>' +
       '<td class="sh-n ' + (T.diff >= 0 ? 'pos' : 'neg') + '">' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
       '<td class="sh-n ' + (T.eff == null ? '' : effState(T.eff)) + '">' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td></tr>';
@@ -1677,7 +1682,8 @@
         '<td>' + (x.eff == null ? '' : Math.round(x.eff) + '%') + '</td><td></td><td></td></tr>';
     }
     var T = sheetMonth(r, w, s, n, idx);
-    html += '</tbody><tfoot><tr><td colspan="3">TOTAL \u00b7 ' + T.days + ' days</td><td colspan="9"></td>' +
+    html += '</tbody><tfoot><tr class="sh-tot"><td>TOTAL</td><td>' + T.days + ' days</td><td></td>' +
+      SHEET_HEAD.map(function () { return '<td></td>'; }).join('') +
       '<td>' + (T.tgt ? fmt(T.tgt) : '') + '</td><td>' + (T.prod ? fmt(T.prod) : '') + '</td>' +
       '<td>' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
       '<td>' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td><td></td><td></td></tr></tfoot></table>' +
