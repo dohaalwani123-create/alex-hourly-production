@@ -1359,6 +1359,7 @@
     if (!s.ops) s.ops = {};
     if (!s.opsAuto) s.opsAuto = {};
     if (!s.autoH) s.autoH = {};
+    if (!s.tgtOf) s.tgtOf = {};
     var all = hourlyReports(), n = daysInMonth(r.month);
     var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '';
     for (var d = 1; d <= n; d++) {
@@ -1367,9 +1368,12 @@
       if (!found) {
         if (auto && s.hours[d]) { delete s.hours[d]; delete s.autoH[d]; cleared++; }
         if (auto && s.opsAuto[d]) { delete s.ops[d]; delete s.opsAuto[d]; }
+        if (s.tgtOf[d] != null) delete s.tgtOf[d];
         continue;
       }
       matched = true;
+      /* the day's own target per hour, straight from that day's hourly row */
+      s.tgtOf[d] = String(found.target == null ? '' : found.target).trim();
       if (!hourlyTarget && num(found.target)) hourlyTarget = num(found.target);
       if (!s.reportLine && String(found.__hall || '').trim()) s.reportLine = String(found.__hall).trim();
       if (!String(s.fingerId || '').trim() && String(found.wid || '').trim()) s.fingerId = String(found.wid).trim();
@@ -1420,12 +1424,15 @@
     }
     /* the hour target follows the Hourly report until she types one in the sheet,
        including when the Hourly target is 0 */
-    if (matched && !s.targetTyped) {
+    /* the worker's month target mirrors the Hourly target. Nothing on the sheet
+       sets it any more: the Hourly tab is the only place a target comes from. */
+    if (matched && !s.targetTyped && !w.targetManual) {
       var tgt = hourlyTarget * 9;
       if (num(w.target) !== tgt) tgtChanged = true;
       w.target = tgt;
       s.targetAuto = 1;
     }
+    if (matched) s.tgtHour = hourlyTarget;
     if (matched && !String(w.name || '').trim() && firstName) w.name = firstName;
     return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged };
   }
@@ -1455,7 +1462,12 @@
     for (var i = 0; i < vals.length; i++) prod += vals[i];
     while (vals.length < 9) vals.push(null);
     vals = vals.slice(0, 9);
-    var hourly = num(w.target) / 9;
+    /* target per hour for this day: the day's own hourly target when that row
+       carries one, otherwise the last target the worker had that month */
+    var dayTgt = (s && s.tgtOf && s.tgtOf[d] != null) ? String(s.tgtOf[d]).trim() : '';
+    var hourly = dayTgt !== ''
+      ? num(dayTgt)
+      : (num(s && s.tgtHour) || num(w.target) / 9);
     var tgt = worked ? hourly * worked : 0;
     /* a day total typed in the old monthly grid is kept and shown as a full day,
        in the last hour cell so the row's cells always add up to its production */
@@ -1492,6 +1504,16 @@
   function dateShort(r, d) {
     var p = String(r.month || '').split('-');
     return (parseInt(p[1], 10)) + '/' + d + '/' + p[0];
+  }
+
+  /* the hour target the header shows: the first real target in the month, taken
+     from the Hourly rows the days were pulled from */
+  function hourTargetOf(w, s, n) {
+    for (var d = 1; d <= (n || 31); d++) {
+      var t = (s && s.tgtOf && s.tgtOf[d] != null) ? String(s.tgtOf[d]).trim() : '';
+      if (t !== '' && num(t)) return num(t);
+    }
+    return num(s && s.tgtHour) || num(w && w.target) / 9;
   }
 
   /* every style this worker worked in the month, in day order */
@@ -1672,7 +1694,6 @@
       ['Position', s.position || '', 'position'],
       ['Grade', s.grade || '', 'grade'],
       ['Styles', stylesOf(s, daysInMonth(r.month)).join(', '), 'styles'],
-      ['Hour target', num(w.target) ? String(Math.round(num(w.target) / 9 * 100) / 100) : '', 'hourly'],
       ['Month', monthLabel(r.month), 'month']
     ].map(function (f) {
       return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' || f[2] === 'line' || f[2] === 'position' || f[2] === 'grade' || f[2] === 'styles' ? ' readonly' : '') + ' dir="auto"></label>';
@@ -1734,7 +1755,7 @@
       '<td><i>WORKER NAME</i><b dir="auto">' + esc(String(w.name || '').trim()) + '</b></td>' +
       '<td><i>FINGER ID</i><b dir="auto">' + esc(s.fingerId || '') + '</b></td>' +
       '<td><i>LINE</i><b dir="auto">' + esc(s.reportLine || cur.line || '') + '</b></td>' +
-      '<td><i>HOUR TARGET</i><b>' + (num(w.target) ? fmt(num(w.target) / 9) : '') + '</b></td>' +
+      '<td><i>HOUR TARGET</i><b>' + (hourTargetOf(w, s, n) ? fmt(hourTargetOf(w, s, n)) : '') + '</b></td>' +
       '</tr><tr>' +
       '<td colspan="2"><i>POSITION</i><b dir="auto">' + esc(s.position || '') + '</b></td>' +
       '<td colspan="2"><i>GRADE</i><b dir="auto">' + esc(s.grade || '') + '</b></td>' +
@@ -1809,7 +1830,7 @@
       /* meta block: 4 boxes x 2 rows */
       var items = [
         ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', cur.line || ''],
-        ['HOUR TARGET', num(w.target) ? fmt(num(w.target) / 9) : ''],
+        ['HOUR TARGET', hourTargetOf(w, s, n) ? fmt(hourTargetOf(w, s, n)) : ''],
         ['POSITION', s.position || ''], ['GRADE', s.grade || ''], ['STYLES', stylesOf(s, n).join(', ')]
       ];
       var cw = (avail - 190) / 4;
@@ -1911,7 +1932,7 @@
       var s = sheetOf(r, w);
       rows.push(['ALEX APPARELS', 'Monthly worker sheet', monthLabel(r.month)]);
       rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', s.reportLine || cur.line || '']);
-      rows.push(['POSITION', s.position || '', 'GRADE', s.grade || '', 'HOUR TARGET', num(w.target) ? Math.round(num(w.target) / 9 * 100) / 100 : '']);
+      rows.push(['POSITION', s.position || '', 'GRADE', s.grade || '', 'HOUR TARGET', hourTargetOf(w, s, n) ? Math.round(hourTargetOf(w, s, n) * 100) / 100 : '']);
       rows.push(['STYLES', stylesOf(s, n).join(', ')]);
       rows.push(head);
       for (var d = 1; d <= n; d++) {
@@ -2034,7 +2055,7 @@
         if (w) { w.name = el.value; r.updated = Date.now(); saveStore(); }
       } else if (el.classList.contains('mtgi')) {
         var w2 = r.workers[+el.getAttribute('data-w')];
-        if (w2) { w2.target = num(digits(el.value)); r.updated = Date.now(); saveStore(); }
+        if (w2) { w2.target = num(digits(el.value)); w2.targetManual = 1; r.updated = Date.now(); saveStore(); }
       }
     });
     $('#monThead').addEventListener('change', function (e) {
