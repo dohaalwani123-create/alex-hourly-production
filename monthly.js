@@ -1287,12 +1287,17 @@
   function hourlyRowsFor(r, w, s, iso, cache) {
     var fid = norm(s && s.fingerId), nm = norm(w.name);
     if (!fid && !nm) return [];
-    var all = cache || hourlyReports(), byId = [], byName = [], best = 0;
+    var all = cache || hourlyReports(), byId = [], byName = [], best = 0, seen = {};
     Object.keys(all).forEach(function (k) {
       var rep = all[k];
       if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
       (rep.rows || []).forEach(function (row) {
         var rid = norm(row.wid);
+        /* the same row can sit in two reports of one day (the app keeps a copy
+           when the hall or the style is edited): count it once */
+        var sig = JSON.stringify([rid, norm(row.worker), norm(row.line), norm(row.stage), String(row.target || ''), row.v || {}]);
+        if (seen[sig]) return;
+        seen[sig] = 1;
         /* a worker ID on both sides always decides, so two workers with the
            same name can never take each other's numbers */
         if (fid && rid) {
