@@ -1281,10 +1281,13 @@
 
   /* this worker's row in the Hourly report of one day: same line and PG first,
      otherwise the same worker name on any line/PG so a mismatch never hides numbers */
-  function hourlyRowFor(r, w, s, iso, cache) {
+  /* every hourly row this worker has on one day. A worker can work more than one
+     style on the same day (the line switches style mid-day), so the day's numbers
+     are the sum of all of them and the operations/styles are all listed. */
+  function hourlyRowsFor(r, w, s, iso, cache) {
     var fid = norm(s && s.fingerId), nm = norm(w.name);
-    if (!fid && !nm) return null;
-    var all = cache || hourlyReports(), byId = null, byName = null, score = 0;
+    if (!fid && !nm) return [];
+    var all = cache || hourlyReports(), byId = [], byName = [], best = 0;
     Object.keys(all).forEach(function (k) {
       var rep = all[k];
       if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
@@ -1292,13 +1295,52 @@
         var rid = norm(row.wid);
         /* a worker ID on both sides always decides, so two workers with the
            same name can never take each other's numbers */
-        if (fid && rid) { if (rid === fid) { byId = row; byId.__hall = rep.hall; byId.__pg = rep.pg; } return; }
+        if (fid && rid) {
+          if (rid === fid) { var c1 = Object.assign({}, row); c1.__hall = rep.hall; c1.__pg = rep.pg; byId.push(c1); }
+          return;
+        }
         if (!nm || norm(row.worker) !== nm) return;
         var sc = (norm(rep.pg) === norm(r.pg) && norm(rep.hall) === norm(r.line)) ? 2 : 1;
-        if (!byName || sc > score) { byName = row; score = sc; byName.__hall = rep.hall; byName.__pg = rep.pg; }
+        var c2 = Object.assign({}, row); c2.__hall = rep.hall; c2.__pg = rep.pg; c2.__sc = sc;
+        if (sc > best) { best = sc; byName = [c2]; }
+        else if (sc === best) byName.push(c2);
       });
     });
-    return byId || byName;
+    return byId.length ? byId : byName;
+  }
+
+  /* one day, all styles merged: hours added up, operations and styles listed */
+  function mergeHourlyRows(rows) {
+    if (!rows || !rows.length) return null;
+    if (rows.length === 1) return rows[0];
+    var out = { v: {}, line: '', stage: '', worker: '', wid: '', target: '', __hall: '', __pg: '' };
+    var ops = [], stages = [], halls = [], pgs = [], tgt = 0, name = '', wid = '';
+    rows.forEach(function (row) {
+      Object.keys(row.v || {}).forEach(function (h) {
+        var add = numOf(row.v[h]);
+        if (!add) return;
+        out.v[h] = num(out.v[h] || 0) + add;
+      });
+      var op = String(row.line || '').trim();
+      if (op && ops.indexOf(op) === -1) ops.push(op);
+      var st = String(row.stage || '').trim();
+      if (st && stages.indexOf(st) === -1) stages.push(st);
+      var hl = String(row.__hall || '').trim();
+      if (hl && halls.indexOf(hl) === -1) halls.push(hl);
+      var pg = String(row.__pg || '').trim();
+      if (pg && pgs.indexOf(pg) === -1) pgs.push(pg);
+      if (!tgt && num(row.target)) tgt = num(row.target);
+      if (!name && String(row.worker || '').trim()) name = String(row.worker).trim();
+      if (!wid && String(row.wid || '').trim()) wid = String(row.wid).trim();
+    });
+    out.line = ops.join(' / ');
+    out.stage = stages.join(' / ');
+    out.__hall = halls.join(' / ');
+    out.__pg = pgs.join(', ');
+    out.target = tgt;
+    out.worker = name;
+    out.wid = wid;
+    return out;
   }
 
   function hasHours(s) {
@@ -1320,7 +1362,7 @@
     var all = hourlyReports(), n = daysInMonth(r.month);
     var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '';
     for (var d = 1; d <= n; d++) {
-      var found = hourlyRowFor(r, w, s, dateOf(r.month, d), all);
+      var found = mergeHourlyRows(hourlyRowsFor(r, w, s, dateOf(r.month, d), all));
       var auto = !!s.autoH[d];
       if (!found) {
         if (auto && s.hours[d]) { delete s.hours[d]; delete s.autoH[d]; cleared++; }
@@ -1450,6 +1492,18 @@
   function dateShort(r, d) {
     var p = String(r.month || '').split('-');
     return (parseInt(p[1], 10)) + '/' + d + '/' + p[0];
+  }
+
+  /* every style this worker worked in the month, in day order */
+  function stylesOf(s, n) {
+    var out = [];
+    for (var d = 1; d <= (n || 31); d++) {
+      String((s && s.styleOf && s.styleOf[d]) || '').split(',').forEach(function (v) {
+        v = String(v).trim();
+        if (v && out.indexOf(v) === -1) out.push(v);
+      });
+    }
+    return out;
   }
 
   function sheetFileName(ext) {
@@ -1617,10 +1671,11 @@
       ['Line', (s.reportLine || cur.line || ''), 'line'],
       ['Position', s.position || '', 'position'],
       ['Grade', s.grade || '', 'grade'],
+      ['Styles', stylesOf(s, daysInMonth(r.month)).join(', '), 'styles'],
       ['Hour target', num(w.target) ? String(Math.round(num(w.target) / 9 * 100) / 100) : '', 'hourly'],
       ['Month', monthLabel(r.month), 'month']
     ].map(function (f) {
-      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' || f[2] === 'line' || f[2] === 'position' || f[2] === 'grade' ? ' readonly' : '') + ' dir="auto"></label>';
+      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' || f[2] === 'line' || f[2] === 'position' || f[2] === 'grade' || f[2] === 'styles' ? ' readonly' : '') + ' dir="auto"></label>';
     }).join('');
 
     var head = '<tr><th class="sh-date">DATE</th><th class="sh-op">OPERATION NAME</th><th class="sh-ht">HOUR TARGET</th>' +
@@ -1658,13 +1713,9 @@
       '<td class="sh-n ' + (T.diff >= 0 ? 'pos' : 'neg') + '">' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
       '<td class="sh-n ' + (T.eff == null ? '' : effState(T.eff)) + '">' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td></tr>';
 
-    var styles = [];
-    for (var sd = 1; sd <= n; sd++) {
-      var stv = String((s.styleOf && s.styleOf[sd]) || '').trim();
-      if (stv && styles.indexOf(stv) === -1) styles.push(stv);
-    }
+    var styles = stylesOf(s, n);
     $('#sheetSum').textContent = monthLabel(r.month) + ' \u00b7 ' + (String(w.name || '').trim() || 'Worker') + ' \u00b7 ' + T.days + ' days worked' +
-      (styles.length > 1 ? ' \u00b7 styles ' + styles.join(', ') : '');
+      (styles.length ? ' \u00b7 styles ' + styles.join(', ') : '');
 
     sheetIdNote(w, s);
   }
@@ -1687,6 +1738,8 @@
       '</tr><tr>' +
       '<td colspan="2"><i>POSITION</i><b dir="auto">' + esc(s.position || '') + '</b></td>' +
       '<td colspan="2"><i>GRADE</i><b dir="auto">' + esc(s.grade || '') + '</b></td>' +
+      '</tr><tr>' +
+      '<td colspan="4"><i>STYLES</i><b dir="auto">' + esc(stylesOf(s, n).join(', ')) + '</b></td>' +
       '</tr></table></div>' +
       '<table class="ps-grid"><colgroup>' + widths.map(function (x) { return '<col style="width:' + (x / sum * 100) + '%">'; }).join('') + '</colgroup>' +
       '<thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -1757,7 +1810,7 @@
       var items = [
         ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', cur.line || ''],
         ['HOUR TARGET', num(w.target) ? fmt(num(w.target) / 9) : ''],
-        ['POSITION', s.position || ''], ['GRADE', s.grade || '']
+        ['POSITION', s.position || ''], ['GRADE', s.grade || ''], ['STYLES', stylesOf(s, n).join(', ')]
       ];
       var cw = (avail - 190) / 4;
       items.forEach(function (it, i) {
@@ -1859,6 +1912,7 @@
       rows.push(['ALEX APPARELS', 'Monthly worker sheet', monthLabel(r.month)]);
       rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', s.reportLine || cur.line || '']);
       rows.push(['POSITION', s.position || '', 'GRADE', s.grade || '', 'HOUR TARGET', num(w.target) ? Math.round(num(w.target) / 9 * 100) / 100 : '']);
+      rows.push(['STYLES', stylesOf(s, n).join(', ')]);
       rows.push(head);
       for (var d = 1; d <= n; d++) {
         var x = sheetDay(w, s, d, r, wi);
