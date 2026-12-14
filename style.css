@@ -1082,3 +1082,7 @@ dialog.sheet:not([open]){display:none}
 
 .pg-switch .pg-date{min-width:130px;flex:1.4}
 .pg-switch .btn{padding-inline:11px}
+
+/* position and grade under the operator name, filled from the manpower list */
+.op-sub{display:block;font-size:9px;font-weight:600;line-height:1.15;color:var(--ink-3);padding:0 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op-sub:empty{display:none}
