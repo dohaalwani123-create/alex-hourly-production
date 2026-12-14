@@ -576,9 +576,11 @@
         '<div class="lc-detail"' + (open ? '' : ' hidden') + '>' +
           '<div class="lc-name">' +
             '<input class="f-line" data-i="' + i + '" data-f="line" dir="auto" placeholder="Operation" aria-label="Operation name" value="' + esc(r.line) + '">' +
-            '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"><i class="op-sub" data-sub="' + i + '">' + esc(subOf(r)) + '</i></label>' +
+            '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
             '<label class="fld fld-wid"><span>ID</span><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="Finger ID" aria-label="Worker ID" value="' + esc(r.wid) + '"></label>' +
             '<label class="fld"><span>Line</span><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="Line" aria-label="Worker line" value="' + esc(r.wline || '') + '"></label>' +
+            '<label class="fld fld-ref"><span>Position</span><input data-i="' + i + '" data-f="pos" dir="auto" readonly placeholder="—" aria-label="Position" value="' + esc(r.pos || '') + '"></label>' +
+            '<label class="fld fld-ref"><span>Grade</span><input data-i="' + i + '" data-f="grade" dir="auto" readonly placeholder="—" aria-label="Grade" value="' + esc(r.grade || '') + '"></label>' +
           '</div>' +
           '<div class="hours">' + hours + '</div>' +
         '</div>' +
@@ -629,6 +631,8 @@
   }
   function paintSub(i, row) {
     $$('[data-sub="' + i + '"]').forEach(function (el) { el.textContent = subOf(row); });
+    $$('input[data-f="pos"][data-i="' + i + '"]').forEach(function (el) { el.value = String(row.pos || ''); });
+    $$('input[data-f="grade"][data-i="' + i + '"]').forEach(function (el) { el.value = String(row.grade || ''); });
   }
 
   function renderCards() {
@@ -660,9 +664,11 @@
         '</div>' +
         '<div class="line-fields">' +
           '<div class="fld fld-stage"><span>Stage</span>' + stageBtn(r, i, false) + '</div>' +
-          '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"><i class="op-sub" data-sub="' + i + '">' + esc(subOf(r)) + '</i></label>' +
+          '<label class="fld"><span>Operator</span><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="Name" value="' + esc(r.worker) + '"></label>' +
           '<label class="fld fld-wid"><span>ID</span><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="Finger ID" aria-label="Worker ID" value="' + esc(r.wid) + '"></label>' +
           '<label class="fld"><span>Line</span><input data-i="' + i + '" data-f="wline" dir="auto" placeholder="Line" aria-label="Worker line" value="' + esc(r.wline || '') + '"></label>' +
+          '<label class="fld fld-ref"><span>Position</span><input data-i="' + i + '" data-f="pos" dir="auto" readonly placeholder="—" aria-label="Position" value="' + esc(r.pos || '') + '"></label>' +
+          '<label class="fld fld-ref"><span>Grade</span><input data-i="' + i + '" data-f="grade" dir="auto" readonly placeholder="—" aria-label="Grade" value="' + esc(r.grade || '') + '"></label>' +
           '<label class="fld"><span>Target / h</span><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="0" value="' + esc(r.target) + '"></label>' +
         '</div>' +
         '<div class="hours">' + hours + '</div>' +
