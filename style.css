@@ -1086,3 +1086,6 @@ dialog.sheet:not([open]){display:none}
 /* position and grade under the operator name, filled from the manpower list */
 .op-sub{display:block;font-size:9px;font-weight:600;line-height:1.15;color:var(--ink-3);padding:0 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .op-sub:empty{display:none}
+
+/* position and grade: read-only, filled from the manpower list */
+.fld-ref input{color:var(--ink-2);background:var(--canvas-2)}
