@@ -815,7 +815,22 @@
     $('#footNote').textContent = storageBroken ? 'Not saved on this device' : 'Saved on this device';
   }
 
+  /* a row that already carries an ID shows its position and grade without her
+     touching the ID again */
+  function hydrateRows() {
+    if (!rep || !window.Manpower || !window.Manpower.info) return;
+    rep.rows.forEach(function (row) {
+      if (!row || !String(row.wid || '').trim()) return;
+      if (row.pos && row.grade) return;
+      var mp = window.Manpower.info(row.wid);
+      if (!mp) return;
+      if (mp.stage && !row.pos) row.pos = mp.stage;
+      if (mp.grade && !row.grade) row.grade = mp.grade;
+    });
+  }
+
   function renderAll() {
+    hydrateRows();
     renderStrip();
     renderBreak();
     $('#entryHour').innerHTML = '<option value="">Choose hour…</option>' + viewHours().map(function (h) { return '<option value="' + esc(h) + '">' + esc(hourLabel(h)) + (isExtraHour(h) ? ' (kept)' : '') + '</option>'; }).join('');
