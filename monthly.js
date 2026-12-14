@@ -399,6 +399,7 @@
       'td.sh-diff.pos{color:var(--good)}td.sh-diff.neg{color:var(--bad)}',
       'td.sh-eff.good{color:var(--good)}td.sh-eff.warn{color:var(--warn)}td.sh-eff.bad{color:var(--bad)}',
       'tr.sh-tot td{background:#eef4fa;border-top:2px solid var(--brand);height:36px;font-weight:750;color:var(--brand);font-size:9.6px}',
+      'td.sh-date .sh-st{display:block;font-size:7px;font-weight:750;color:var(--brand-2);line-height:1.1}',
       '@media print{',
       '#sheetView{display:none!important}body[data-tab="sheet"] .lines-sec{display:none!important}',
       'body[data-tab="sheet"] .print-head{display:none!important}',
@@ -1334,6 +1335,8 @@
          written on the row, or the stage she picked for it - in this app the
          stage is the operation (Plain sewing, Sleeves, Packing...). The sheet's
          own stage field is never written from here. */
+      if (!s.styleOf) s.styleOf = {};
+      s.styleOf[d] = String(found.__pg || '').trim();
       var opName = String(found.line || found.stage || '').trim();
       if (!firstName && String(found.worker || '').trim()) firstName = String(found.worker).trim();
       var mine = String(s.ops[d] || '').trim();
@@ -1424,7 +1427,8 @@
     /* each day shows its own operation from that day's hourly row, never one
        operation repeated down the month */
     var op = String((s.ops && s.ops[d]) || '').trim();
-    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op };
+    var style = String((s.styleOf && s.styleOf[d]) || '').trim();
+    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op, style: style };
   }
 
   function sheetMonth(r, w, s, n, wi) {
@@ -1586,6 +1590,9 @@
         var changed0 = false;
         if (mp0.name && !String(w.name || '').trim()) { w.name = mp0.name; s.nameAuto = mp0.name; changed0 = true; }
         if (mp0.line && !String(s.reportLine || '').trim()) { s.reportLine = mp0.line; changed0 = true; }
+        /* position and grade are reference data: always taken from the list */
+        if (mp0.stage && String(s.position || '') !== mp0.stage) { s.position = mp0.stage; changed0 = true; }
+        if (mp0.grade && String(s.grade || '') !== mp0.grade) { s.grade = mp0.grade; changed0 = true; }
         if (changed0) { r.updated = Date.now(); saveStore(); }
       }
     }
@@ -1608,10 +1615,12 @@
       ['Worker name', w.name || '', 'name'],
       ['Finger ID', s.fingerId || '', 'fingerId'],
       ['Line', (s.reportLine || cur.line || ''), 'line'],
+      ['Position', s.position || '', 'position'],
+      ['Grade', s.grade || '', 'grade'],
       ['Hour target', num(w.target) ? String(Math.round(num(w.target) / 9 * 100) / 100) : '', 'hourly'],
       ['Month', monthLabel(r.month), 'month']
     ].map(function (f) {
-      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' || f[2] === 'line' ? ' readonly' : '') + ' dir="auto"></label>';
+      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' || f[2] === 'line' || f[2] === 'position' || f[2] === 'grade' ? ' readonly' : '') + ' dir="auto"></label>';
     }).join('');
 
     var head = '<tr><th class="sh-date">DATE</th><th class="sh-op">OPERATION NAME</th><th class="sh-ht">HOUR TARGET</th>' +
@@ -1624,7 +1633,8 @@
       var x = sheetDay(w, s, d, r, sheetCur.w);
       var we = isWeekend(r, d);
       body += '<tr class="' + (we ? 'we' : '') + '">' +
-        '<td class="sh-date">' + dateShort(r, d) + '</td>' +
+        '<td class="sh-date">' + dateShort(r, d) +
+          (x.style && norm(x.style) !== norm(cur.pg) ? '<i class="sh-st">' + esc(x.style) + '</i>' : '') + '</td>' +
         '<td class="sh-op"><input class="sh-op-in" data-d="' + d + '" dir="auto" aria-label="Day ' + d + ' operation" value="' + esc(x.op) + '"></td>' +
         '<td class="sh-ht">' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
         x.vals.map(function (v, i) {
@@ -1648,7 +1658,13 @@
       '<td class="sh-n ' + (T.diff >= 0 ? 'pos' : 'neg') + '">' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
       '<td class="sh-n ' + (T.eff == null ? '' : effState(T.eff)) + '">' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td></tr>';
 
-    $('#sheetSum').textContent = monthLabel(r.month) + ' \u00b7 ' + (String(w.name || '').trim() || 'Worker') + ' \u00b7 ' + T.days + ' days worked';
+    var styles = [];
+    for (var sd = 1; sd <= n; sd++) {
+      var stv = String((s.styleOf && s.styleOf[sd]) || '').trim();
+      if (stv && styles.indexOf(stv) === -1) styles.push(stv);
+    }
+    $('#sheetSum').textContent = monthLabel(r.month) + ' \u00b7 ' + (String(w.name || '').trim() || 'Worker') + ' \u00b7 ' + T.days + ' days worked' +
+      (styles.length > 1 ? ' \u00b7 styles ' + styles.join(', ') : '');
 
     sheetIdNote(w, s);
   }
@@ -1668,6 +1684,9 @@
       '<td><i>FINGER ID</i><b dir="auto">' + esc(s.fingerId || '') + '</b></td>' +
       '<td><i>LINE</i><b dir="auto">' + esc(s.reportLine || cur.line || '') + '</b></td>' +
       '<td><i>HOUR TARGET</i><b>' + (num(w.target) ? fmt(num(w.target) / 9) : '') + '</b></td>' +
+      '</tr><tr>' +
+      '<td colspan="2"><i>POSITION</i><b dir="auto">' + esc(s.position || '') + '</b></td>' +
+      '<td colspan="2"><i>GRADE</i><b dir="auto">' + esc(s.grade || '') + '</b></td>' +
       '</tr></table></div>' +
       '<table class="ps-grid"><colgroup>' + widths.map(function (x) { return '<col style="width:' + (x / sum * 100) + '%">'; }).join('') + '</colgroup>' +
       '<thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -1737,7 +1756,8 @@
       /* meta block: 4 boxes x 2 rows */
       var items = [
         ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', cur.line || ''],
-        ['HOUR TARGET', num(w.target) ? fmt(num(w.target) / 9) : '']
+        ['HOUR TARGET', num(w.target) ? fmt(num(w.target) / 9) : ''],
+        ['POSITION', s.position || ''], ['GRADE', s.grade || '']
       ];
       var cw = (avail - 190) / 4;
       items.forEach(function (it, i) {
@@ -1838,7 +1858,7 @@
       var s = sheetOf(r, w);
       rows.push(['ALEX APPARELS', 'Monthly worker sheet', monthLabel(r.month)]);
       rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', s.reportLine || cur.line || '']);
-      rows.push(['HOUR TARGET', num(w.target) ? Math.round(num(w.target) / 9 * 100) / 100 : '']);
+      rows.push(['POSITION', s.position || '', 'GRADE', s.grade || '', 'HOUR TARGET', num(w.target) ? Math.round(num(w.target) / 9 * 100) / 100 : '']);
       rows.push(head);
       for (var d = 1; d <= n; d++) {
         var x = sheetDay(w, s, d, r, wi);
@@ -2087,6 +2107,14 @@
           /* show the line and the position the list gave us, without rebuilding the form */
           var lnIn = document.querySelector('#sheetFields input[data-f="line"]');
           if (lnIn) lnIn.value = String(s.reportLine || cur.line || '');
+          if (mpi) {
+            var poIn = document.querySelector('#sheetFields input[data-f="position"]');
+            var grIn = document.querySelector('#sheetFields input[data-f="grade"]');
+            if (mpi.stage) s.position = mpi.stage;
+            if (mpi.grade) s.grade = mpi.grade;
+            if (poIn) poIn.value = String(s.position || '');
+            if (grIn) grIn.value = String(s.grade || '');
+          }
           var stIn = document.querySelector('#sheetFields input[data-f="stage"]');
           if (stIn) stIn.value = String(w.stage || '');
         }
