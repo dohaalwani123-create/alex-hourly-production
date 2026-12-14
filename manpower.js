@@ -290,8 +290,22 @@
     var o = load(), k = idOf(id);
     var v = k ? o.ids[k] : null;
     if (!v) return null;
-    if (typeof v === 'string') return { name: v, line: '', stage: '', hall: '', grade: '' };
-    return { name: v.n || '', line: v.l || '', stage: v.s || '', hall: v.h || '', grade: v.g || '' };
+    if (typeof v === 'string') v = { n: v };
+    var rec = { name: v.n || '', line: v.l || '', stage: v.s || '', hall: v.h || '', grade: v.g || '' };
+    /* a list imported on this device can be older than the one that ships with
+       the app and carry no pay grade: fill the gaps from the bundled list so a
+       worker never shows a blank grade */
+    if (!rec.grade || !rec.stage || !rec.line) {
+      var b = window.MANPOWER_BUNDLED;
+      var br = (b && b.ids && k) ? b.ids[k] : null;
+      if (br) {
+        if (!rec.grade) rec.grade = br.g || '';
+        if (!rec.stage) rec.stage = br.s || '';
+        if (!rec.line) rec.line = br.l || '';
+        if (!rec.name) rec.name = br.n || '';
+      }
+    }
+    return rec;
   }
   function name(id) { var i = info(id); return i ? i.name : ''; }
 
