@@ -1487,7 +1487,10 @@
        operation repeated down the month */
     var op = String((s.ops && s.ops[d]) || '').trim();
     var style = String((s.styleOf && s.styleOf[d]) || '').trim();
-    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: hourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op, style: style };
+    /* a day with no hours shows nothing at all: no hour target, no target, no
+       difference, no efficiency. The hour target belongs to a day that was worked. */
+    var shownHourly = worked ? hourly : 0;
+    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: shownHourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op, style: style };
   }
 
   function sheetMonth(r, w, s, n, wi) {
