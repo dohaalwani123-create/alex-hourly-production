@@ -426,7 +426,7 @@ table.grid col.c-hour{width:4.34%}
 table.grid col.c-break{width:3.7%}
 table.grid col.c-total{width:7.4%}
 table.grid col.c-ach{width:6.3%}
-table.grid col.c-x{width:3.6%}
+table.grid col.c-x{width:5%}
 table.grid .hr{
   border:0;border-radius:0;background:none;min-height:45px;width:100%;padding:2px;
 }
@@ -1092,3 +1092,11 @@ dialog.sheet:not([open]){display:none}
 
 /* position and grade: read-only, filled from the manpower list */
 .fld-ref input{color:var(--ink-2);background:var(--canvas-2)}
+
+/* move an operation up or down: two small arrows beside the delete button */
+.mv{display:inline-flex;flex-direction:column;gap:2px;vertical-align:middle;margin-right:3px}
+.mv-btn{width:20px;height:13px;padding:0;border:1px solid var(--line-2);border-radius:4px;background:var(--paper);color:var(--ink-2);font-size:7px;line-height:11px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mv-btn:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
+.mv-btn:disabled{opacity:.3;cursor:default}
+.line-top .mv,.lc-main .mv{flex:0 0 auto;margin-right:2px}
+@media print{.mv{display:none!important}}
