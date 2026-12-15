@@ -2289,7 +2289,7 @@
     $('#sheetXlsBtn').addEventListener('click', function () {
       try {
         var bytes = xlsxFromRows(sheetMatrix(rec()), 'Sheet');
-        if (saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), sheetFileName('xlsx'))) flash('Excel workbook saved to your downloads');
+        if (saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), sheetFileName('xlsx'))) flash('Excel saved \u00b7 if it opens read-only, tap Edit a Copy once');
       } catch (e) { flash('Excel export failed: ' + e.message); }
     });
 
