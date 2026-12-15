@@ -660,6 +660,7 @@ dialog.sheet::backdrop{background:rgba(10,16,23,.44);-webkit-backdrop-filter:blu
 .opt-txt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
 .opt-txt b{font-size:13.5px;font-weight:650}
 .opt-txt small{font-size:11.5px;color:var(--ink-3);line-height:1.3}
+.opt-txt .opt-hint{font-size:11px;color:var(--brand);margin-top:2px}
 .opt-go{color:var(--ink-4);font-size:18px;flex:0 0 auto}
 .opt-note{font-size:11px;color:var(--ink-4);text-align:center;padding:6px 0 4px}
 
