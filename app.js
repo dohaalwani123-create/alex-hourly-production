@@ -569,6 +569,10 @@
           stageBtn(r, i, true) +
           '<label class="lc-target"><span>Target</span><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="0" value="' + esc(r.target) + '"></label>' +
           '<b class="lc-total" data-rowtotal>' + fmt(rowTotal(r)) + '</b>' +
+          '<span class="mv mv-card">' +
+            '<button type="button" class="mv-btn" data-mv="' + i + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move operation ' + (i + 1) + ' up">\u25b2</button>' +
+            '<button type="button" class="mv-btn" data-mv="' + i + '" data-dir="1"' + (i === rep.rows.length - 1 ? ' disabled' : '') + ' aria-label="Move operation ' + (i + 1) + ' down">\u25bc</button>' +
+          '</span>' +
           '<button type="button" class="icon-btn lc-del" data-del="' + i + '" aria-label="Delete operation ' + (i + 1) + '">' +
             '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
           '</button>' +
@@ -658,6 +662,10 @@
           '<span class="line-no">' + pad2(i + 1) + '</span>' +
           '<input class="f-line" data-i="' + i + '" data-f="line" dir="auto" placeholder="Operation" aria-label="Operation name" value="' + esc(r.line) + '">' +
           '<span class="line-total"><b data-rowtotal>' + fmt(rowTotal(r)) + '</b><small data-rowtarget>' + (num(r.target) ? 'of ' + fmt(rowTarget(r)) : 'no target') + '</small></span>' +
+          '<span class="mv mv-card">' +
+            '<button type="button" class="mv-btn" data-mv="' + i + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move operation ' + (i + 1) + ' up">\u25b2</button>' +
+            '<button type="button" class="mv-btn" data-mv="' + i + '" data-dir="1"' + (i === rep.rows.length - 1 ? ' disabled' : '') + ' aria-label="Move operation ' + (i + 1) + ' down">\u25bc</button>' +
+          '</span>' +
           '<button type="button" class="icon-btn" data-del="' + i + '" aria-label="Delete operation ' + (i + 1) + '">' +
             '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
           '</button>' +
@@ -724,7 +732,12 @@
         cells +
         '<td class="c-t" data-rowtotal>' + fmt(rowTotal(r)) + '</td>' +
         '<td class="c-t" data-rowattain></td>' +
-        '<td class="c-x"><button type="button" class="icon-btn" data-del="' + i + '" aria-label="Delete operation ' + (i + 1) + '">' +
+        '<td class="c-x">' +
+          '<span class="mv">' +
+            '<button type="button" class="mv-btn" data-mv="' + i + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move operation ' + (i + 1) + ' up">\u25b2</button>' +
+            '<button type="button" class="mv-btn" data-mv="' + i + '" data-dir="1"' + (i === rep.rows.length - 1 ? ' disabled' : '') + ' aria-label="Move operation ' + (i + 1) + ' down">\u25bc</button>' +
+          '</span>' +
+          '<button type="button" class="icon-btn" data-del="' + i + '" aria-label="Delete operation ' + (i + 1) + '">' +
           '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
         '</button></td></tr>';
     }).join('');
@@ -1066,6 +1079,23 @@
     var card = $('#cards .line[data-i="' + idx + '"]');
     if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
     openStageSheet(idx);
+  }
+
+  /* move one operation above or below its neighbour: the rows keep everything
+     they carry (hours, target, operator, stage) and the numbers follow the order */
+  function moveRow(i, dir) {
+    if (!rep || !rep.rows || i < 0 || i >= rep.rows.length) return;
+    var j = i + dir;
+    if (j < 0 || j >= rep.rows.length) return;
+    var moved = rep.rows.splice(i, 1)[0];
+    rep.rows.splice(j, 0, moved);
+    openRows = {};
+    openRows[j] = true;
+    save();
+    renderAll();
+    toast('Operation ' + (i + 1) + ' moved ' + (dir < 0 ? 'up' : 'down'), { duration: 2200 });
+    var card = $('#cards .line[data-i="' + j + '"]');
+    if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
   }
 
   function deleteLine(i) {
@@ -1569,7 +1599,7 @@
       if (!e.target.closest) return;
       var t = e.target.closest('[data-toggle]');
       if (!t) return;
-      if (e.target.closest('input, .stage-btn, [data-del]')) return;
+      if (e.target.closest('input, .stage-btn, [data-del], [data-mv]')) return;
       var i = +t.getAttribute('data-toggle');
       var wasOpen = openRows[i];
       openRows = {};
@@ -1594,6 +1624,8 @@
       if (hr) { openHour(+hr.dataset.i, hr.dataset.h); return; }
       var del = e.target.closest && e.target.closest('[data-del]');
       if (del) { deleteLine(+del.dataset.del); return; }
+      var mv = e.target.closest && e.target.closest('[data-mv]');
+      if (mv) { moveRow(+mv.dataset.mv, +mv.dataset.dir); return; }
     });
 
     /* stage sheet */
