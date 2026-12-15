@@ -1476,7 +1476,7 @@
     try {
       var bytes = window.XLSXBuilder.build(snap);
       if (saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName('xlsx'))) {
-        toast('Excel workbook saved to your downloads');
+        toast('Excel saved \u00b7 if it opens read-only, tap Edit a Copy once', { duration: 7000 });
       }
     } catch (e) {
       toast('Excel export failed: ' + e.message, { duration: 6000 });
