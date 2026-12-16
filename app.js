@@ -1321,10 +1321,13 @@
       if (!old.querySelector('#backToPeople')) {
         old.innerHTML = '<span><b>Read-only</b> · Viewing <strong>' + esc(viewingRemote) + '</strong></span>' +
           '<span class="person-actions"><button type="button" class="btn" id="personReports">Saved reports</button>' +
+          '<button type="button" class="btn" id="personExport">Export</button>' +
           '<button type="button" class="btn" id="backToPeople">Back to people</button></span>';
+        old.querySelector('#personExport').addEventListener('click', openExport);
         old.querySelector('#personReports').addEventListener('click', function () { $('#repPick').click(); });
         old.querySelector('#backToPeople').addEventListener('click', leavePerson);
       }
+      old.querySelector('#personExport').hidden = !personView.current;
       $('#footNote').textContent = 'Read-only · synced report';
     } else {
       old.innerHTML = '<b>Read-only</b> · ' + esc(viewingRemote || 'someone else') + '’s report.';
@@ -1354,6 +1357,7 @@
   function openRemote(key) {
     var item = (personView ? personView.reports : remoteReports)[key];
     if (!item) return;
+    if (personView) personView.current = key;
     if (personView && window.MonthlyTab && window.MonthlyTab.pickPersonReport) window.MonthlyTab.pickPersonReport(item.payload);
     openForeign(item.payload, item.person);
     curKey = 'remote:' + key;
@@ -1504,12 +1508,15 @@
   function snapshot() {
     var T = totals();
     var pace = paceInfo(T.actual, T.target);
+    var owner = readOnly ? String(viewingRemote || '').trim() : '';
+    var savedName = String(rep.name || '').trim();
     return {
       date: rep.date,
       hall: rep.hall,
       dept: rep.dept,
       pg: rep.pg,
-      name: rep.name,
+      name: owner ? owner + (savedName && savedName.toLowerCase() !== owner.toLowerCase() ? ' · ' + savedName : '') : rep.name,
+      exportOwner: owner,
       dateLabel: fmtDate(rep.date, true),
       hours: viewHours(),
       labels: labelsMap(false),
@@ -1551,11 +1558,19 @@
     };
   }
 
-  function fileName(ext) {
-    var d = (rep.date || todayISO()).replace(/[^\d-]/g, '');
-    var h = (rep.hall || 'report').replace(/[^\w\u0600-\u06FF-]+/g, '_').replace(/^_+|_+$/g, '') || 'report';
-    var p = rep.pg.replace(/[^\w\u0600-\u06FF-]+/g, '_');
-    return 'Alex_' + d + '_' + h + (p ? '_PG_' + p : '') + '.' + ext;
+  function fileName(ext, snap) {
+    var date = (snap.date || todayISO()).replace(/[^\d-]/g, '');
+    var hall = (snap.hall || 'report').replace(/[^\w\u0600-\u06FF-]+/g, '_').replace(/^_+|_+$/g, '') || 'report';
+    var pg = String(snap.pg || '').replace(/[^\w\u0600-\u06FF-]+/g, '_');
+    var person = (snap.exportOwner || '').replace(/[^\w.\u0600-\u06FF-]+/g, '_').replace(/^[._]+|[._]+$/g, '').slice(0, 65);
+    return 'Alex_' + (person ? person + '_' : '') + date + '_' + hall + (pg ? '_PG_' + pg : '') + (ext ? '.' + ext : '');
+  }
+
+  function openExport() {
+    if (personView && (!personView.current || document.body.getAttribute('data-tab') !== 'hourly')) return;
+    var title = $('#expDlg h2');
+    if (title) title.textContent = readOnly && viewingRemote ? 'Export report · ' + viewingRemote : 'Export';
+    $('#expDlg').showModal();
   }
 
   function saveBlob(blob, name) {
@@ -1631,16 +1646,16 @@
     return '\uFEFF' + rows.map(function (a) { return a.map(cell).join(','); }).join('\r\n');
   }
 
-  function exportCSV() {
-    var snap = snapshot();
-    if (saveBlob(new Blob([csvText(snap)], { type: 'text/csv;charset=utf-8' }), fileName('csv'))) {
+  function exportCSV(snap) {
+    if (saveBlob(new Blob([csvText(snap)], { type: 'text/csv;charset=utf-8' }), fileName('csv', snap))) {
       toast('CSV saved to your downloads');
     }
   }
 
   /* ---------------- print ---------------- */
-  function preparePrint() {
-    var snap = snapshot();
+  var printSnapshot = null;
+  function preparePrint(snap) {
+    if (!snap || !snap.rows) snap = printSnapshot || snapshot();
     $('#phMeta').innerHTML = [
       ['Department', snap.dept], ['#PG', snap.pg], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
     ].map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
@@ -1667,22 +1682,27 @@
     });
     $('#paperTable').innerHTML = html + '</tbody></table>';
 
-    $('#printNote').textContent = (extraHours().length ? '* Kept entries outside the selected schedule are included in actual output. ' : '') + 'Generated ' + new Date().toLocaleString('en-GB', {
+    $('#printNote').textContent = (snap.hours.length > snap.winCount ? '* Kept entries outside the selected schedule are included in actual output. ' : '') + 'Generated ' + new Date().toLocaleString('en-GB', {
       day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
     }) + ' · Alex Apparels hourly production report';
   }
 
-  function doPrint() {
-    preparePrint();
-    setTimeout(function () { window.print(); }, 60);
+  function doPrint(snap) {
+    if (!snap || !snap.rows) snap = snapshot();
+    var oldTitle = document.title;
+    printSnapshot = snap;
+    preparePrint(snap);
+    if (snap.exportOwner) document.title = fileName('', snap);
+    setTimeout(function () {
+      try { window.print(); } finally { printSnapshot = null; document.title = oldTitle; }
+    }, 60);
   }
 
   /* ---------------- exports ---------------- */
-  function exportXLSX() {
-    var snap = snapshot();
+  function exportXLSX(snap) {
     try {
       var bytes = window.XLSXBuilder.build(snap);
-      if (saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName('xlsx'))) {
+      if (saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName('xlsx', snap))) {
         toast('Excel saved \u00b7 if it opens read-only, tap Edit a Copy once', { duration: 7000 });
       }
     } catch (e) {
@@ -1690,12 +1710,11 @@
     }
   }
 
-  function exportPDF() {
-    var snap = snapshot();
+  function exportPDF(snap) {
     toast('Building the PDF…', { duration: 90000 });
     window.PDFBuilder.build(snap).then(function (bytes) {
       hideToast();
-      if (saveBlob(new Blob([bytes], { type: 'application/pdf' }), fileName('pdf'))) {
+      if (saveBlob(new Blob([bytes], { type: 'application/pdf' }), fileName('pdf', snap))) {
         toast('PDF saved to your downloads');
       }
     }).catch(function (e) {
@@ -1727,19 +1746,20 @@
 
     $('#btnAdd').addEventListener('click', addLine);
     $('#btnPrint').addEventListener('click', doPrint);
-    $('#btnExport').addEventListener('click', function () { $('#expDlg').showModal(); });
+    $('#btnExport').addEventListener('click', openExport);
     $('#expClose').addEventListener('click', function () { $('#expDlg').close(); });
 
     $('#expDlg').addEventListener('click', function (e) {
       var opt = e.target.closest('.opt');
       if (!opt) return;
       var kind = opt.dataset.exp;
+      var snap = snapshot();
       $('#expDlg').close();
       setTimeout(function () {
-        if (kind === 'xlsx') exportXLSX();
-        else if (kind === 'pdf') exportPDF();
-        else if (kind === 'csv') exportCSV();
-        else if (kind === 'print') doPrint();
+        if (kind === 'xlsx') exportXLSX(snap);
+        else if (kind === 'pdf') exportPDF(snap);
+        else if (kind === 'csv') exportCSV(snap);
+        else if (kind === 'print') doPrint(snap);
       }, 80);
     });
 

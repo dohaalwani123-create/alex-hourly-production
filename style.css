@@ -1129,3 +1129,5 @@ body.ro #main input,body.ro #main select,body.ro #main textarea{background:#f6f8
 
 #personReportFilter{padding:4px 16px 10px}
 .view-person #repDlg > .sheet-actions{display:none}
+
+body[data-tab="sheet"] #personExport,.view-person #roBanner #personExport[hidden]{display:none!important}
