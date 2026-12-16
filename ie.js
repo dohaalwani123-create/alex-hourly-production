@@ -626,6 +626,7 @@
     if (!built) build();
     built.style.display = '';
     refresh();
+    if (window.AlexAuthLanding) window.AlexAuthLanding.ready();
   }
 
   function close() {

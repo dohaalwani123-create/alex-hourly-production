@@ -67,6 +67,7 @@
     for (var i = 0; i < r.users.length; i++) if (r.users[i] && r.users[i].id === id) return r.users[i];
     return null;
   }
+  function isRaga(name) { return String(name || '').trim().toLowerCase() === 'raga'; }
   function userByName(r, name) {
     var n = String(name || '').trim().toLowerCase();
     for (var i = 0; i < r.users.length; i++) {
@@ -314,11 +315,12 @@
       go.disabled = true;
       go.textContent = 'Opening…';
       var code = codeIn ? String(codeIn.value || '').trim() : '';
+      var wantsAdmin = isRaga(name);
 
       /* the device profile always comes first and always works on its own.
          When the shared store is switched on, the same username and password
          also open the account that follows the person to other phones. */
-      function openDevice() {
+      function openDevice(result) {
         var r = readReg();
         var u = userByName(r, name);
         var first = !r.users.length;
@@ -332,6 +334,7 @@
         }
         return hashPass(pass, u.salt).then(function (h) {
           u.hash = h;
+          if (result && result.admin) u.adminStart = true;
           u.lastIn = Date.now();
           var moved = 0;
           if (first && !r.migrated) {
@@ -346,6 +349,11 @@
       }
 
       if (!cloudOn) {
+        if (wantsAdmin) {
+          go.disabled = false; go.textContent = 'Enter';
+          err.textContent = 'The admin account needs an online sign-in. Check your connection and try again.';
+          return;
+        }
         openDevice().catch(function () {
           go.disabled = false;
           go.textContent = 'Enter';
@@ -362,6 +370,7 @@
            not a silent fallback, and it never deletes anything */
         var old = d.querySelector('#gateLocal');
         if (old) old.remove();
+        if (wantsAdmin) return;
         var b = document.createElement('button');
         b.type = 'button';
         b.id = 'gateLocal';
@@ -381,7 +390,11 @@
       }
 
       window.Cloud.signIn(name, pass, code).then(function (res) {
-        if (res && res.ok) return openDevice();
+        if (res && res.ok && (!wantsAdmin || res.admin)) return openDevice(res);
+        if (wantsAdmin) {
+          stillLocal('Could not open the online admin account. Check your username, password and connection, then try again.');
+          return;
+        }
         if (res && res.reason === 'needs-code') {
           stillLocal('Almost there. Type the team code once to finish setting up this phone.');
           if (codeIn) codeIn.focus();
@@ -429,6 +442,39 @@
     document.body.appendChild(bar);
     setTimeout(function () { bar.remove(); }, 12000);
   }
+
+  /* Paint the admin destination before Firebase restores its session. This is
+     only a loading screen; IEView still verifies the live role before names. */
+  var adminLanding = null, landingTimer = null;
+  function showAdminLanding() {
+    if (!me || (!me.adminStart && !isRaga(me.name)) || adminLanding) return;
+    var p = document.createElement('section');
+    p.id = 'ieAdminLanding';
+    p.setAttribute('aria-label', 'IE · all people');
+    p.innerHTML = '<div class="ie-landing-head"><b>IE · all people</b><small>Read-only</small></div>' +
+      '<p id="ieLandingStatus" role="status">Opening the people list…</p>' +
+      '<button type="button" id="ieSignInAgain" hidden>Sign in again</button>';
+    var css = document.createElement('style');
+    css.textContent = '#ieAdminLanding{position:fixed;inset:0;z-index:8600;overflow:auto;background:#eef2f6;color:#0f1720;font-family:inherit}' +
+      '#ieAdminLanding .ie-landing-head{box-sizing:border-box;min-height:62px;background:#0f1720;color:white;padding:12px 14px;display:flex;flex-direction:column;gap:3px;font-size:14px}' +
+      '#ieAdminLanding small{opacity:.7;font-size:11px}#ieLandingStatus{margin:22px 14px 12px;font-size:13px;color:#44586a}' +
+      '#ieSignInAgain{margin:0 14px;padding:10px 14px;font:inherit;font-size:13px;border:1px solid #c4d3df;border-radius:8px;background:white;color:#123a9e;cursor:pointer}';
+    document.head.appendChild(css);
+    p.querySelector('#ieSignInAgain').addEventListener('click', signOut);
+    document.body.appendChild(p);
+    adminLanding = p;
+    landingTimer = setTimeout(function () {
+      if (!adminLanding) return;
+      adminLanding.querySelector('#ieLandingStatus').textContent = 'The online admin session is not ready. If the list does not open, check your connection or sign in again.';
+      adminLanding.querySelector('#ieSignInAgain').hidden = false;
+    }, 9000);
+  }
+  window.AlexAuthLanding = { ready: function () {
+    if (!adminLanding) return;
+    clearTimeout(landingTimer);
+    adminLanding.remove(); adminLanding = null;
+  } };
+  showAdminLanding();
 
   function boot() {
     style();

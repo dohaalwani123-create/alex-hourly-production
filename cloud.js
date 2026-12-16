@@ -284,7 +284,7 @@
     };
     if (!b.getMember) return code ? join() : Promise.resolve({ ok: false, reason: 'needs-code' });
     return b.getMember(user.uid).then(function (m) {
-      if (m && typeof m === 'object') return { ok: true, created: false };
+      if (m && typeof m === 'object') return { ok: true, created: false, admin: m.role === 'admin' };
       if (!code) return { ok: false, reason: 'needs-code' };
       return join();
     }).catch(function () {
@@ -318,7 +318,7 @@
           state.signedIn = true;
           state.name = String(name || '');
           state.uid = String(user.uid || '');
-          return { ok: true, created: m.created, uid: user.uid };
+          return { ok: true, created: m.created, uid: user.uid, admin: !!m.admin };
         });
       }).catch(function (err) {
         /* an unknown account is created here, once, with the invite code */
