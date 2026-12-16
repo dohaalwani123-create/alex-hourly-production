@@ -171,7 +171,7 @@
   /* the chips are the list of people. Choosing one makes that person the unit
      being read: their own records, grouped by day, with their own totals. */
   function paintPeople() {
-    var box = built.querySelector('#iePeople');
+    var box = built.querySelector('#iePeopleList');
     if (!box) return;
     var scope = state.rows.filter(function (r) {
       if (filters.hall && r.hall !== filters.hall) return false;
@@ -198,12 +198,12 @@
 
   function rowsTable(list, withDate) {
     var html = '<table><thead><tr>' +
-      (withDate ? '<th>Date</th><th>Hall</th>' : '') +
+      (withDate ? '<th>Date</th><th>Hall</th><th>Person</th>' : '') +
       '<th>Line</th><th>Worker</th><th>Hours</th><th>Target/h</th><th>Produced</th><th>Eff</th>' +
       '</tr></thead><tbody>';
     list.forEach(function (r) {
       html += '<tr>' +
-        (withDate ? '<td>' + esc(r.date) + '</td><td>' + esc(r.hall) + '</td>' : '') +
+        (withDate ? '<td>' + esc(r.date) + '</td><td>' + esc(r.hall) + '</td><td>' + esc(r.person || '—') + '</td>' : '') +
         '<td>' + esc(r.line || '—') + '</td>' +
         '<td>' + esc(r.worker || '—') + '</td>' +
         '<td class="n">' + r.hours + '</td>' +
@@ -214,7 +214,7 @@
     });
     var prod = sumProd(list), exp = sumExp(list);
     html += '</tbody><tfoot><tr>' +
-      '<td colspan="' + (withDate ? 4 : 2) + '">' + list.length + (list.length === 1 ? ' row' : ' rows') + '</td>' +
+      '<td colspan="' + (withDate ? 5 : 2) + '">' + list.length + (list.length === 1 ? ' row' : ' rows') + '</td>' +
       '<td class="n"></td><td class="n"></td>' +
       '<td class="n">' + fmt(prod) + '</td>' +
       '<td class="n">' + effText(prod, exp) + '</td>' +
@@ -351,7 +351,7 @@
         '<label>Date<input type="date" id="ieDate"></label>' +
         '<button type="button" class="ie-refresh" id="ieRefresh">Refresh</button>' +
       '</div>' +
-      '<div class="ie-people" id="iePeople"></div>' +
+      '<div class="ie-people" id="iePeopleList"></div>' +
       '<div class="ie-cards">' +
         '<div class="ie-card"><small>Produced</small><b id="ieProduced">—</b></div>' +
         '<div class="ie-card"><small>Target</small><b id="ieExpected">—</b></div>' +
