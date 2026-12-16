@@ -113,21 +113,47 @@
 
   function loadSDK() {
     if (loading) return loading;
-    loading = new Promise(function (resolve, reject) {
-      var left = SDK_FILES.length;
-      SDK_FILES.forEach(function (f) {
-        var s = document.createElement('script');
-        s.src = SDK_BASE + CFG.sdk + '/' + f;
-        s.onload = function () { if (--left === 0) resolve(); };
-        s.onerror = function () { reject(new Error('could not load ' + f)); };
-        document.head.appendChild(s);
+    function serviceReady(method) { return window.firebase && typeof window.firebase[method] === 'function'; }
+    function load(file, method) {
+      if (serviceReady(method)) return Promise.resolve();
+      return new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        var settled = false;
+        function finish(ok) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (ok && serviceReady(method)) resolve();
+          else {
+            script.remove();
+            reject(new Error('Could not initialize ' + file));
+          }
+        }
+        var timer = setTimeout(function () { finish(false); }, 12000);
+        script.async = false;
+        script.src = SDK_BASE + CFG.sdk + '/' + file;
+        script.onload = function () { finish(true); };
+        script.onerror = function () { finish(false); };
+        document.head.appendChild(script);
       });
-    }).then(function () {
-      if (!window.firebase) throw new Error('firebase missing');
-      if (!window.firebase.apps.length) window.firebase.initializeApp(CFG.firebase);
-      var auth = window.firebase.auth();
-      var db = window.firebase.firestore();
-      return { auth: auth, db: db };
+    }
+    function attempt() {
+      /* Compat services register with the base SDK as they execute. Do not load
+         them in parallel with the base: the faster response can execute first. */
+      return load(SDK_FILES[0], 'initializeApp').then(function () {
+        return load(SDK_FILES[1], 'auth');
+      }).then(function () {
+        return load(SDK_FILES[2], 'firestore');
+      }).then(function () {
+        if (!window.firebase.apps.length) window.firebase.initializeApp(CFG.firebase);
+        return { auth: window.firebase.auth(), db: window.firebase.firestore() };
+      });
+    }
+    loading = attempt().catch(function () {
+      return new Promise(function (resolve) { setTimeout(resolve, 450); }).then(attempt);
+    }).catch(function (e) {
+      loading = null;
+      throw e;
     });
     return loading;
   }
@@ -658,13 +684,21 @@
     });
   }
 
-  function boot() {
-    if (!CFG.enabled || !CFG.firebase) return;
+  var sessionAttached = false, attachingSession = false;
+  function attachSession() {
+    if (sessionAttached || attachingSession || !CFG.enabled || !CFG.firebase) return;
+    attachingSession = true;
     ready().then(function (b) {
       if (!b) return;
-      if (b.onUser) { b.onUser(adopt); return; }
-      adopt(b.currentUser && b.currentUser());
-    }).catch(function () {});
+      if (b.onUser) b.onUser(adopt);
+      else adopt(b.currentUser && b.currentUser());
+      sessionAttached = true;
+    }).catch(function () {}).then(function () { attachingSession = false; });
+  }
+
+  function boot() {
+    if (!CFG.enabled || !CFG.firebase) return;
+    attachSession();
     /* a last attempt to push what is queued when the page is put away */
     window.addEventListener('pagehide', function () { flush(); });
     document.addEventListener('visibilitychange', function () {
@@ -672,7 +706,7 @@
       else autoSync();
     });
     /* back online, or simply still open with something unsent: go again */
-    window.addEventListener('online', function () { retryStep = 0; autoSync(); });
+    window.addEventListener('online', function () { attachSession(); retryStep = 0; autoSync(); });
     setInterval(function () { if (state.signedIn && unsynced().length) autoSync(); }, 45000);
   }
 
