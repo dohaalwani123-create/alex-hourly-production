@@ -215,6 +215,7 @@
     return ready().then(function (b) {
       if (!b || !state.signedIn) return { ok: false, reason: 'signed-out' };
       var wrote = 0;
+      var wroteIds = [];
       return ids.reduce(function (chain, id) {
         return chain.then(function (acc) {
           if (!acc.ok) return acc;
@@ -223,12 +224,21 @@
           return b.put(id, body).then(function () {
             delete pending[id];
             wrote++;
+            wroteIds.push(id);
             return { ok: true };
           });
         });
       }, Promise.resolve({ ok: true })).then(function (res) {
         attempt = 0;
         state.lastError = '';
+        if (wroteIds.length) {
+          /* these are in the account now, so they must not be counted as
+             waiting to go up (which would upload them again and again) */
+          var marker = uploadedMarker();
+          var have = marker.ids || [];
+          wroteIds.forEach(function (id) { if (have.indexOf(id) === -1) have.push(id); });
+          writeJSON(UPLOADED_KEY, { at: Date.now(), ids: have });
+        }
         return { ok: res.ok, wrote: wrote };
       }).catch(function (e) {
         state.lastError = String(e && e.message || e);
@@ -430,39 +440,106 @@
     });
   }
 
-  /* ---------------- the bar that offers the upload ---------------- */
-  function ui() {
-    if (!CFG.enabled || !CFG.firebase || !state.signedIn) return;
+  /* ---------------- backing up without being asked ---------------- */
+  /* The rule here is that work goes to the account on its own, with nothing to
+     tap. The only thing ever shown is a quiet note when something genuinely
+     cannot go up yet (no connection, or the server refused), because a person
+     should know their work is not backed up. It retries by itself and the note
+     goes away when it succeeds. Nothing on the phone is deleted either way. */
+  var RETRY_STEPS = [15000, 30000, 60000, 120000, 300000];
+  var syncing = false;
+  var retryTimer = null;
+  var retryStep = 0;
+
+  function pillStyles() {
+    if (document.getElementById('cloudPillStyle')) return;
+    var st = document.createElement('style');
+    st.id = 'cloudPillStyle';
+    st.textContent =
+      '#cloudPill{position:fixed;left:12px;bottom:12px;z-index:60;display:flex;align-items:center;gap:8px;' +
+      'max-width:min(92vw,420px);padding:8px 10px;border-radius:10px;font:13px/1.35 system-ui,-apple-system,sans-serif;' +
+      'background:#2b2b2b;color:#f5f5f5;box-shadow:0 2px 10px rgba(0,0,0,.25);opacity:.95}' +
+      '#cloudPill button{font:inherit;padding:4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.4);' +
+      'background:transparent;color:inherit;cursor:pointer}';
+    document.head.appendChild(st);
+  }
+
+  function showPill(text, canRetry) {
+    pillStyles();
+    var el = document.getElementById('cloudPill');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cloudPill';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = '';
+    var span = document.createElement('span');
+    span.textContent = text;
+    el.appendChild(span);
+    if (canRetry) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Retry now';
+      b.addEventListener('click', function () { retryStep = 0; autoSync(); });
+      el.appendChild(b);
+    }
+    return el;
+  }
+
+  function hidePill() {
+    var el = document.getElementById('cloudPill');
+    if (el) el.remove();
+  }
+
+  function scheduleRetry() {
+    if (retryTimer) return;
+    var ms = RETRY_STEPS[Math.min(retryStep, RETRY_STEPS.length - 1)];
+    retryStep++;
+    retryTimer = setTimeout(function () { retryTimer = null; autoSync(); }, ms);
+  }
+
+  function offline() {
+    try { return navigator && navigator.onLine === false; } catch (e) { return false; }
+  }
+
+  function leftText(n) {
+    return n + (n === 1 ? ' record is' : ' records are') + ' not backed up yet - retrying.';
+  }
+
+  function autoSync() {
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn) return Promise.resolve({ ok: false, reason: 'off' });
+    if (syncing) return Promise.resolve({ ok: false, reason: 'busy' });
     var todo = unsynced();
-    if (!todo.length) return;
-    if (document.getElementById('cloudBar')) return;
-    var bar = document.createElement('div');
-    bar.id = 'cloudBar';
-    bar.className = 'gate-bar';
-    bar.innerHTML =
-      '<span id="cloudMsg">' + todo.length + ' ' + (todo.length === 1 ? 'record' : 'records') +
-      ' on this phone ' + (todo.length === 1 ? 'is' : 'are') + ' not in your account yet. ' +
-      'Nothing is deleted from this phone.</span>' +
-      '<span><button type="button" id="cloudGo">Upload</button> ' +
-      '<button type="button" id="cloudLater">Not now</button></span>';
-    document.body.appendChild(bar);
-    var msg = bar.querySelector('#cloudMsg');
-    bar.querySelector('#cloudLater').addEventListener('click', function () { bar.remove(); });
-    bar.querySelector('#cloudGo').addEventListener('click', function () {
-      bar.querySelector('#cloudGo').disabled = true;
-      bar.querySelector('#cloudLater').disabled = true;
-      msg.textContent = 'Uploading…';
-      uploadLocal(function (done, total) { msg.textContent = 'Uploading ' + done + ' of ' + total + '…'; })
-        .then(function (res) {
-          if (res.ok) { bar.remove(); return; }
-          msg.textContent = 'Upload stopped after ' + res.wrote + ' of ' + res.total +
-            '. Nothing was deleted. ';
-          var retry = document.createElement('button');
-          retry.type = 'button';
-          retry.textContent = 'Try again';
-          retry.addEventListener('click', function () { bar.remove(); ui(); });
-          bar.appendChild(retry);
-        });
+    if (!todo.length) { hidePill(); return Promise.resolve({ ok: true, wrote: 0 }); }
+    if (offline()) {
+      showPill(todo.length + (todo.length === 1 ? ' record is' : ' records are') + ' not backed up yet - waiting for a connection.', true);
+      scheduleRetry();
+      return Promise.resolve({ ok: false, reason: 'offline' });
+    }
+    syncing = true;
+    showPill('Backing up ' + todo.length + (todo.length === 1 ? ' record...' : ' records...'), false);
+    return uploadLocal(function (done, total) {
+      showPill('Backing up ' + done + ' of ' + total + '...', false);
+    }).then(function (r) {
+      syncing = false;
+      var left = unsynced().length;
+      if (r && r.ok && !left) {
+        retryStep = 0;
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+        hidePill();
+        return r;
+      }
+      if (r && r.ok) { showPill(leftText(left), true); scheduleRetry(); return r; }
+      showPill(leftText(left || 1), true);
+      scheduleRetry();
+      return r;
+    }).catch(function (e) {
+      syncing = false;
+      showPill(leftText(unsynced().length || 1), true);
+      scheduleRetry();
+      return { ok: false, error: String(e && e.message || e) };
     });
   }
 
@@ -481,13 +558,13 @@
     /* once per page load: the flag lives in memory, so a reload after a restore
        starts a fresh check (which then finds nothing new) instead of being
        skipped by a marker left over from earlier in the tab */
-    if (restoredThisLoad) { ui(); return; }
+    if (restoredThisLoad) { autoSync(); return; }
     restoredThisLoad = true;
     restore().then(function (r) {
       if (r && r.ok && r.added > 0) {
         try { location.reload(); return; } catch (e) {}
       }
-      ui();
+      autoSync();
     });
   }
 
@@ -502,7 +579,11 @@
     window.addEventListener('pagehide', function () { flush(); });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) flush();
+      else autoSync();
     });
+    /* back online, or simply still open with something unsent: go again */
+    window.addEventListener('online', function () { retryStep = 0; autoSync(); });
+    setInterval(function () { if (state.signedIn && unsynced().length) autoSync(); }, 45000);
   }
 
   window.Cloud = {
@@ -517,7 +598,8 @@
     status: function () {
       return { signedIn: state.signedIn, name: state.name, pending: Object.keys(pending).length, uploading: state.uploading };
     },
-    ui: ui,
+    sync: autoSync,
+    ui: autoSync,
     __config: CFG,
     __test: {
       setBackend: function (b) { backend = b; },
@@ -526,6 +608,7 @@
       docId: docId,
       collect: collect,
       restore: restore,
+      sync: autoSync,
       reset: function () { pending = {}; state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 }; }
     }
   };
