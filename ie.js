@@ -39,6 +39,22 @@
       '#ieOverlay .ie-filters label{display:flex;flex-direction:column;gap:3px;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6b7a88}',
       '#ieOverlay .ie-filters select,#ieOverlay .ie-filters input{height:34px;min-width:120px;padding:0 8px;border:1px solid #cbd5dd;border-radius:8px;background:#fff;color:#0f1720;font:inherit;font-size:13px}',
       '#ieOverlay .ie-filters .ie-refresh{align-self:flex-end;height:34px;padding:0 12px;border:0;border-radius:8px;background:#1f5eff;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}',
+      '#ieOverlay .ie-people{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 2px;background:#fff;border-bottom:1px solid #e3e8ee}',
+      '#ieOverlay .ie-chip{display:inline-flex;align-items:baseline;gap:5px;border:1px solid #cbd5dd;background:#f6f8fa;border-radius:999px;padding:6px 11px;font:inherit;font-size:12px;color:#0f1720;cursor:pointer}',
+      '#ieOverlay .ie-chip:hover{border-color:#1f5eff}',
+      '#ieOverlay .ie-chip.on{border-color:#1f5eff;background:#eaf0ff;color:#123a9e;font-weight:700}',
+      '#ieOverlay .ie-chip i{font-style:normal;font-size:10.5px;color:#6b7a88}',
+      '#ieOverlay .ie-day{background:#fff;border:1px solid #e3e8ee;border-radius:10px;margin:10px 0 0;overflow:hidden}',
+      '#ieOverlay .ie-dayhead{display:flex;align-items:baseline;gap:8px;padding:8px 10px;background:#f6f8fa;border-bottom:1px solid #e9eef3}',
+      '#ieOverlay .ie-dayhead b{font-size:12.5px;color:#0f1720}',
+      '#ieOverlay .ie-dayhead span{font-size:11px;color:#6b7a88}',
+      '#ieOverlay .ie-dayhead em{margin-left:auto;font-style:normal;font-size:11px;color:#0f1720;font-weight:700}',
+      '#ieOverlay .ie-day table{font-size:12px}',
+      '#ieOverlay .ie-day tfoot td{background:#fbfcfd}',
+      '#ieOverlay .ie-person-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;padding:12px 2px 2px}',
+      '#ieOverlay .ie-person-head b{font-size:16px;color:#0f1720}',
+      '#ieOverlay .ie-person-head span{font-size:12px;color:#6b7a88}',
+      '#ieOverlay .ie-sec{margin:14px 0 4px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6b7a88}',
       '#ieOverlay .ie-cards{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 4px}',
       '#ieOverlay .ie-card{flex:1 1 120px;background:#fff;border:1px solid #e3e8ee;border-radius:10px;padding:8px 10px}',
       '#ieOverlay .ie-card small{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#6b7a88}',
@@ -136,15 +152,123 @@
     return out;
   }
 
+  function sumProd(list) {
+    var t = 0;
+    list.forEach(function (r) { t += r.produced; });
+    return t;
+  }
+
+  function sumExp(list) {
+    var t = 0;
+    list.forEach(function (r) { t += r.target * r.hours; });
+    return t;
+  }
+
+  function effText(prod, exp) {
+    return exp ? (Math.round(prod / exp * 1000) / 10) + '%' : '—';
+  }
+
+  /* the chips are the list of people. Choosing one makes that person the unit
+     being read: their own records, grouped by day, with their own totals. */
+  function paintPeople() {
+    var box = built.querySelector('#iePeople');
+    if (!box) return;
+    var scope = state.rows.filter(function (r) {
+      if (filters.hall && r.hall !== filters.hall) return false;
+      if (filters.line && r.line !== filters.line) return false;
+      if (filters.date && r.date !== filters.date) return false;
+      return true;
+    });
+    var people = uniq(scope, 'person');
+    if (filters.person && people.indexOf(filters.person) === -1) filters.person = '';
+    var html = '<button type="button" class="ie-chip' + (filters.person ? '' : ' on') + '" data-person="">Everyone <i>' + scope.length + '</i></button>';
+    people.forEach(function (p) {
+      var n = scope.filter(function (r) { return r.person === p; }).length;
+      html += '<button type="button" class="ie-chip' + (filters.person === p ? ' on' : '') + '" data-person="' + esc(p) + '">' +
+        esc(p) + ' <i>' + n + '</i></button>';
+    });
+    box.innerHTML = html;
+    box.querySelectorAll('.ie-chip').forEach(function (c) {
+      c.addEventListener('click', function () {
+        filters.person = c.getAttribute('data-person') || '';
+        paint();
+      });
+    });
+  }
+
+  function rowsTable(list, withDate) {
+    var html = '<table><thead><tr>' +
+      (withDate ? '<th>Date</th><th>Hall</th>' : '') +
+      '<th>Line</th><th>Worker</th><th>Hours</th><th>Target/h</th><th>Produced</th><th>Eff</th>' +
+      '</tr></thead><tbody>';
+    list.forEach(function (r) {
+      html += '<tr>' +
+        (withDate ? '<td>' + esc(r.date) + '</td><td>' + esc(r.hall) + '</td>' : '') +
+        '<td>' + esc(r.line || '—') + '</td>' +
+        '<td>' + esc(r.worker || '—') + '</td>' +
+        '<td class="n">' + r.hours + '</td>' +
+        '<td class="n">' + (r.target ? fmt(r.target) : '—') + '</td>' +
+        '<td class="n">' + fmt(r.produced) + '</td>' +
+        '<td class="n">' + effText(r.produced, r.target * r.hours) + '</td>' +
+        '</tr>';
+    });
+    var prod = sumProd(list), exp = sumExp(list);
+    html += '</tbody><tfoot><tr>' +
+      '<td colspan="' + (withDate ? 4 : 2) + '">' + list.length + (list.length === 1 ? ' row' : ' rows') + '</td>' +
+      '<td class="n"></td><td class="n"></td>' +
+      '<td class="n">' + fmt(prod) + '</td>' +
+      '<td class="n">' + effText(prod, exp) + '</td>' +
+      '</tr></tfoot></table>';
+    return html;
+  }
+
+  /* one person, on their own: their days, then their lines, then their totals */
+  function personHtml(rows) {
+    var byDate = {};
+    rows.forEach(function (r) { (byDate[r.date] = byDate[r.date] || []).push(r); });
+    var dates = Object.keys(byDate).sort().reverse();
+    var prod = sumProd(rows), exp = sumExp(rows);
+
+    var html = '<div class="ie-person-head"><b>' + esc(filters.person) + '</b>' +
+      '<span>' + dates.length + (dates.length === 1 ? ' day' : ' days') + ' · ' + rows.length +
+      (rows.length === 1 ? ' operation' : ' operations') + ' · produced ' + fmt(prod) +
+      ' · efficiency ' + effText(prod, exp) + '</span></div>';
+
+    dates.forEach(function (d) {
+      var list = byDate[d];
+      var halls = uniq(list, 'hall').join(', ');
+      html += '<div class="ie-day"><div class="ie-dayhead"><b>' + esc(d) + '</b><span>' + esc(halls) + '</span>' +
+        '<em>' + fmt(sumProd(list)) + '</em></div>' + rowsTable(list, false) + '</div>';
+    });
+
+    var byLine = {};
+    rows.forEach(function (r) { (byLine[r.line] = byLine[r.line] || []).push(r); });
+    var lines = Object.keys(byLine).sort();
+    if (lines.length > 1) {
+      html += '<div class="ie-sec">Lines in this view</div>';
+      html += '<table><thead><tr><th>Line</th><th>Days</th><th>Hours</th><th>Produced</th><th>Eff</th></tr></thead><tbody>';
+      lines.forEach(function (ln) {
+        var list = byLine[ln];
+        var days = {};
+        list.forEach(function (r) { days[r.date] = 1; });
+        var hours = 0;
+        list.forEach(function (r) { hours += r.hours; });
+        html += '<tr><td>' + esc(ln || '—') + '</td><td class="n">' + Object.keys(days).length + '</td>' +
+          '<td class="n">' + hours + '</td><td class="n">' + fmt(sumProd(list)) + '</td>' +
+          '<td class="n">' + effText(sumProd(list), sumExp(list)) + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    return html;
+  }
+
   function paint() {
     if (!built) return;
     var selHall = built.querySelector('#ieHall');
     var selLine = built.querySelector('#ieLine');
-    var selPerson = built.querySelector('#iePerson');
     var dateIn = built.querySelector('#ieDate');
     selHall.innerHTML = optionList(uniq(state.rows, 'hall'), 'All halls', filters.hall);
     selLine.innerHTML = optionList(uniq(state.rows, 'line'), 'All lines', filters.line);
-    selPerson.innerHTML = optionList(uniq(state.rows, 'person'), 'Everyone', filters.person);
     dateIn.value = filters.date || '';
 
     var body = built.querySelector('#ieBody');
@@ -152,18 +276,16 @@
     err.textContent = state.error || '';
     err.style.display = state.error ? '' : 'none';
 
-    var rows = matching();
-    var produced = 0, expected = 0;
-    rows.forEach(function (r) { produced += r.produced; expected += r.target * r.hours; });
+    paintPeople();
 
-    var people = {};
-    rows.forEach(function (r) { people[r.person] = 1; });
-    var days = {};
-    rows.forEach(function (r) { days[r.date] = 1; });
+    var rows = matching();
+    var produced = sumProd(rows), expected = sumExp(rows);
+    var people = {}, days = {};
+    rows.forEach(function (r) { people[r.person] = 1; days[r.date] = 1; });
 
     built.querySelector('#ieProduced').textContent = fmt(produced);
     built.querySelector('#ieExpected').textContent = fmt(expected);
-    built.querySelector('#ieEff').textContent = expected ? (Math.round(produced / expected * 1000) / 10) + '%' : '—';
+    built.querySelector('#ieEff').textContent = effText(produced, expected);
     built.querySelector('#iePeople').textContent = Object.keys(people).length;
     built.querySelector('#ieDays').textContent = Object.keys(days).length;
     built.querySelector('#ieStamp').textContent = state.at
@@ -178,31 +300,12 @@
       return;
     }
 
-    var html = '<table><thead><tr>' +
-      '<th>Date</th><th>Hall</th><th>Person</th><th>Line</th><th>Worker</th>' +
-      '<th>Hours</th><th>Target/h</th><th>Produced</th><th>Eff</th>' +
-      '</tr></thead><tbody>';
-    rows.forEach(function (r) {
-      var exp = r.target * r.hours;
-      var eff = exp ? Math.round(r.produced / exp * 1000) / 10 + '%' : '—';
-      html += '<tr>' +
-        '<td>' + esc(r.date) + '</td>' +
-        '<td>' + esc(r.hall) + '</td>' +
-        '<td>' + esc(r.person || '—') + '</td>' +
-        '<td>' + esc(r.line || '—') + '</td>' +
-        '<td>' + esc(r.worker || '—') + '</td>' +
-        '<td class="n">' + r.hours + '</td>' +
-        '<td class="n">' + (r.target ? fmt(r.target) : '—') + '</td>' +
-        '<td class="n">' + fmt(r.produced) + '</td>' +
-        '<td class="n">' + eff + '</td>' +
-        '</tr>';
-    });
-    html += '</tbody><tfoot><tr>' +
-      '<td colspan="5">' + rows.length + (rows.length === 1 ? ' row' : ' rows') + '</td>' +
-      '<td class="n"></td><td class="n"></td>' +
-      '<td class="n">' + fmt(produced) + '</td>' +
-      '<td class="n">' + (expected ? Math.round(produced / expected * 1000) / 10 + '%' : '—') + '</td>' +
-      '</tr></tfoot></table>';
+    if (filters.person) {
+      body.innerHTML = personHtml(rows);
+      return;
+    }
+
+    var html = rowsTable(rows, true);
     if (state.sheets) {
       html += '<div class="ie-note">' + state.sheets + ' monthly worker sheet' +
         (state.sheets === 1 ? ' is' : 's are') + ' also in the account.</div>';
@@ -245,10 +348,10 @@
       '<div class="ie-filters">' +
         '<label>Hall<select id="ieHall"></select></label>' +
         '<label>Line<select id="ieLine"></select></label>' +
-        '<label>Person<select id="iePerson"></select></label>' +
         '<label>Date<input type="date" id="ieDate"></label>' +
         '<button type="button" class="ie-refresh" id="ieRefresh">Refresh</button>' +
       '</div>' +
+      '<div class="ie-people" id="iePeople"></div>' +
       '<div class="ie-cards">' +
         '<div class="ie-card"><small>Produced</small><b id="ieProduced">—</b></div>' +
         '<div class="ie-card"><small>Target</small><b id="ieExpected">—</b></div>' +
@@ -263,7 +366,6 @@
     d.querySelector('#ieRefresh').addEventListener('click', function () { refresh(); });
     d.querySelector('#ieHall').addEventListener('change', function (e) { filters.hall = e.target.value; paint(); });
     d.querySelector('#ieLine').addEventListener('change', function (e) { filters.line = e.target.value; paint(); });
-    d.querySelector('#iePerson').addEventListener('change', function (e) { filters.person = e.target.value; paint(); });
     d.querySelector('#ieDate').addEventListener('change', function (e) { filters.date = e.target.value; paint(); });
     built = d;
   }
@@ -299,7 +401,7 @@
     });
   }
 
-  window.IEView = { open: open, close: close, refresh: refresh, __shape: shape };
+  window.IEView = { open: open, close: close, refresh: refresh, __shape: shape, __person: personHtml, __paint: paint, __setRows: function (rows, sheets) { state.rows = rows; state.sheets = sheets || 0; state.at = new Date(); }, __filters: filters };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', maybeButton);
   else maybeButton();
