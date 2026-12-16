@@ -157,6 +157,16 @@
         remove: function (id) {
           return fb.db.collection(CFG.data).doc(id).delete();
         },
+        listAll: function () {
+          return fb.db.collection(CFG.data).get().then(function (snap) {
+            var out = [];
+            snap.forEach(function (d) {
+              var v = d.data() || {};
+              out.push({ id: d.id, kind: v.kind, key: v.key, payload: v.payload, updated: v.updated, owner: v.owner, by: v.by });
+            });
+            return out;
+          });
+        },
         listOwn: function (uid) {
           return fb.db.collection(CFG.data).where('owner', '==', uid).get().then(function (snap) {
             var out = [];
@@ -383,6 +393,39 @@
     });
   }
 
+  /* ---------------- the IE account ---------------- */
+  /* The IE view belongs to one account: the member document carrying
+     role 'admin'. Only the console can write that field, so no phone can make
+     itself an admin. Everything here is read-only. */
+  var adminFlag = null;
+
+  function isAdmin() {
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn || !state.uid) return Promise.resolve(false);
+    if (adminFlag !== null) return Promise.resolve(adminFlag);
+    return ready().then(function (b) {
+      if (!b || !b.getMember) return false;
+      return b.getMember(state.uid).then(function (m) {
+        adminFlag = !!(m && m.role === 'admin');
+        return adminFlag;
+      });
+    }).catch(function () { return false; });
+  }
+
+  function allDocs() {
+    if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
+    if (!state.signedIn) return Promise.resolve({ ok: false, reason: 'signed-out' });
+    return ready().then(function (b) {
+      if (!b || !b.listAll) return { ok: false, reason: 'no-backend' };
+      return b.listAll().then(function (docs) {
+        return { ok: true, docs: docs || [] };
+      }).catch(function (e) {
+        return { ok: false, reason: 'refused', error: String(e && e.message || e) };
+      });
+    }).catch(function (e) {
+      return { ok: false, reason: 'unavailable', error: String(e && e.message || e) };
+    });
+  }
+
   /* ---------------- a record that was deleted here ---------------- */
   /* Deleting a report on the phone has to delete the account copy too, or the
      next fresh phone would pull the deleted report straight back. The id also
@@ -548,10 +591,12 @@
 
   function adopt(u) {
     if (!u) {
+      adminFlag = null;
       state.signedIn = false;
       state.uid = '';
       return;
     }
+    adminFlag = null;
     state.signedIn = true;
     state.uid = String(u.uid || '');
     state.name = (u.displayName || '') || String(u.email || '').split('@')[0];
@@ -595,6 +640,8 @@
     unsynced: unsynced,
     restore: restore,
     forget: forget,
+    isAdmin: isAdmin,
+    all: allDocs,
     status: function () {
       return { signedIn: state.signedIn, name: state.name, pending: Object.keys(pending).length, uploading: state.uploading };
     },
@@ -609,7 +656,9 @@
       collect: collect,
       restore: restore,
       sync: autoSync,
-      reset: function () { pending = {}; state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 }; }
+      isAdmin: isAdmin,
+      all: allDocs,
+      reset: function () { pending = {}; adminFlag = null; state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 }; }
     }
   };
 
