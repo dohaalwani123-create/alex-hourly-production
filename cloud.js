@@ -151,6 +151,11 @@
             return d.exists ? d.data() : null;
           });
         },
+        getMember: function (uid) {
+          return fb.db.collection(CFG.members).doc(uid).get().then(function (d) {
+            return d.exists ? d.data() : null;
+          });
+        },
         join: function (uid, name, code) {
           /* the rules check the code; a wrong one is refused there */
           return fb.db.collection(CFG.members).doc(uid).set({
@@ -219,14 +224,42 @@
   }
 
   /* ---------------- signing in ---------------- */
+  /* an account is only usable once it holds a member document, and that
+     document is what the invite code buys. Doing this on every sign-in means a
+     half-finished signup (created in Auth, refused by the rules) is repaired on
+     the next attempt instead of leaving a dead account behind. */
+  function ensureMember(b, user, name, code) {
+    var join = function () {
+      return b.join(user.uid, name, code).then(function () {
+        return { ok: true, created: true };
+      }).catch(function (e) {
+        return { ok: false, reason: 'create-failed', error: String(e && e.message || e) };
+      });
+    };
+    if (!b.getMember) return code ? join() : Promise.resolve({ ok: false, reason: 'needs-code' });
+    return b.getMember(user.uid).then(function (m) {
+      if (m && typeof m === 'object') return { ok: true, created: false };
+      if (!code) return { ok: false, reason: 'needs-code' };
+      return join();
+    }).catch(function () {
+      /* the rules are not published yet, so the member document cannot be read:
+         try to create it, which is the only useful thing left to do */
+      if (!code) return { ok: false, reason: 'needs-code' };
+      return join();
+    });
+  }
+
   function signIn(name, pass, code) {
     if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
     return ready().then(function (b) {
       return b.signIn(name, pass).then(function (user) {
-        state.signedIn = true;
-        state.name = String(name || '');
-        state.uid = String(user.uid || '');
-        return { ok: true, created: false, uid: user.uid };
+        return ensureMember(b, user, name, code).then(function (m) {
+          if (!m.ok) return m;
+          state.signedIn = true;
+          state.name = String(name || '');
+          state.uid = String(user.uid || '');
+          return { ok: true, created: m.created, uid: user.uid };
+        });
       }).catch(function (err) {
         /* an unknown account is created here, once, with the invite code */
         if (!/user-not-found|invalid-credential|invalid-login/i.test(String(err && err.code || err))) {
@@ -234,7 +267,8 @@
         }
         if (!code) return { ok: false, reason: 'needs-code' };
         return b.signUp(name, pass).then(function (user) {
-          return b.join(user.uid, name, code).then(function () {
+          return ensureMember(b, user, name, code).then(function (m) {
+            if (!m.ok) return m;
             state.signedIn = true;
             state.name = String(name || '');
             state.uid = String(user.uid || '');
