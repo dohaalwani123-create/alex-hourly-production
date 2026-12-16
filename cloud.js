@@ -143,6 +143,9 @@
         },
         signOut: function () { return fb.auth.signOut(); },
         currentUser: function () { return fb.auth.currentUser; },
+        /* the saved session comes back a moment after the page loads, so the app
+           has to be told when it arrives instead of asking once too early */
+        onUser: function (cb) { return fb.auth.onAuthStateChanged(cb); },
         put: function (id, data) {
           return fb.db.collection(CFG.data).doc(id).set(data, { merge: true });
         },
@@ -394,17 +397,24 @@
   }
 
   /* ---------------- wiring ---------------- */
+  function adopt(u) {
+    if (!u) {
+      state.signedIn = false;
+      state.uid = '';
+      return;
+    }
+    state.signedIn = true;
+    state.uid = String(u.uid || '');
+    state.name = (u.displayName || '') || String(u.email || '').split('@')[0];
+    ui();
+  }
+
   function boot() {
     if (!CFG.enabled || !CFG.firebase) return;
     ready().then(function (b) {
       if (!b) return;
-      var u = b.currentUser && b.currentUser();
-      if (u) {
-        state.signedIn = true;
-        state.uid = String(u.uid || '');
-        state.name = (u.displayName || '') || String(u.email || '').split('@')[0];
-        ui();
-      }
+      if (b.onUser) { b.onUser(adopt); return; }
+      adopt(b.currentUser && b.currentUser());
     }).catch(function () {});
     /* a last attempt to push what is queued when the page is put away */
     window.addEventListener('pagehide', function () { flush(); });
