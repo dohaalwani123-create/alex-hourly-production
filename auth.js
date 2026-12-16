@@ -192,6 +192,7 @@
   function buildGate() {
     style();
     var users = reg.users || [];
+    var cloudOn = !!(window.Cloud && window.Cloud.enabled());
     var d = document.createElement('div');
     d.className = 'gate';
     d.innerHTML =
@@ -209,6 +210,10 @@
             '<input id="gateName" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" placeholder="Your name"></label>' +
           '<label class="gate-fld"><span>Password</span>' +
             '<input id="gatePass" type="password" autocomplete="current-password" placeholder="Anything you will remember"></label>' +
+          (cloudOn
+            ? '<label class="gate-fld"><span>Invite code</span>' +
+              '<input id="gateCode" autocapitalize="none" spellcheck="false" placeholder="Only the first time"></label>'
+            : '') +
           '<button type="button" class="gate-go" id="gateGo">Enter</button>' +
           '<p class="gate-err" id="gateErr"></p>' +
           '<p class="gate-note">This is a local lock, not a secure login: the app has no server to check a password against, and anyone who opens this browser can read the data on this device.</p>' +
@@ -218,6 +223,7 @@
 
     var nameIn = d.querySelector('#gateName');
     var passIn = d.querySelector('#gatePass');
+    var codeIn = d.querySelector('#gateCode');
     var go = d.querySelector('#gateGo');
     var err = d.querySelector('#gateErr');
 
@@ -236,29 +242,60 @@
       if (!pass) { err.textContent = 'Type a password.'; passIn.focus(); return; }
       go.disabled = true;
       go.textContent = 'Opening…';
-      var r = readReg();
-      var u = userByName(r, name);
-      var first = !r.users.length;
-      if (!u) {
-        u = { id: (r.users.length + 1) + '-' + randHex(3), name: name, salt: randHex(8), hash: '', created: Date.now() };
-        r.users.push(u);
-      }
-      hashPass(pass, u.salt).then(function (h) {
-        u.hash = h;
-        u.lastIn = Date.now();
-        var moved = 0;
-        if (first && !r.migrated) {
-          moved = migrate(u);
-          r.migrated = true;
+      var code = codeIn ? String(codeIn.value || '').trim() : '';
+
+      /* the device profile always comes first and always works on its own.
+         When the shared store is switched on, the same username and password
+         also open the account that follows the person to other phones. */
+      function openDevice() {
+        var r = readReg();
+        var u = userByName(r, name);
+        var first = !r.users.length;
+        if (!u) {
+          u = { id: (r.users.length + 1) + '-' + randHex(3), name: name, salt: randHex(8), hash: '', created: Date.now() };
+          r.users.push(u);
         }
-        if (moved) r.moved = moved;
-        r.current = u.id;
-        writeReg(r);
-        location.reload();
+        return hashPass(pass, u.salt).then(function (h) {
+          u.hash = h;
+          u.lastIn = Date.now();
+          var moved = 0;
+          if (first && !r.migrated) {
+            moved = migrate(u);
+            r.migrated = true;
+          }
+          if (moved) r.moved = moved;
+          r.current = u.id;
+          writeReg(r);
+          location.reload();
+        });
+      }
+
+      if (!cloudOn) {
+        openDevice().catch(function () {
+          go.disabled = false;
+          go.textContent = 'Enter';
+          err.textContent = 'Could not set up the account on this device.';
+        });
+        return;
+      }
+
+      window.Cloud.signIn(name, pass, code).then(function (res) {
+        if (res && res.ok) return openDevice();
+        go.disabled = false;
+        go.textContent = 'Enter';
+        if (res && res.reason === 'needs-code') {
+          err.textContent = 'This username is new. Type the invite code to create it.';
+          if (codeIn) codeIn.focus();
+        } else if (res && res.reason === 'signin-failed') {
+          err.textContent = 'That username already exists with a different password.';
+          passIn.focus();
+        } else {
+          err.textContent = 'Could not reach the shared account. Your data on this phone is untouched. Try again in a moment.';
+        }
       }).catch(function () {
         go.disabled = false;
         go.textContent = 'Enter';
-        err.textContent = 'Could not set up the account on this device.';
+        err.textContent = 'Could not reach the shared account. Try again in a moment.';
       });
     }
 
