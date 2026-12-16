@@ -176,7 +176,17 @@
       '.gate-note{margin:14px 0 0;font-size:11px;line-height:1.5;color:#7b8894}',
       '.gate-who{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}',
       '.gate-chip{border:1px solid #cbd5dd;background:#f6f8fa;border-radius:999px;padding:6px 11px;font:inherit;font-size:12px;line-height:normal;color:#0f1720;text-align:center;cursor:pointer}',
-      '.gate-chip:hover{border-color:#1f5eff;color:#1f5eff}',
+      '.gate-chip:hover{color:#1f5eff}',
+      '.gate-chip-wrap{display:inline-flex;align-items:stretch;border:1px solid #cbd5dd;background:#f6f8fa;border-radius:999px;overflow:hidden}',
+      '.gate-chip-wrap:hover{border-color:#1f5eff}',
+      '.gate-chip-wrap .gate-chip{border:0;background:transparent;border-radius:0;padding:6px 3px 6px 11px}',
+      '.gate-chip-x{display:inline-flex;align-items:center;justify-content:center;width:22px;padding:0;border:0;border-left:1px solid #dde3e9;background:transparent;color:#8593a1;cursor:pointer}',
+      '.gate-chip-x svg{width:9px;height:9px}',
+      '.gate-chip-x:hover{color:#c0392b;background:#fdeaea}',
+      '.gate-confirm{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-radius:10px;border:1px solid #f0d59a;background:#fff8e6;font-size:11.5px;line-height:1.4;color:#5a4a20}',
+      '.gate-confirm-txt{flex:1 1 100%}',
+      '.gate-confirm button{border:1px solid #cbd5dd;background:#fff;border-radius:7px;padding:3px 9px;font:inherit;font-size:11px;cursor:pointer}',
+      '.gate-chip-yes{border-color:#c0392b;color:#c0392b}',
       '.who-btn{margin-left:8px;display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;max-width:112px;padding:5px 9px;border:1px solid rgba(255,255,255,.22);border-radius:9px;background:transparent;color:#fff;font:inherit;cursor:pointer}',
       '.who-btn b{font-size:11px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.who-btn span{font-size:9.5px;opacity:.65;letter-spacing:.04em;text-transform:uppercase}',
@@ -201,11 +211,7 @@
         '<div class="gate-body">' +
           '<h2>Who is using this device?</h2>' +
           '<p>Each username keeps its own data on this device. Nothing is sent anywhere.</p>' +
-          (users.length
-            ? '<div class="gate-who">' + users.map(function (u) {
-                return '<button type="button" class="gate-chip" data-name="' + esc(u.name) + '">' + esc(u.name) + '</button>';
-              }).join('') + '</div>'
-            : '') +
+          '<div class="gate-who" id="gateWho"></div>' +
           '<label class="gate-fld"><span>Username</span>' +
             '<input id="gateName" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" placeholder="Your name"></label>' +
           '<label class="gate-fld"><span>Password</span>' +
@@ -227,12 +233,62 @@
     var go = d.querySelector('#gateGo');
     var err = d.querySelector('#gateErr');
 
-    d.querySelectorAll('.gate-chip').forEach(function (c) {
-      c.addEventListener('click', function () {
-        nameIn.value = c.getAttribute('data-name');
-        passIn.focus();
+    /* The suggestions are drawn from the device register. Removing one only
+       marks that profile as hidden: the profile, its id and the data filed
+       under that id stay exactly where they are, and typing the name still
+       opens it. Nothing is deleted, on this phone or in the account. */
+    var whoBox = d.querySelector('#gateWho');
+
+    function paintWho() {
+      if (!whoBox) return;
+      var reg2 = readReg();
+      var shown = (reg2.users || []).filter(function (u) { return u && !u.hidden; });
+      if (!shown.length) { whoBox.innerHTML = ''; whoBox.style.display = 'none'; return; }
+      whoBox.style.display = '';
+      whoBox.innerHTML = shown.map(function (u) {
+        return '<span class="gate-chip-wrap">' +
+            '<button type="button" class="gate-chip" data-name="' + esc(u.name) + '">' + esc(u.name) + '</button>' +
+            '<button type="button" class="gate-chip-x" data-remove="' + esc(u.name) + '" title="Remove from this list" ' +
+              'aria-label="Remove ' + esc(u.name) + ' from the suggestions on this device">' +
+              '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' +
+            '</button></span>';
+      }).join('');
+      whoBox.querySelectorAll('.gate-chip').forEach(function (c) {
+        c.addEventListener('click', function () {
+          nameIn.value = c.getAttribute('data-name');
+          passIn.focus();
+        });
       });
-    });
+      whoBox.querySelectorAll('.gate-chip-x').forEach(function (x) {
+        x.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          askRemove(x.getAttribute('data-remove'));
+        });
+      });
+    }
+
+    function askRemove(name) {
+      var wrap = null;
+      whoBox.querySelectorAll('.gate-chip-wrap').forEach(function (w) {
+        var chip = w.querySelector('.gate-chip');
+        if (chip && chip.getAttribute('data-name') === name) wrap = w;
+      });
+      if (!wrap) return;
+      wrap.className = 'gate-chip-wrap gate-confirm';
+      wrap.innerHTML = '<span class="gate-confirm-txt">Remove ' + esc(name) + ' from this list? ' +
+          'The account and its data stay; you can still sign in by typing the name.</span>' +
+        '<button type="button" class="gate-chip-yes">Remove</button>' +
+        '<button type="button" class="gate-chip-no">Keep</button>';
+      wrap.querySelector('.gate-chip-yes').addEventListener('click', function () {
+        var reg3 = readReg();
+        var u = userByName(reg3, name);
+        if (u) { u.hidden = true; writeReg(reg3); }
+        paintWho();
+      });
+      wrap.querySelector('.gate-chip-no').addEventListener('click', function () { paintWho(); });
+    }
+
+    paintWho();
 
     function submit() {
       var name = String(nameIn.value || '').trim();
@@ -254,6 +310,10 @@
         if (!u) {
           u = { id: (r.users.length + 1) + '-' + randHex(3), name: name, salt: randHex(8), hash: '', created: Date.now() };
           r.users.push(u);
+        } else if (u.hidden) {
+          /* they are using this device again, so the name earns its place back
+             in the list. Only the suggestion changes, never the profile. */
+          u.hidden = false;
         }
         return hashPass(pass, u.salt).then(function (h) {
           u.hash = h;
