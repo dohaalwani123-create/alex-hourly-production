@@ -1318,13 +1318,13 @@
     for (var i = 0; i < els.length; i++) els[i].disabled = true;
   }
 
-  function openRemote(key) {
-    var item = remoteReports[key];
-    if (!item) return;
-    rep = normalizeReport(JSON.parse(JSON.stringify(item.payload)));
+  /* another person's record, in the normal view, locked for reading */
+  function openForeign(payload, person) {
+    if (!payload) return;
+    rep = normalizeReport(JSON.parse(JSON.stringify(payload)));
     readOnly = true;
-    viewingRemote = item.person;
-    curKey = 'remote:' + key;
+    viewingRemote = person || '';
+    curKey = 'remote:' + (person || 'record');
     openRows = {};
     $('#date').value = rep.date || '';
     $('#hall').value = rep.hall || '';
@@ -1333,6 +1333,15 @@
     renderAll();
     applyReadOnly();
   }
+
+  function openRemote(key) {
+    var item = remoteReports[key];
+    if (!item) return;
+    openForeign(item.payload, item.person);
+  }
+
+  /* the IE people screen opens records through here */
+  window.AlexAdmin = { openRecord: openForeign };
 
   /* ---------------- saved reports ---------------- */
   function renderRepList() {
