@@ -154,6 +154,9 @@
             return d.exists ? d.data() : null;
           });
         },
+        remove: function (id) {
+          return fb.db.collection(CFG.data).doc(id).delete();
+        },
         listOwn: function (uid) {
           return fb.db.collection(CFG.data).where('owner', '==', uid).get().then(function (snap) {
             var out = [];
@@ -370,6 +373,30 @@
     });
   }
 
+  /* ---------------- a record that was deleted here ---------------- */
+  /* Deleting a report on the phone has to delete the account copy too, or the
+     next fresh phone would pull the deleted report straight back. The id also
+     comes out of the uploaded marker, so an Undo leaves it waiting to upload
+     again instead of being mistaken for already-sent work. */
+  function forget(kind, key) {
+    var id = docId(kind, key);
+    delete pending[id];
+    var marker = uploadedMarker();
+    var ids = (marker.ids || []).filter(function (x) { return x !== id; });
+    writeJSON(UPLOADED_KEY, { at: Date.now(), ids: ids });
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn) return Promise.resolve({ ok: true, local: true });
+    return ready().then(function (b) {
+      if (!b || !b.remove) return { ok: false, reason: 'no-backend' };
+      return b.remove(id).then(function () {
+        return { ok: true, deleted: true };
+      }).catch(function (e) {
+        return { ok: false, error: String(e && e.message || e) };
+      });
+    }).catch(function (e) {
+      return { ok: false, error: String(e && e.message || e) };
+    });
+  }
+
   /* ---------------- bringing the account's data onto this phone ---------------- */
   /* Only records this phone does not have are added. Anything already here is
      left exactly as it is, because work in progress on a phone always wins over
@@ -486,6 +513,7 @@
     uploadLocal: uploadLocal,
     unsynced: unsynced,
     restore: restore,
+    forget: forget,
     status: function () {
       return { signedIn: state.signedIn, name: state.name, pending: Object.keys(pending).length, uploading: state.uploading };
     },
