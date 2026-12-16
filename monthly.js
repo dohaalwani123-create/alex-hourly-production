@@ -74,7 +74,15 @@
     } catch (e) { store = {}; }
   }
   function saveStore() {
-    try { localStorage.setItem(MON_DB, JSON.stringify(store)); return true; }
+    try {
+      localStorage.setItem(MON_DB, JSON.stringify(store));
+      /* a second, debounced copy for the shared account (off by default) */
+      try {
+        var k = recKey(cur.month, cur.pg, cur.line);
+        if (window.Cloud && store[k]) window.Cloud.note('sheet', k, store[k]);
+      } catch (e2) {}
+      return true;
+    }
     catch (e) { return false; }
   }
   function recKey(m, pg, line) { return m + '|' + norm(pg) + '|' + norm(line); }
