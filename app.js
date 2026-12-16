@@ -1362,7 +1362,7 @@
   function enterPerson(person, onBack) {
     if (!person || personView || !window.MonthlyTab || !window.MonthlyTab.beginPerson) return false;
     flush();
-    personView = { rep: rep, key: curKey, rows: openRows, readOnly: readOnly,
+    personView = { rep: rep, key: curKey, rows: openRows, compact: compactPref, readOnly: readOnly,
       remote: viewingRemote, meta: !$('#metaPanel').hidden, back: onBack, reports: Object.create(null) };
     (person.reports || []).forEach(function (d) {
       if (d.id && d.payload) personView.reports[d.id] = { payload: d.payload, person: person.name };
@@ -1374,6 +1374,11 @@
     readOnly = false; applyReadOnly();
     document.body.classList.add('view-person');
     $('#repHead').textContent = 'Saved reports · ' + person.name;
+    var search = document.createElement('label');
+    search.className = 'fld'; search.id = 'personReportFilter';
+    search.innerHTML = '<span>Search reports</span><input type="search" dir="auto" placeholder="Date, hall, style or worker" autocomplete="off">';
+    $('#repDlg').insertBefore(search, $('#repDlg .sheet-scroll'));
+    search.querySelector('input').addEventListener('input', renderRepList);
     readOnly = true;
     viewingRemote = person.name;
     var latest = keys.length ? personView.reports[keys[0]].payload : null;
@@ -1395,7 +1400,8 @@
     if ($('#repDlg').open) $('#repDlg').close();
     personView = null;
     document.body.classList.remove('view-person');
-    rep = saved.rep; curKey = saved.key; openRows = saved.rows;
+    rep = saved.rep; curKey = saved.key; openRows = saved.rows; compactPref = saved.compact;
+    var search = $('#personReportFilter'); if (search) search.remove();
     readOnly = saved.readOnly; viewingRemote = saved.remote;
     var banner = $('#roBanner');
     if (banner) banner.remove();
@@ -1433,8 +1439,17 @@
       return (a.data.hall || '').localeCompare(b.data.hall || '') ||
         (a.data.pg || '').localeCompare(b.data.pg || '', 'en', { numeric: true });
     });
+    var search = personView && $('#personReportFilter input');
+    var words = search ? search.value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
+    if (words.length) entries = entries.filter(function (entry) {
+      var r = entry.data;
+      var fields = [r.date, fmtDate(r.date, true), r.hall, r.pg, r.dept];
+      (r.rows || []).forEach(function (row) { if (row) fields.push(row.line, row.stage, row.worker, row.wid, row.wline, row.pg); });
+      var text = fields.join(' ').toLowerCase();
+      return words.every(function (w) { return text.indexOf(w) >= 0; });
+    });
     if (!entries.length) {
-      $('#repList').innerHTML = personView ? '<p class="rep-empty">No synced reports for this person.</p>' : '<p class="rep-empty">No saved reports yet. Everything you type is saved automatically.</p>';
+      $('#repList').innerHTML = words.length ? '<p class="rep-empty">No reports match this search.</p>' : personView ? '<p class="rep-empty">No synced reports for this person.</p>' : '<p class="rep-empty">No saved reports yet. Everything you type is saved automatically.</p>';
       return;
     }
     $('#repList').innerHTML = entries.map(function (en) {

@@ -1126,3 +1126,6 @@ body.ro #main input,body.ro #main select,body.ro #main textarea{background:#f6f8
 @media print{.view-person #roBanner{display:none}}
 
 .view-person .person-actions{display:flex;gap:6px;flex-wrap:wrap}
+
+#personReportFilter{padding:4px 16px 10px}
+.view-person #repDlg > .sheet-actions{display:none}
