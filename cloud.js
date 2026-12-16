@@ -26,8 +26,15 @@
   'use strict';
 
   var CFG = {
-    enabled: false,        /* the one switch */
-    firebase: null,        /* the firebaseConfig block, once the project exists */
+    enabled: true,         /* the one switch */
+    firebase: {
+      apiKey: 'AIzaSyAMtHmGLvEqGpQa7q8H6AYAZdu47fjHxqw',
+      authDomain: 'alex-hourly.firebaseapp.com',
+      projectId: 'alex-hourly',
+      storageBucket: 'alex-hourly.firebasestorage.app',
+      messagingSenderId: '172702222477',
+      appId: '1:172702222477:web:55defde14605469bb67ac4'
+    },
     sdk: '10.12.2',        /* pinned; check it resolves before switching on */
     members: 'members',
     data: 'data',
@@ -74,7 +81,16 @@
   }
 
   /* ---------------- document ids ---------------- */
-  function docId(kind, key) {
+  /* every document belongs to the account that wrote it, and its id says so:
+     two people entering the same hall and day keep their own document instead
+     of overwriting each other, and the rules can refuse a write to someone
+     else's record without guessing. */
+  function docId(kind, key, uid) {
+    var base = baseId(kind, key);
+    return (uid || state.uid || 'local') + '__' + base;
+  }
+
+  function baseId(kind, key) {
     key = String(key == null ? '' : key);
     if (kind === 'report') {
       var clean = key.split('#')[0];
@@ -155,7 +171,7 @@
   var pending = {};      /* id -> {kind, key, data} */
   var flushTimer = null;
   var attempt = 0;
-  var state = { signedIn: false, name: '', lastError: '', uploading: false, uploaded: 0, total: 0 };
+  var state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 };
 
   function note(kind, key, value) {
     if (!CFG.enabled || !CFG.firebase) return;
@@ -182,7 +198,7 @@
         return chain.then(function (acc) {
           if (!acc.ok) return acc;
           var p = pending[id];
-          var body = { kind: p.kind, key: p.key, payload: p.data, updated: Date.now(), by: state.name || '' };
+          var body = { kind: p.kind, key: p.key, payload: p.data, updated: Date.now(), by: state.name || '', owner: state.uid || '' };
           return b.put(id, body).then(function () {
             delete pending[id];
             wrote++;
@@ -209,6 +225,7 @@
       return b.signIn(name, pass).then(function (user) {
         state.signedIn = true;
         state.name = String(name || '');
+        state.uid = String(user.uid || '');
         return { ok: true, created: false, uid: user.uid };
       }).catch(function (err) {
         /* an unknown account is created here, once, with the invite code */
@@ -220,6 +237,7 @@
           return b.join(user.uid, name, code).then(function () {
             state.signedIn = true;
             state.name = String(name || '');
+            state.uid = String(user.uid || '');
             return { ok: true, created: true, uid: user.uid };
           });
         }).catch(function (e2) {
@@ -269,7 +287,7 @@
         return chain.then(function (acc) {
           if (!acc.ok) return acc;
           var id = docId(it.kind, it.key);
-          var body = { kind: it.kind, key: it.key, payload: it.data, updated: Date.now(), by: state.name || '', from: 'device-upload' };
+          var body = { kind: it.kind, key: it.key, payload: it.data, updated: Date.now(), by: state.name || '', owner: state.uid || '', from: 'device-upload' };
           return b.put(id, body).then(function () {
             wrote.push({ id: id, updated: body.updated });
             state.uploaded = wrote.length;
@@ -349,6 +367,7 @@
       var u = b.currentUser && b.currentUser();
       if (u) {
         state.signedIn = true;
+        state.uid = String(u.uid || '');
         state.name = (u.displayName || '') || String(u.email || '').split('@')[0];
         ui();
       }
@@ -374,11 +393,11 @@
     __config: CFG,
     __test: {
       setBackend: function (b) { backend = b; },
-      setSignedIn: function (name) { state.signedIn = !!name; state.name = name || ''; },
+      setSignedIn: function (name, uid) { state.signedIn = !!name; state.name = name || ''; state.uid = uid || (name ? 'uid-test' : ''); },
       enable: function (on) { CFG.enabled = !!on; CFG.firebase = on ? (CFG.firebase || { test: true }) : null; },
       docId: docId,
       collect: collect,
-      reset: function () { pending = {}; state = { signedIn: false, name: '', lastError: '', uploading: false, uploaded: 0, total: 0 }; }
+      reset: function () { pending = {}; state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 }; }
     }
   };
 
