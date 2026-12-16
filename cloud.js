@@ -1,0 +1,387 @@
+/* Alex Apparels · shared data (switched off)
+   ---------------------------------------------------------------------------
+   This file is the bridge between the app on a phone and a shared store, so the
+   same username on another phone brings that user's own data.
+
+   IT IS SWITCHED OFF. CFG.enabled is false and CFG.firebase is empty, so every
+   function here returns immediately and nothing leaves the device. It only
+   starts working when both are filled in, which happens after the factory's
+   project exists and Doha has agreed that production data sits on Google's
+   servers.
+
+   Design notes
+   - The local store stays the source of truth on the device. A save writes to
+     the phone first, always, exactly as before. The cloud copy is a second
+     write, debounced, so a phone with no signal keeps working.
+   - Every record has an id built from its own content: date, hall and style for
+     an hourly report, month, style and line for a worker sheet. Uploading the
+     same record twice, or from two phones, writes the same document. Nothing
+     is duplicated and nothing is overwritten by accident.
+   - Uploading a device's data never deletes anything on the device. It writes
+     a copy, reads it back, and only then marks it as uploaded.
+   - The invite code is not in this file. Account creation writes a member
+     document carrying the code, and the server rules decide whether that code
+     is the right one. A code in a public file would be no gate at all. */
+(function () {
+  'use strict';
+
+  var CFG = {
+    enabled: false,        /* the one switch */
+    firebase: null,        /* the firebaseConfig block, once the project exists */
+    sdk: '10.12.2',        /* pinned; check it resolves before switching on */
+    members: 'members',
+    data: 'data',
+    debounceMs: 2500,
+    retries: [5000, 15000, 60000, 300000]
+  };
+
+  var SDK_BASE = 'https://www.gstatic.com/firebasejs/';
+  var SDK_FILES = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'];
+  var UPLOADED_KEY = 'alexCloudUploaded_v1';
+  var REPORT_KEY = 'alexReport_v2';
+  var SHEET_KEY = 'alexMonthly_v1';
+  var MANPOWER_KEY = 'alexManpower_v1';
+
+  /* ---------------- small helpers ---------------- */
+  function slug(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'x';
+  }
+  function hash(s) {
+    var h = 0x811c9dc5, i;
+    s = String(s == null ? '' : s);
+    for (i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+  function emailFor(name) {
+    /* Firebase wants an email shape; nobody is ever emailed. .invalid can never
+       be a real domain, so no one can receive a reset for another person. */
+    return slug(name) + '@alex-hourly.invalid';
+  }
+  function readJSON(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      var v = JSON.parse(raw);
+      return v && typeof v === 'object' ? v : fallback;
+    } catch (e) { return fallback; }
+  }
+  function writeJSON(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (e) { return false; }
+  }
+
+  /* ---------------- document ids ---------------- */
+  function docId(kind, key) {
+    key = String(key == null ? '' : key);
+    if (kind === 'report') {
+      var clean = key.split('#')[0];
+      try {
+        var a = JSON.parse(clean);
+        if (Array.isArray(a) && a.length >= 3) return 'r_' + slug(a[0]) + '_' + slug(a[1]) + '_' + slug(a[2]);
+      } catch (e) {}
+      return 'r_' + hash(clean);
+    }
+    if (kind === 'sheet') return 's_' + slug(key.split('#')[0]);
+    if (kind === 'manpower') return 'm_' + slug(key);
+    return 'k_' + slug(kind) + '_' + hash(key);
+  }
+
+  /* ---------------- backend ---------------- */
+  /* The real backend is Firestore behind Firebase sign-in. A test can swap in
+     its own object with put/get/signIn/signUp and the same code paths run. */
+  var backend = null;
+  var loading = null;
+
+  function loadSDK() {
+    if (loading) return loading;
+    loading = new Promise(function (resolve, reject) {
+      var left = SDK_FILES.length;
+      SDK_FILES.forEach(function (f) {
+        var s = document.createElement('script');
+        s.src = SDK_BASE + CFG.sdk + '/' + f;
+        s.onload = function () { if (--left === 0) resolve(); };
+        s.onerror = function () { reject(new Error('could not load ' + f)); };
+        document.head.appendChild(s);
+      });
+    }).then(function () {
+      if (!window.firebase) throw new Error('firebase missing');
+      if (!window.firebase.apps.length) window.firebase.initializeApp(CFG.firebase);
+      var auth = window.firebase.auth();
+      var db = window.firebase.firestore();
+      return { auth: auth, db: db };
+    });
+    return loading;
+  }
+
+  function realBackend() {
+    return loadSDK().then(function (fb) {
+      return {
+        signIn: function (name, pass) {
+          return fb.auth.signInWithEmailAndPassword(emailFor(name), pass).then(function (c) { return c.user; });
+        },
+        signUp: function (name, pass) {
+          return fb.auth.createUserWithEmailAndPassword(emailFor(name), pass).then(function (c) { return c.user; });
+        },
+        signOut: function () { return fb.auth.signOut(); },
+        currentUser: function () { return fb.auth.currentUser; },
+        put: function (id, data) {
+          return fb.db.collection(CFG.data).doc(id).set(data, { merge: true });
+        },
+        get: function (id) {
+          return fb.db.collection(CFG.data).doc(id).get().then(function (d) {
+            return d.exists ? d.data() : null;
+          });
+        },
+        join: function (uid, name, code) {
+          /* the rules check the code; a wrong one is refused there */
+          return fb.db.collection(CFG.members).doc(uid).set({
+            name: String(name || ''), code: String(code || ''), joined: Date.now()
+          }, { merge: true });
+        }
+      };
+    });
+  }
+
+  function ready() {
+    if (!CFG.enabled || !CFG.firebase) return Promise.resolve(null);
+    if (backend) return Promise.resolve(backend);
+    return realBackend().then(function (b) { backend = b; return b; });
+  }
+
+  /* ---------------- pending writes ---------------- */
+  var pending = {};      /* id -> {kind, key, data} */
+  var flushTimer = null;
+  var attempt = 0;
+  var state = { signedIn: false, name: '', lastError: '', uploading: false, uploaded: 0, total: 0 };
+
+  function note(kind, key, value) {
+    if (!CFG.enabled || !CFG.firebase) return;
+    if (!state.signedIn || !value) return;
+    var id = docId(kind, key);
+    pending[id] = { kind: kind, key: String(key), data: value };
+    schedule(CFG.debounceMs);
+  }
+
+  function schedule(ms) {
+    if (flushTimer) clearTimeout(flushTimer);
+    flushTimer = setTimeout(function () { flush(); }, ms);
+  }
+
+  function flush() {
+    if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
+    var ids = Object.keys(pending);
+    if (!ids.length) return Promise.resolve({ ok: true, wrote: 0 });
+    return ready().then(function (b) {
+      if (!b || !state.signedIn) return { ok: false, reason: 'signed-out' };
+      var wrote = 0;
+      return ids.reduce(function (chain, id) {
+        return chain.then(function (acc) {
+          if (!acc.ok) return acc;
+          var p = pending[id];
+          var body = { kind: p.kind, key: p.key, payload: p.data, updated: Date.now(), by: state.name || '' };
+          return b.put(id, body).then(function () {
+            delete pending[id];
+            wrote++;
+            return { ok: true };
+          });
+        });
+      }, Promise.resolve({ ok: true })).then(function (res) {
+        attempt = 0;
+        state.lastError = '';
+        return { ok: res.ok, wrote: wrote };
+      }).catch(function (e) {
+        state.lastError = String(e && e.message || e);
+        attempt = Math.min(attempt + 1, CFG.retries.length);
+        schedule(CFG.retries[attempt - 1]);
+        return { ok: false, error: state.lastError, pending: Object.keys(pending).length };
+      });
+    });
+  }
+
+  /* ---------------- signing in ---------------- */
+  function signIn(name, pass, code) {
+    if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
+    return ready().then(function (b) {
+      return b.signIn(name, pass).then(function (user) {
+        state.signedIn = true;
+        state.name = String(name || '');
+        return { ok: true, created: false, uid: user.uid };
+      }).catch(function (err) {
+        /* an unknown account is created here, once, with the invite code */
+        if (!/user-not-found|invalid-credential|invalid-login/i.test(String(err && err.code || err))) {
+          return { ok: false, reason: 'signin-failed', error: String(err && err.message || err) };
+        }
+        if (!code) return { ok: false, reason: 'needs-code' };
+        return b.signUp(name, pass).then(function (user) {
+          return b.join(user.uid, name, code).then(function () {
+            state.signedIn = true;
+            state.name = String(name || '');
+            return { ok: true, created: true, uid: user.uid };
+          });
+        }).catch(function (e2) {
+          return { ok: false, reason: 'create-failed', error: String(e2 && e2.message || e2) };
+        });
+      });
+    }).catch(function (e) {
+      return { ok: false, reason: 'unavailable', error: String(e && e.message || e) };
+    });
+  }
+
+  /* ---------------- uploading what is on this device ---------------- */
+  function collect() {
+    var out = [];
+    var reports = readJSON(REPORT_KEY, {});
+    Object.keys(reports).forEach(function (k) {
+      out.push({ kind: 'report', key: k, data: reports[k] });
+    });
+    var sheets = readJSON(SHEET_KEY, {});
+    Object.keys(sheets).forEach(function (k) {
+      out.push({ kind: 'sheet', key: k, data: sheets[k] });
+    });
+    var mp = readJSON(MANPOWER_KEY, null);
+    if (mp && mp.ids) out.push({ kind: 'manpower', key: 'import', data: mp });
+    return out;
+  }
+
+  function uploadedMarker() { return readJSON(UPLOADED_KEY, { ids: [] }) || { ids: [] }; }
+
+  function unsynced() {
+    var done = {};
+    (uploadedMarker().ids || []).forEach(function (id) { done[id] = 1; });
+    return collect().filter(function (r) { return !done[docId(r.kind, r.key)]; });
+  }
+
+  function uploadLocal(onProgress) {
+    if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
+    if (!state.signedIn) return Promise.resolve({ ok: false, reason: 'signed-out' });
+    var items = unsynced();
+    if (!items.length) return Promise.resolve({ ok: true, wrote: 0, total: 0 });
+    state.uploading = true;
+    state.uploaded = 0;
+    state.total = items.length;
+    return ready().then(function (b) {
+      var wrote = [];
+      return items.reduce(function (chain, it) {
+        return chain.then(function (acc) {
+          if (!acc.ok) return acc;
+          var id = docId(it.kind, it.key);
+          var body = { kind: it.kind, key: it.key, payload: it.data, updated: Date.now(), by: state.name || '', from: 'device-upload' };
+          return b.put(id, body).then(function () {
+            wrote.push({ id: id, updated: body.updated });
+            state.uploaded = wrote.length;
+            if (onProgress) { try { onProgress(state.uploaded, state.total); } catch (e) {} }
+            return { ok: true };
+          });
+        });
+      }, Promise.resolve({ ok: true })).then(function (res) {
+        if (!res.ok) return { ok: false, wrote: wrote.length, total: items.length, error: state.lastError };
+        /* read every document back before calling it uploaded. Nothing on the
+           device is touched, so a failure here costs nothing. */
+        return wrote.reduce(function (chain, w) {
+          return chain.then(function (acc) {
+            if (!acc.ok) return acc;
+            return b.get(w.id).then(function (doc) {
+              if (!doc || Number(doc.updated) !== w.updated) return { ok: false, at: w.id };
+              return { ok: true };
+            });
+          });
+        }, Promise.resolve({ ok: true })).then(function (check) {
+          state.uploading = false;
+          if (!check.ok) return { ok: false, wrote: wrote.length, total: items.length, error: 'read-back-failed', at: check.at };
+          var marker = uploadedMarker();
+          var ids = marker.ids || [];
+          wrote.forEach(function (w) { if (ids.indexOf(w.id) === -1) ids.push(w.id); });
+          writeJSON(UPLOADED_KEY, { at: Date.now(), ids: ids });
+          return { ok: true, wrote: wrote.length, total: items.length };
+        });
+      }).catch(function (e) {
+        state.uploading = false;
+        return { ok: false, wrote: state.uploaded, total: items.length, error: String(e && e.message || e) };
+      });
+    });
+  }
+
+  /* ---------------- the bar that offers the upload ---------------- */
+  function ui() {
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn) return;
+    var todo = unsynced();
+    if (!todo.length) return;
+    if (document.getElementById('cloudBar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'cloudBar';
+    bar.className = 'gate-bar';
+    bar.innerHTML =
+      '<span id="cloudMsg">' + todo.length + ' ' + (todo.length === 1 ? 'record' : 'records') +
+      ' on this phone ' + (todo.length === 1 ? 'is' : 'are') + ' not in your account yet. ' +
+      'Nothing is deleted from this phone.</span>' +
+      '<span><button type="button" id="cloudGo">Upload</button> ' +
+      '<button type="button" id="cloudLater">Not now</button></span>';
+    document.body.appendChild(bar);
+    var msg = bar.querySelector('#cloudMsg');
+    bar.querySelector('#cloudLater').addEventListener('click', function () { bar.remove(); });
+    bar.querySelector('#cloudGo').addEventListener('click', function () {
+      bar.querySelector('#cloudGo').disabled = true;
+      bar.querySelector('#cloudLater').disabled = true;
+      msg.textContent = 'Uploading…';
+      uploadLocal(function (done, total) { msg.textContent = 'Uploading ' + done + ' of ' + total + '…'; })
+        .then(function (res) {
+          if (res.ok) { bar.remove(); return; }
+          msg.textContent = 'Upload stopped after ' + res.wrote + ' of ' + res.total +
+            '. Nothing was deleted. ';
+          var retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = 'Try again';
+          retry.addEventListener('click', function () { bar.remove(); ui(); });
+          bar.appendChild(retry);
+        });
+    });
+  }
+
+  /* ---------------- wiring ---------------- */
+  function boot() {
+    if (!CFG.enabled || !CFG.firebase) return;
+    ready().then(function (b) {
+      if (!b) return;
+      var u = b.currentUser && b.currentUser();
+      if (u) {
+        state.signedIn = true;
+        state.name = (u.displayName || '') || String(u.email || '').split('@')[0];
+        ui();
+      }
+    }).catch(function () {});
+    /* a last attempt to push what is queued when the page is put away */
+    window.addEventListener('pagehide', function () { flush(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) flush();
+    });
+  }
+
+  window.Cloud = {
+    enabled: function () { return !!(CFG.enabled && CFG.firebase); },
+    note: note,
+    flush: flush,
+    signIn: signIn,
+    uploadLocal: uploadLocal,
+    unsynced: unsynced,
+    status: function () {
+      return { signedIn: state.signedIn, name: state.name, pending: Object.keys(pending).length, uploading: state.uploading };
+    },
+    ui: ui,
+    __config: CFG,
+    __test: {
+      setBackend: function (b) { backend = b; },
+      setSignedIn: function (name) { state.signedIn = !!name; state.name = name || ''; },
+      enable: function (on) { CFG.enabled = !!on; CFG.firebase = on ? (CFG.firebase || { test: true }) : null; },
+      docId: docId,
+      collect: collect,
+      reset: function () { pending = {}; state = { signedIn: false, name: '', lastError: '', uploading: false, uploaded: 0, total: 0 }; }
+    }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
