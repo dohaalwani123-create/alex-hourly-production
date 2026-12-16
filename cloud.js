@@ -440,6 +440,8 @@
   }
 
   /* ---------------- wiring ---------------- */
+  var restoredThisLoad = false;
+
   function adopt(u) {
     if (!u) {
       state.signedIn = false;
@@ -449,15 +451,13 @@
     state.signedIn = true;
     state.uid = String(u.uid || '');
     state.name = (u.displayName || '') || String(u.email || '').split('@')[0];
-    var doneKey = 'alexRestored_' + state.uid;
-    var already = '';
-    try { already = window.sessionStorage.getItem(doneKey) || ''; } catch (e) {}
-    if (already) { ui(); return; }
-    try { window.sessionStorage.setItem(doneKey, '1'); } catch (e) {}
+    /* once per page load: the flag lives in memory, so a reload after a restore
+       starts a fresh check (which then finds nothing new) instead of being
+       skipped by a marker left over from earlier in the tab */
+    if (restoredThisLoad) { ui(); return; }
+    restoredThisLoad = true;
     restore().then(function (r) {
       if (r && r.ok && r.added > 0) {
-        /* the app is already drawn: reload once so the records that arrived are
-           on screen. The marker above stops this from looping. */
         try { location.reload(); return; } catch (e) {}
       }
       ui();
