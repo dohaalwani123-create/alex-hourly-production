@@ -154,6 +154,16 @@
             return d.exists ? d.data() : null;
           });
         },
+        listOwn: function (uid) {
+          return fb.db.collection(CFG.data).where('owner', '==', uid).get().then(function (snap) {
+            var out = [];
+            snap.forEach(function (d) {
+              var v = d.data() || {};
+              out.push({ id: d.id, kind: v.kind, key: v.key, payload: v.payload, updated: v.updated });
+            });
+            return out;
+          });
+        },
         getMember: function (uid) {
           return fb.db.collection(CFG.members).doc(uid).get().then(function (d) {
             return d.exists ? d.data() : null;
@@ -360,6 +370,39 @@
     });
   }
 
+  /* ---------------- bringing the account's data onto this phone ---------------- */
+  /* Only records this phone does not have are added. Anything already here is
+     left exactly as it is, because work in progress on a phone always wins over
+     an older copy from the account. */
+  function restore() {
+    if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
+    if (!state.signedIn || !state.uid) return Promise.resolve({ ok: false, reason: 'signed-out' });
+    return ready().then(function (b) {
+      if (!b || !b.listOwn) return { ok: false, reason: 'no-backend' };
+      return b.listOwn(state.uid).then(function (docs) {
+        if (!docs || !docs.length) return { ok: true, added: 0 };
+        var reports = readJSON(REPORT_KEY, {});
+        var sheets = readJSON(SHEET_KEY, {});
+        var mp = readJSON(MANPOWER_KEY, null);
+        var added = 0;
+        docs.forEach(function (d) {
+          if (!d || !d.kind || d.payload == null) return;
+          if (d.kind === 'report' && !reports[d.key]) { reports[d.key] = d.payload; added++; }
+          else if (d.kind === 'sheet' && !sheets[d.key]) { sheets[d.key] = d.payload; added++; }
+          else if (d.kind === 'manpower' && !mp) { mp = d.payload; added++; }
+        });
+        if (added) {
+          writeJSON(REPORT_KEY, reports);
+          writeJSON(SHEET_KEY, sheets);
+          if (mp) writeJSON(MANPOWER_KEY, mp);
+        }
+        return { ok: true, added: added };
+      });
+    }).catch(function (e) {
+      return { ok: false, reason: 'unavailable', error: String(e && e.message || e) };
+    });
+  }
+
   /* ---------------- the bar that offers the upload ---------------- */
   function ui() {
     if (!CFG.enabled || !CFG.firebase || !state.signedIn) return;
@@ -406,7 +449,19 @@
     state.signedIn = true;
     state.uid = String(u.uid || '');
     state.name = (u.displayName || '') || String(u.email || '').split('@')[0];
-    ui();
+    var doneKey = 'alexRestored_' + state.uid;
+    var already = '';
+    try { already = window.sessionStorage.getItem(doneKey) || ''; } catch (e) {}
+    if (already) { ui(); return; }
+    try { window.sessionStorage.setItem(doneKey, '1'); } catch (e) {}
+    restore().then(function (r) {
+      if (r && r.ok && r.added > 0) {
+        /* the app is already drawn: reload once so the records that arrived are
+           on screen. The marker above stops this from looping. */
+        try { location.reload(); return; } catch (e) {}
+      }
+      ui();
+    });
   }
 
   function boot() {
@@ -430,6 +485,7 @@
     signIn: signIn,
     uploadLocal: uploadLocal,
     unsynced: unsynced,
+    restore: restore,
     status: function () {
       return { signedIn: state.signedIn, name: state.name, pending: Object.keys(pending).length, uploading: state.uploading };
     },
@@ -441,6 +497,7 @@
       enable: function (on) { CFG.enabled = !!on; CFG.firebase = on ? (CFG.firebase || { test: true }) : null; },
       docId: docId,
       collect: collect,
+      restore: restore,
       reset: function () { pending = {}; state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 }; }
     }
   };
