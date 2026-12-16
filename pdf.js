@@ -196,7 +196,8 @@ window.PDFBuilder = (function () {
       items.forEach(function (it, i) {
         var bx = M + avail - (items.length - i) * cw;
         page.drawRectangle({ x: bx, y: y - 29, width: cw, height: 28, borderColor: LINE, borderWidth: 0.6 });
-        T.draw(page, it[0], { x: bx, y: y - (i ? 9 : 16), size: i ? 6 : 9, font: bold, color: MUTED, w: cw - 6, align: 'center' });
+        var uniform = !!snap.exportOwner || i > 0;
+        T.draw(page, it[0], { x: bx, y: y - (uniform ? 9 : 16), size: uniform ? 6 : 9, font: bold, color: MUTED, w: cw - 6, align: 'center' });
         T.draw(page, it[1] || '', { x: bx, y: y - 21, size: 9, font: bold, color: INK, w: cw - 6, align: 'center', maxW: cw - 6 });
       });
       y -= 36;

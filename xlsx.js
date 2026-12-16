@@ -397,7 +397,7 @@ window.XLSXBuilder = (function () {
     var rows = [];
     var r = 1;
     rows.push(rowXml(r, [{ v: 'Shift summary', s: S.title }], 24));
-    rows.push(rowXml(r + 1, [{ v: snap.dateLabel + ' · ' + (snap.hall || '—') + ' · ' + (snap.dept || '—'), s: S.note }], 18));
+    rows.push(rowXml(r + 1, [{ v: (snap.exportOwner ? snap.exportOwner + ' · ' : '') + snap.dateLabel + ' · ' + (snap.hall || '—') + ' · ' + (snap.dept || '—'), s: S.note }], 18));
 
     r = 3;
     rows.push(rowXml(r, [

@@ -39,7 +39,7 @@
     var st = window.Cloud && window.Cloud.status && window.Cloud.status();
     return st && st.signedIn && st.uid === adminUid ? adminUid : '';
   }
-  var filters = { hall: '', line: '', person: '', date: '' };
+  var filters = { hall: '', style: '', person: '', date: '' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -53,7 +53,16 @@
     return !!(member && member.id && member.id !== uid && !retired[member.id] && member.role !== 'admin' && String(member.name || '').trim());
   }
 
-  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  function cellTotal(v) {
+    if (!Array.isArray(v)) return num(v);
+    return v.reduce(function (sum, pair) {
+      if (!Array.isArray(pair)) return sum;
+      return sum + (pair[0] === '' || pair[0] == null ? 1 : num(pair[0])) * num(pair[1]);
+    }, 0);
+  }
+  function cleanLabel(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' '); }
+  function styleKey(v) { return 's:' + cleanLabel(v).toLowerCase(); }
 
   function style() {
     if (document.getElementById('ieStyle')) return;
@@ -111,7 +120,8 @@
       '#ieOverlay tfoot td{font-weight:700;background:#f6f8fa;border-top:2px solid #dde3e9}',
       '#ieOverlay .ie-empty{padding:24px 4px;color:#6b7a88;font-size:13px;line-height:1.5}',
       '#ieOverlay .ie-err{padding:10px 14px;background:#fdeaea;color:#8c2b20;font-size:12px;border-bottom:1px solid #f3c9c4}',
-      '#ieOverlay .ie-note{padding:0 14px 8px;color:#6b7a88;font-size:11px}',
+      '#ieOverlay .ie-note{padding:0 4px 8px;color:#6b7a88;font-size:11px}',
+      '#ieOverlay .ie-style-table{overflow-x:auto}#ieOverlay .ie-style-table th.n{text-align:right}#ieOverlay .ie-unassigned{color:#627083}',
       '.ie-btn{margin-left:8px;display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;max-width:112px;padding:5px 9px;border:1px solid rgba(255,255,255,.22);border-radius:9px;background:transparent;color:#fff;font:inherit;cursor:pointer}',
       '.ie-btn b{font-size:11px;font-weight:700}',
       '.ie-btn span{font-size:9.5px;opacity:.65;letter-spacing:.04em;text-transform:uppercase}',
@@ -137,13 +147,14 @@
         Object.keys(v).forEach(function (k) {
           var raw = v[k];
           if (raw === '' || raw == null) return;   /* an empty cell is not an hour */
-          var n = Number(raw);
-          if (isFinite(n)) { produced += n; hours++; }
+          if (Array.isArray(raw) && !raw.length) return;
+          produced += cellTotal(raw); hours++;
         });
         if (!hours) return;
         rows.push({
           date: String(p.date || ''),
-          hall: String(p.hall || ''),
+          hall: cleanLabel(p.hall),
+          style: cleanLabel(p.pg) || cleanLabel(row.pg),
           person: person,
           line: String(row.line || row.stage || ''),
           worker: String(row.worker || ''),
@@ -196,8 +207,7 @@
   function matching() {
     return state.rows.filter(function (r) {
       if (filters.hall && r.hall !== filters.hall) return false;
-      if (filters.line && r.line !== filters.line) return false;
-      if (filters.person && r.person !== filters.person) return false;
+      if (filters.style && styleKey(r.style) !== filters.style) return false;
       if (filters.date && r.date !== filters.date) return false;
       return true;
     });
@@ -233,33 +243,37 @@
     return exp ? (Math.round(prod / exp * 1000) / 10) + '%' : '—';
   }
 
-  /* the chips are the list of people. Choosing one makes that person the unit
-     being read: their own records, grouped by day, with their own totals. */
-  function paintPeople() {
-    var box = built.querySelector('#iePeopleList');
-    if (!box) return;
-    if (state.view !== 'overview') { box.innerHTML = ''; box.style.display = 'none'; return; }
-    var scope = state.rows.filter(function (r) {
-      if (filters.hall && r.hall !== filters.hall) return false;
-      if (filters.line && r.line !== filters.line) return false;
-      if (filters.date && r.date !== filters.date) return false;
-      return true;
+  function styleOptions(rows) {
+    var seen = Object.create(null);
+    rows.forEach(function (r) { var k = styleKey(r.style); if (!(k in seen)) seen[k] = r.style || 'No style entered'; });
+    var keys = Object.keys(seen).sort(function (a, b) { return seen[a].localeCompare(seen[b], 'en', { numeric: true }); });
+    if (filters.style && !(filters.style in seen)) filters.style = '';
+    return '<option value="">All styles</option>' + keys.map(function (k) {
+      return '<option value="' + esc(k) + '"' + (filters.style === k ? ' selected' : '') + '>' + esc(seen[k]) + '</option>';
+    }).join('');
+  }
+
+  function styleTotals(rows) {
+    var groups = Object.create(null);
+    rows.forEach(function (r) {
+      var key = JSON.stringify([r.date, r.hall.toLowerCase(), styleKey(r.style)]);
+      var entry = groups[key] || (groups[key] = { date: r.date, hall: r.hall, style: r.style, produced: 0 });
+      entry.produced += r.produced;
     });
-    var people = uniq(scope, 'person');
-    if (filters.person && people.indexOf(filters.person) === -1) filters.person = '';
-    var html = '<button type="button" class="ie-chip' + (filters.person ? '' : ' on') + '" data-person="">Everyone <i>' + scope.length + '</i></button>';
-    people.forEach(function (p) {
-      var n = scope.filter(function (r) { return r.person === p; }).length;
-      html += '<button type="button" class="ie-chip' + (filters.person === p ? ' on' : '') + '" data-person="' + esc(p) + '">' +
-        esc(p) + ' <i>' + n + '</i></button>';
+    return Object.values(groups).sort(function (a, b) {
+      return b.date.localeCompare(a.date) || a.hall.localeCompare(b.hall) || a.style.localeCompare(b.style, 'en', { numeric: true });
     });
-    box.innerHTML = html;
-    box.querySelectorAll('.ie-chip').forEach(function (c) {
-      c.addEventListener('click', function () {
-        filters.person = c.getAttribute('data-person') || '';
-        paint();
-      });
-    });
+  }
+
+  function dailyStyleTable(groups) {
+    var number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+    return '<div class="ie-day ie-style-table"><table aria-label="Daily style totals"><thead><tr>' +
+      '<th scope="col">Date</th><th scope="col">Hall</th><th scope="col">Style</th><th scope="col" class="n">Total production</th>' +
+      '</tr></thead><tbody>' + groups.map(function (g) {
+        return '<tr><td>' + esc(g.date || 'No date') + '</td><td>' + esc(g.hall || 'No hall') + '</td><td>' +
+          (g.style ? '<b>' + esc(g.style) + '</b>' : '<span class="ie-unassigned">No style entered</span>') + '</td><td class="n"><b>' + number.format(g.produced) + '</b></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="ie-note">Totals combine the synced Hourly entries for each style, date and hall.</p>';
   }
 
   function rowsTable(list, withDate) {
@@ -411,10 +425,10 @@
   function paint() {
     if (!built) return;
     var selHall = built.querySelector('#ieHall');
-    var selLine = built.querySelector('#ieLine');
+    var selStyle = built.querySelector('#ieStyle');
     var dateIn = built.querySelector('#ieDate');
     selHall.innerHTML = optionList(uniq(state.rows, 'hall'), 'All halls', filters.hall);
-    selLine.innerHTML = optionList(uniq(state.rows, 'line'), 'All lines', filters.line);
+    selStyle.innerHTML = styleOptions(state.rows);
     dateIn.value = filters.date || '';
 
     var body = built.querySelector('#ieBody');
@@ -422,17 +436,16 @@
     err.textContent = state.error || '';
     err.style.display = state.error ? '' : 'none';
 
-    paintPeople();
-
     var rows = matching();
+    var groups = styleTotals(rows);
     var produced = sumProd(rows), expected = sumExp(rows);
-    var people = {}, days = {};
-    rows.forEach(function (r) { people[r.person] = 1; days[r.date] = 1; });
+    var styles = Object.create(null), days = Object.create(null);
+    groups.forEach(function (r) { if (r.style) styles[styleKey(r.style)] = 1; if (r.date) days[r.date] = 1; });
 
-    built.querySelector('#ieProduced').textContent = fmt(produced);
+    built.querySelector('#ieProduced').textContent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(produced);
     built.querySelector('#ieExpected').textContent = fmt(expected);
     built.querySelector('#ieEff').textContent = effText(produced, expected);
-    built.querySelector('#iePeople').textContent = Object.keys(people).length;
+    built.querySelector('#ieStyles').textContent = Object.keys(styles).length;
     built.querySelector('#ieDays').textContent = Object.keys(days).length;
     var status = state.pendingPerson ? 'Loading this person’s records…' :
       state.loading ? (state.at ? 'Refreshing…' : 'Loading…') :
@@ -449,7 +462,7 @@
     if (allBtn) allBtn.className = state.view === 'overview' ? '' : 'on';
     if (evBtn) evBtn.className = state.view === 'overview' ? 'on' : '';
     var title = built.querySelector('#ieTitle');
-    if (title) title.textContent = state.view === 'person' && filters.person ? filters.person : (state.view === 'overview' ? 'IE view · all halls' : 'IE · all people');
+    if (title) title.textContent = state.view === 'person' && filters.person ? filters.person : (state.view === 'overview' ? 'IE · daily style totals' : 'IE · all people');
 
     if (state.view === 'people') { body.innerHTML = peopleListHtml(); wirePeople(); return; }
     if (state.view === 'person' && filters.person) { body.innerHTML = personPage(filters.person); wirePerson(); return; }
@@ -463,12 +476,7 @@
     }
 
 
-    var html = rowsTable(rows, true);
-    if (state.sheets) {
-      html += '<div class="ie-note">' + state.sheets + ' monthly worker sheet' +
-        (state.sheets === 1 ? ' is' : 's are') + ' also in the account.</div>';
-    }
-    body.innerHTML = html;
+    body.innerHTML = dailyStyleTable(groups);
   }
 
   function choosePerson(id) {
@@ -588,16 +596,15 @@
         '<button type="button" id="ieRetry" hidden>Retry</button></div>' +
       '<div class="ie-filters">' +
         '<label>Hall<select id="ieHall"></select></label>' +
-        '<label>Line<select id="ieLine"></select></label>' +
+        '<label>Style<select id="ieStyle"></select></label>' +
         '<label>Date<input type="date" id="ieDate"></label>' +
         '<button type="button" class="ie-refresh" id="ieRefresh">Refresh</button>' +
       '</div>' +
-      '<div class="ie-people" id="iePeopleList"></div>' +
       '<div class="ie-cards">' +
         '<div class="ie-card"><small>Produced</small><b id="ieProduced">—</b></div>' +
         '<div class="ie-card"><small>Target</small><b id="ieExpected">—</b></div>' +
         '<div class="ie-card"><small>Efficiency</small><b id="ieEff">—</b></div>' +
-        '<div class="ie-card"><small>People</small><b id="iePeople">—</b></div>' +
+        '<div class="ie-card"><small>Named styles</small><b id="ieStyles">—</b></div>' +
         '<div class="ie-card"><small>Days</small><b id="ieDays">—</b></div>' +
       '</div>' +
       '<div class="ie-body" id="ieBody"><div class="ie-empty">Reading the account…</div></div>';
@@ -609,7 +616,7 @@
     d.querySelector('#ieRetry').addEventListener('click', refresh);
     d.querySelector('#ieRefresh').addEventListener('click', function () { refresh(); });
     d.querySelector('#ieHall').addEventListener('change', function (e) { filters.hall = e.target.value; paint(); });
-    d.querySelector('#ieLine').addEventListener('change', function (e) { filters.line = e.target.value; paint(); });
+    d.querySelector('#ieStyle').addEventListener('change', function (e) { filters.style = e.target.value; paint(); });
     d.querySelector('#ieDate').addEventListener('change', function (e) { filters.date = e.target.value; paint(); });
     built = d;
   }
