@@ -14,7 +14,7 @@
   'use strict';
 
   var built = null;
-  var state = { rows: [], sheets: 0, at: null, error: '' };
+  var state = { rows: [], sheets: 0, at: null, error: '', people: {}, view: 'people' };
   var filters = { hall: '', line: '', person: '', date: '' };
 
   function esc(s) {
@@ -55,6 +55,20 @@
       '#ieOverlay .ie-person-head b{font-size:16px;color:#0f1720}',
       '#ieOverlay .ie-person-head span{font-size:12px;color:#6b7a88}',
       '#ieOverlay .ie-sec{margin:14px 0 4px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6b7a88}',
+      '#ieOverlay .ie-people-list{display:flex;flex-direction:column;gap:8px;padding:6px 0 16px}',
+      '#ieOverlay .ie-person-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid #e3e8ee;border-radius:12px;padding:11px 12px;cursor:pointer;font:inherit}',
+      '#ieOverlay .ie-person-row:hover{border-color:#1f5eff;box-shadow:0 2px 8px rgba(31,94,255,.08)}',
+      '#ieOverlay .ie-person-row .nm{font-size:14px;font-weight:700;color:#0f1720;text-transform:none}',
+      '#ieOverlay .ie-person-row .mt{display:block;font-size:11.5px;color:#6b7a88;margin-top:2px}',
+      '#ieOverlay .ie-person-row .go{margin-left:auto;color:#8593a1;font-size:16px}',
+      '#ieOverlay .ie-tools{display:flex;gap:6px;padding:8px 14px 0;background:#fff}',
+      '#ieOverlay .ie-tools button{border:1px solid #cbd5dd;background:#f6f8fa;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;color:#0f1720}',
+      '#ieOverlay .ie-tools button.on{border-color:#1f5eff;background:#eaf0ff;color:#123a9e;font-weight:700}',
+      '#ieOverlay .ie-rep-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid #e3e8ee;border-radius:10px;padding:9px 11px;margin:6px 0;cursor:pointer;font:inherit}',
+      '#ieOverlay .ie-rep-row:hover{border-color:#1f5eff}',
+      '#ieOverlay .ie-rep-row b{font-size:12.5px;color:#0f1720}',
+      '#ieOverlay .ie-rep-row span{font-size:11.5px;color:#6b7a88}',
+      '#ieOverlay .ie-rep-row em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;color:#0f1720}',
       '#ieOverlay .ie-cards{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 4px}',
       '#ieOverlay .ie-card{flex:1 1 120px;background:#fff;border:1px solid #e3e8ee;border-radius:10px;padding:8px 10px}',
       '#ieOverlay .ie-card small{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#6b7a88}',
@@ -118,6 +132,25 @@
     return { rows: rows, sheets: sheets };
   }
 
+  function peopleMap(docs) {
+    var map = {};
+    (docs || []).forEach(function (d) {
+      if (!d || !d.payload) return;
+      var name = String(d.payload.name || '').trim() || String(d.by || '').trim() || 'someone else';
+      var p = map[name] || (map[name] = { name: name, reports: [], sheets: [], halls: {}, last: '', ops: 0 });
+      if (d.kind === 'report') {
+        p.reports.push(d);
+        if (d.payload.date && d.payload.date > p.last) p.last = d.payload.date;
+        if (d.payload.hall) p.halls[d.payload.hall] = 1;
+        (d.payload.rows || []).forEach(function (r) { p.ops++; });
+      } else if (d.kind === 'sheet') {
+        p.sheets.push(d);
+        if (d.payload.month && d.payload.month > p.last) p.last = d.payload.month;
+      }
+    });
+    return map;
+  }
+
   function uniq(rows, key) {
     var seen = {}, out = [];
     rows.forEach(function (r) {
@@ -173,6 +206,7 @@
   function paintPeople() {
     var box = built.querySelector('#iePeopleList');
     if (!box) return;
+    if (state.view !== 'overview') { box.innerHTML = ''; box.style.display = 'none'; return; }
     var scope = state.rows.filter(function (r) {
       if (filters.hall && r.hall !== filters.hall) return false;
       if (filters.line && r.line !== filters.line) return false;
@@ -219,6 +253,85 @@
       '<td class="n">' + fmt(prod) + '</td>' +
       '<td class="n">' + effText(prod, exp) + '</td>' +
       '</tr></tfoot></table>';
+    return html;
+  }
+
+  function peopleListHtml() {
+    var names = Object.keys(state.people).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+    if (!names.length) return '<div class="ie-empty">No one has uploaded anything yet.</div>';
+    return '<div class="ie-people-list">' + names.map(function (n) {
+      var p = state.people[n];
+      var halls = Object.keys(p.halls).join(', ');
+      var bits = [];
+      bits.push(p.reports.length + (p.reports.length === 1 ? ' report' : ' reports'));
+      if (p.sheets.length) bits.push(p.sheets.length + (p.sheets.length === 1 ? ' worker sheet' : ' worker sheets'));
+      if (p.last) bits.push('last ' + p.last);
+      return '<button type="button" class="ie-person-row" data-who="' + esc(n) + '">' +
+        '<span><span class="nm">' + esc(n) + '</span>' +
+        '<span class="mt">' + esc(bits.join(' · ')) + (halls ? ' · ' + esc(halls) : '') + '</span></span>' +
+        '<span class="go">›</span></button>';
+    }).join('') + '</div>';
+  }
+
+  function sheetHtml(sd, person) {
+    var p = sd.payload || {};
+    var workers = Array.isArray(p.workers) ? p.workers : [];
+    var rows = '';
+    var any = false;
+    workers.forEach(function (w) {
+      var sh = (p.sheets && p.sheets[w.id]) || {};
+      var hours = sh.hours || {};
+      var ops = sh.ops || {};
+      var days = Object.keys(hours).sort(function (a, b) { return Number(a) - Number(b); });
+      if (!w.name && !days.length) return;
+      any = true;
+      var dayBits = days.map(function (d) {
+        var h = hours[d];
+        var o = String(ops[d] || '').trim();
+        return '<span class="ie-daybit">' + esc(d) + (h ? ' · ' + esc(String(h)) + 'h' : '') + (o ? ' · ' + esc(o) : '') + '</span>';
+      }).join('');
+      rows += '<tr><td>' + esc(w.name || '—') + '</td><td>' + esc(w.stage || '—') + '</td>' +
+        '<td class="n">' + esc(String(w.id || '').replace(/^w/, '')) + '</td>' +
+        '<td>' + (dayBits || '<span class="ie-daybit">no days</span>') + '</td></tr>';
+    });
+    var head = '<div class="ie-day"><div class="ie-dayhead"><b>Worker sheet · ' + esc(p.month || '') + '</b>' +
+      '<span>' + esc(p.line || 'no line') + (p.pg ? ' · PG ' + esc(p.pg) : '') + '</span></div>';
+    if (!any) return head + '<div class="ie-empty" style="padding:14px">This sheet has no worker entries yet.</div></div>';
+    return head + '<table><thead><tr><th>Worker</th><th>Line</th><th>No</th><th>Days entered</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function personPage(name) {
+    var p = state.people[name];
+    if (!p) return '<div class="ie-empty">That person has no records now.</div>';
+    var rows = state.rows.filter(function (r) { return r.person === name; });
+    var prod = sumProd(rows), exp = sumExp(rows);
+    var html = '<div class="ie-person-head"><b>' + esc(name) + '</b><span>' +
+      p.reports.length + (p.reports.length === 1 ? ' report' : ' reports') + ' · produced ' + fmt(prod) +
+      ' · efficiency ' + effText(prod, exp) + '</span></div>';
+
+    html += '<div class="ie-sec">Their saved reports</div>';
+    if (!p.reports.length) html += '<div class="ie-empty" style="padding:10px 2px">No saved reports.</div>';
+    p.reports.sort(function (a, b) { return (a.payload.date || '') < (b.payload.date || '') ? 1 : -1; }).forEach(function (d) {
+      var pr = d.payload;
+      var tot = 0;
+      (pr.rows || []).forEach(function (r) {
+        Object.keys(r.v || {}).forEach(function (k) { var n = Number(r.v[k]); if (isFinite(n) && r.v[k] !== '') tot += n; });
+      });
+      html += '<button type="button" class="ie-rep-row" data-rep="' + esc(d.id || '') + '">' +
+        '<span><b>' + esc(pr.date || 'no date') + '</b><br><span>' + esc(pr.hall || 'no hall') +
+        (pr.pg ? ' · PG ' + esc(pr.pg) : '') + ' · ' + (pr.rows || []).length + ' operations</span></span>' +
+        '<em>' + fmt(tot) + '</em></button>';
+    });
+
+    if (p.sheets.length) {
+      html += '<div class="ie-sec">Their worker sheet</div>';
+      p.sheets.forEach(function (sd) { html += sheetHtml(sd, name); });
+    }
+
+    if (rows.length) {
+      html += '<div class="ie-sec">Their days</div>';
+      html += personHtml(rows);
+    }
     return html;
   }
 
@@ -292,6 +405,16 @@
       ? 'Updated ' + state.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · read-only'
       : 'Read-only';
 
+    var allBtn = built.querySelector('#ieAllPeople');
+    var evBtn = built.querySelector('#ieEveryone');
+    if (allBtn) allBtn.className = state.view === 'overview' ? '' : 'on';
+    if (evBtn) evBtn.className = state.view === 'overview' ? 'on' : '';
+    var title = built.querySelector('#ieTitle');
+    if (title) title.textContent = state.view === 'person' && filters.person ? filters.person : (state.view === 'overview' ? 'IE view · all halls' : 'IE · all people');
+
+    if (state.view === 'people') { body.innerHTML = peopleListHtml(); wirePeople(); return; }
+    if (state.view === 'person' && filters.person) { body.innerHTML = personPage(filters.person); wirePerson(); return; }
+
     if (!rows.length) {
       body.innerHTML = '<div class="ie-empty">' +
         (state.error ? 'The account could not be read just now. Nothing is lost; press Refresh.'
@@ -300,10 +423,6 @@
       return;
     }
 
-    if (filters.person) {
-      body.innerHTML = personHtml(rows);
-      return;
-    }
 
     var html = rowsTable(rows, true);
     if (state.sheets) {
@@ -311,6 +430,29 @@
         (state.sheets === 1 ? ' is' : 's are') + ' also in the account.</div>';
     }
     body.innerHTML = html;
+  }
+
+  function wirePeople() {
+    built.querySelectorAll('[data-who]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        filters.person = b.getAttribute('data-who') || '';
+        state.view = 'person';
+        paint();
+      });
+    });
+  }
+
+  function wirePerson() {
+    built.querySelectorAll('[data-rep]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-rep');
+        var p = state.people[filters.person];
+        var doc = p && p.reports.filter(function (d) { return d.id === id; })[0];
+        if (!doc) return;
+        close();
+        try { if (window.AlexAdmin) window.AlexAdmin.openRecord(doc.payload, filters.person); } catch (e) {}
+      });
+    });
   }
 
   function refresh() {
@@ -329,6 +471,7 @@
       var shaped = shape(r.docs);
       state.rows = shaped.rows;
       state.sheets = shaped.sheets;
+      state.people = peopleMap(r.docs);
       state.at = new Date();
       paint();
     }).catch(function () {
@@ -342,9 +485,11 @@
     var d = document.createElement('div');
     d.id = 'ieOverlay';
     d.innerHTML =
-      '<div class="ie-top"><div><b>IE view · all halls</b><small id="ieStamp">Read-only</small></div>' +
+      '<div class="ie-top"><div><b id="ieTitle">IE · all people</b><small id="ieStamp">Read-only</small></div>' +
         '<button type="button" class="ie-close" id="ieClose">Close</button></div>' +
       '<div class="ie-err" id="ieErr" style="display:none"></div>' +
+      '<div class="ie-tools"><button type="button" id="ieAllPeople" class="on">All people</button>' +
+        '<button type="button" id="ieEveryone">Everyone</button></div>' +
       '<div class="ie-filters">' +
         '<label>Hall<select id="ieHall"></select></label>' +
         '<label>Line<select id="ieLine"></select></label>' +
@@ -363,6 +508,8 @@
     document.body.appendChild(d);
 
     d.querySelector('#ieClose').addEventListener('click', close);
+    d.querySelector('#ieAllPeople').addEventListener('click', function () { state.view = 'people'; filters.person = ''; paint(); });
+    d.querySelector('#ieEveryone').addEventListener('click', function () { state.view = 'overview'; paint(); });
     d.querySelector('#ieRefresh').addEventListener('click', function () { refresh(); });
     d.querySelector('#ieHall').addEventListener('change', function (e) { filters.hall = e.target.value; paint(); });
     d.querySelector('#ieLine').addEventListener('change', function (e) { filters.line = e.target.value; paint(); });
@@ -381,6 +528,8 @@
   }
 
   /* ---------------- the button, only for the IE account ---------------- */
+  var autoOpened = false;
+
   function maybeButton() {
     if (!window.Cloud || !window.Cloud.enabled || !window.Cloud.enabled()) return;
     var st = window.Cloud.status ? window.Cloud.status() : null;
@@ -396,8 +545,9 @@
       b.className = 'ie-btn';
       b.setAttribute('aria-label', 'Open the IE view of all halls');
       b.innerHTML = '<b>IE view</b><span>all halls</span>';
-      b.addEventListener('click', open);
+      b.addEventListener('click', function () { state.view = 'people'; open(); });
       bar.appendChild(b);
+      if (!autoOpened) { autoOpened = true; state.view = 'people'; open(); }
     });
   }
 
