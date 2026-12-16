@@ -211,8 +211,8 @@
           '<label class="gate-fld"><span>Password</span>' +
             '<input id="gatePass" type="password" autocomplete="current-password" placeholder="Anything you will remember"></label>' +
           (cloudOn
-            ? '<label class="gate-fld"><span>Invite code</span>' +
-              '<input id="gateCode" autocapitalize="none" spellcheck="false" placeholder="Only the first time"></label>'
+            ? '<label class="gate-fld"><span>Team code</span>' +
+              '<input id="gateCode" autocapitalize="none" spellcheck="false" placeholder="Once, the first time"></label>'
             : '') +
           '<button type="button" class="gate-go" id="gateGo">Enter</button>' +
           '<p class="gate-err" id="gateErr"></p>' +
@@ -308,7 +308,7 @@
       window.Cloud.signIn(name, pass, code).then(function (res) {
         if (res && res.ok) return openDevice();
         if (res && res.reason === 'needs-code') {
-          stillLocal('This username is new. Type the invite code to create it.');
+          stillLocal('Almost there. Type the team code once to finish setting up this phone.');
           if (codeIn) codeIn.focus();
         } else if (res && res.reason === 'signin-failed') {
           stillLocal('That username already exists with a different password.');
