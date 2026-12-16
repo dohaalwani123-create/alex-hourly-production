@@ -177,6 +177,16 @@
             return out;
           });
         },
+        listMembers: function () {
+          return fb.db.collection(CFG.members).get({ source: 'server' }).then(function (snap) {
+            var out = [];
+            snap.forEach(function (d) {
+              var m = d.data() || {};
+              out.push({ id: d.id, name: String(m.name || '').trim(), role: String(m.role || '') });
+            });
+            return out;
+          });
+        },
         getMember: function (uid) {
           return fb.db.collection(CFG.members).doc(uid).get().then(function (d) {
             return d.exists ? d.data() : null;
@@ -416,13 +426,29 @@
   function isAdmin() {
     if (!CFG.enabled || !CFG.firebase || !state.signedIn || !state.uid) return Promise.resolve(false);
     if (adminFlag !== null) return Promise.resolve(adminFlag);
+    var uid = state.uid;
     return ready().then(function (b) {
       if (!b || !b.getMember) return false;
-      return b.getMember(state.uid).then(function (m) {
+      return b.getMember(uid).then(function (m) {
+        if (state.uid !== uid || !state.signedIn) return false;
         adminFlag = !!(m && m.role === 'admin');
         return adminFlag;
       });
     }).catch(function () { return false; });
+  }
+
+  function listMembers() {
+    return isAdmin().then(function (yes) {
+      if (!yes) return { ok: false, reason: 'refused' };
+      var uid = state.uid;
+      return ready().then(function (b) {
+        if (!b || !b.listMembers) return { ok: false, reason: 'no-backend' };
+        return b.listMembers().then(function (members) {
+          if (!state.signedIn || state.uid !== uid) return { ok: false, reason: 'signed-out' };
+          return { ok: true, members: members || [] };
+        });
+      });
+    }).catch(function (e) { return { ok: false, reason: 'unavailable', error: String(e && (e.code || e.message) || e) }; });
   }
 
   function allDocs() {
@@ -602,12 +628,16 @@
 
   /* ---------------- wiring ---------------- */
   var restoredThisLoad = false;
+  function notifySession() {
+    try { document.dispatchEvent(new Event('alex-cloud-session')); } catch (e) {}
+  }
 
   function adopt(u) {
     if (!u) {
       adminFlag = null;
       state.signedIn = false;
       state.uid = '';
+      notifySession();
       return;
     }
     adminFlag = null;
@@ -617,6 +647,7 @@
     /* once per page load: the flag lives in memory, so a reload after a restore
        starts a fresh check (which then finds nothing new) instead of being
        skipped by a marker left over from earlier in the tab */
+    notifySession();
     if (restoredThisLoad) { autoSync(); return; }
     restoredThisLoad = true;
     restore().then(function (r) {
@@ -657,6 +688,7 @@
     isAdmin: isAdmin,
     signOut: signOut,
     all: allDocs,
+    members: listMembers,
     status: function () {
       return { signedIn: state.signedIn, name: state.name, uid: state.uid, pending: Object.keys(pending).length, uploading: state.uploading };
     },

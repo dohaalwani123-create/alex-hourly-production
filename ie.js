@@ -14,7 +14,31 @@
   'use strict';
 
   var built = null;
-  var state = { rows: [], sheets: 0, at: null, error: '', people: {}, view: 'people' };
+  function emptyState() {
+    return { rows: [], sheets: 0, at: null, error: '', people: Object.create(null), roster: [],
+      view: 'people', loading: false, fromCache: false, pendingPerson: '' };
+  }
+  var state = emptyState();
+  var adminUid = '', checkingUid = '', refreshJob = null;
+
+  /* Only the visible people-list summary is cached; no report or sheet contents. */
+  function cacheKey(uid) { return 'alexIEPeople_v1:' + uid; }
+  function loadRoster(uid) {
+    try {
+      var cached = JSON.parse(localStorage.getItem(cacheKey(uid)) || 'null');
+      if (!cached || !Array.isArray(cached.rows) || !Number.isFinite(cached.at)) return;
+      state.roster = cached.rows.filter(function (p) { return p && typeof p.id === 'string' && typeof p.name === 'string' && isTeamAccount(p, uid); });
+      state.at = new Date(cached.at);
+      state.fromCache = true;
+    } catch (e) {}
+  }
+  function saveRoster(uid) {
+    try { localStorage.setItem(cacheKey(uid), JSON.stringify({ at: state.at.getTime(), rows: state.roster })); } catch (e) {}
+  }
+  function activeAdminUid() {
+    var st = window.Cloud && window.Cloud.status && window.Cloud.status();
+    return st && st.signedIn && st.uid === adminUid ? adminUid : '';
+  }
   var filters = { hall: '', line: '', person: '', date: '' };
 
   function esc(s) {
@@ -23,12 +47,10 @@
     });
   }
 
-  function personId(d) {
-    return d.owner === 'CerBGRaod0ZrajqsgAh4MScnElO2' ? '57DnTDFdASdXy0cL0ydNV7UnyCJ3' : String(d.owner || '');
-  }
-  function personName(d) {
-    if (personId(d) === '57DnTDFdASdXy0cL0ydNV7UnyCJ3') return 'raga';
-    return String(d.by || '').trim() || String(d.payload.name || '').trim() || 'Unnamed account';
+  // These UIDs belonged to retired setup accounts, not the team roster.
+  var retired = { 'CerBGRaod0ZrajqsgAh4MScnElO2': true, '7YvtuwtWkmdktFRSDJjPlim2tfe2': true };
+  function isTeamAccount(member, uid) {
+    return !!(member && member.id && member.id !== uid && !retired[member.id] && member.role !== 'admin' && String(member.name || '').trim());
   }
 
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -99,7 +121,7 @@
   }
 
   /* ---------------- turning the account's records into rows ---------------- */
-  function shape(docs) {
+  function shape(docs, accounts) {
     var rows = [], sheets = 0;
     (docs || []).forEach(function (d) {
       if (!d) return;
@@ -107,7 +129,7 @@
       if (d.kind !== 'report' || !d.payload) return;
       var p = d.payload;
       var list = Array.isArray(p.rows) ? p.rows : [];
-      var person = personName(d);
+      var person = accounts && accounts[d.owner] ? accounts[d.owner].name : (String(d.by || '').trim() || String(p.name || '').trim());
       list.forEach(function (row) {
         if (!row) return;
         var v = row.v || {};
@@ -140,17 +162,18 @@
     return { rows: rows, sheets: sheets };
   }
 
-  function peopleMap(docs) {
+  function peopleMap(members, docs) {
     var map = Object.create(null);
+    members.forEach(function (m) {
+      map[m.id] = { name: m.name, reports: [], sheets: [], halls: Object.create(null), last: '' };
+    });
     (docs || []).forEach(function (d) {
-      if (!d || !d.payload || !d.owner || (d.kind !== 'report' && d.kind !== 'sheet')) return;
-      var id = personId(d), name = personName(d);
-      var p = map[id] || (map[id] = { name: name, reports: [], sheets: [], halls: Object.create(null), last: '', ops: 0 });
+      if (!d || !d.payload || !map[d.owner]) return;
+      var p = map[d.owner];
       if (d.kind === 'report') {
         p.reports.push(d);
         if (d.payload.date && d.payload.date > p.last) p.last = d.payload.date;
         if (d.payload.hall) p.halls[d.payload.hall] = 1;
-        (d.payload.rows || []).forEach(function (r) { p.ops++; });
       } else if (d.kind === 'sheet') {
         p.sheets.push(d);
         if (d.payload.month && d.payload.month > p.last) p.last = d.payload.month;
@@ -266,18 +289,19 @@
   }
 
   function peopleListHtml() {
-    var names = Object.keys(state.people).sort(function (a, b) { return state.people[a].name.localeCompare(state.people[b].name); });
-    if (!names.length) return '<div class="ie-empty">No one has uploaded anything yet.</div>';
-    return '<div class="ie-people-list">' + names.map(function (n) {
-      var p = state.people[n];
-      var halls = Object.keys(p.halls).join(', ');
-      var bits = [];
-      bits.push(p.reports.length + (p.reports.length === 1 ? ' report' : ' reports'));
-      if (p.sheets.length) bits.push(p.sheets.length + (p.sheets.length === 1 ? ' worker sheet' : ' worker sheets'));
-      if (p.last) bits.push('last ' + p.last);
-      return '<button type="button" class="ie-person-row" data-who="' + esc(n) + '">' +
+    if (!state.roster.length) {
+      var msg = state.loading ? 'Loading the people list…' : state.error ? 'No list to show yet. Tap Retry.' : 'No team accounts in the list.';
+      if (state.loading && state.at && !state.fromCache) msg = 'No team accounts in the list.';
+      return '<div class="ie-empty" role="status">' + esc(msg) + '</div>';
+    }
+    return '<div class="ie-people-list">' + state.roster.map(function (p) {
+      var reports = Number(p.reports) || 0, sheets = Number(p.sheets) || 0;
+      var bits = p.pending ? ['Checking reports…'] : [reports + (reports === 1 ? ' report' : ' reports')];
+      if (sheets) bits.push(sheets + (sheets === 1 ? ' worker sheet' : ' worker sheets'));
+      if (!p.pending) bits.push(p.last ? 'last ' + p.last : 'No date');
+      return '<button type="button" class="ie-person-row" data-who="' + esc(p.id) + '">' +
         '<span><span class="nm">' + esc(p.name) + '</span>' +
-        '<span class="mt">' + esc(bits.join(' · ')) + (halls ? ' · ' + esc(halls) : '') + '</span></span>' +
+        '<span class="mt">' + esc(bits.join(' · ')) + (p.halls ? ' · ' + esc(p.halls) : '') + '</span></span>' +
         '<span class="go">›</span></button>';
     }).join('') + '</div>';
   }
@@ -410,9 +434,11 @@
     built.querySelector('#ieEff').textContent = effText(produced, expected);
     built.querySelector('#iePeople').textContent = Object.keys(people).length;
     built.querySelector('#ieDays').textContent = Object.keys(days).length;
-    built.querySelector('#ieStamp').textContent = state.at
-      ? 'Updated ' + state.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · read-only'
-      : 'Read-only';
+    var status = state.pendingPerson ? 'Loading this person’s records…' :
+      state.loading ? (state.at ? 'Refreshing…' : 'Loading…') :
+      state.at ? ((state.fromCache || state.error ? 'Last updated ' : 'Updated ') + state.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : '';
+    built.querySelector('#ieStamp').textContent = 'Read-only' + (status ? ' · ' + status : '');
+    built.querySelector('#ieRetry').hidden = !state.error || state.loading;
 
     var filtersRow = built.querySelector('.ie-filters');
     var cardsRow = built.querySelector('.ie-cards');
@@ -445,16 +471,23 @@
     body.innerHTML = html;
   }
 
+  function choosePerson(id) {
+    if (!activeAdminUid()) return;
+    var p = state.people[id];
+    if (!p || !window.AlexAdmin || !window.AlexAdmin.enterPerson) {
+      state.pendingPerson = id;
+      refresh();
+      return;
+    }
+    if (window.AlexAdmin.enterPerson(p, function () {
+      state.view = 'people'; filters.person = '';
+      if (activeAdminUid()) { built.style.display = ''; paint(); }
+    })) close();
+  }
+
   function wirePeople() {
     built.querySelectorAll('[data-who]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var p = state.people[b.getAttribute('data-who')];
-        if (!p || !window.AlexAdmin || !window.AlexAdmin.enterPerson) return;
-        if (window.AlexAdmin.enterPerson(p, function () {
-          state.view = 'people'; filters.person = '';
-          built.style.display = ''; paint();
-        })) close();
-      });
+      b.addEventListener('click', function () { choosePerson(b.getAttribute('data-who')); });
     });
   }
 
@@ -472,28 +505,74 @@
   }
 
   function refresh() {
-    if (!window.Cloud || !window.Cloud.all) return Promise.resolve();
-    var body = built && built.querySelector('#ieBody');
-    if (body && !state.rows.length) body.innerHTML = '<div class="ie-empty">Reading the account…</div>';
-    return window.Cloud.all().then(function (r) {
+    var uid = activeAdminUid(), target = state;
+    if (!uid || !window.Cloud.all || !window.Cloud.members) return Promise.resolve();
+    state.error = '';
+    state.loading = true;
+    paint();
+    if (refreshJob) return refreshJob;
+    function current() { return target === state && activeAdminUid() === uid; }
+    function denied(r) { return !!(r && /permission.denied|insufficient permissions/i.test(String(r.error || ''))); }
+    function clearRoster() {
+      state.roster = []; state.people = Object.create(null);
+      state.rows = []; state.sheets = 0; state.at = null;
+    }
+    /* Roster and records run in parallel. Names can render before the heavier records read. */
+    var team = window.Cloud.members().then(function (r) {
+      if (!current()) return null;
       if (!r || !r.ok) {
-        state.error = (r && r.reason === 'refused')
-          ? 'This account is not allowed to read everyone\'s records.'
-          : 'Could not reach the account just now.';
-        paint();
+        if (denied(r)) { clearRoster(); state.error = 'This account cannot read the people list.'; }
+        else state.error = 'Could not refresh the people list.';
+        return null;
+      }
+      var members = (r.members || []).filter(function (m) { return isTeamAccount(m, uid); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+      var before = Object.create(null);
+      state.roster.forEach(function (p) { before[p.id] = p; });
+      state.roster = members.map(function (m) {
+        var cached = before[m.id];
+        return { id: m.id, name: m.name, reports: cached ? cached.reports : 0, sheets: cached ? cached.sheets : 0,
+          halls: cached ? cached.halls : '', last: cached ? cached.last : '', pending: !cached || !!cached.pending };
+      });
+      var keep = Object.create(null);
+      members.forEach(function (m) { if (state.people[m.id]) keep[m.id] = state.people[m.id]; });
+      state.people = keep;
+      if (!state.at) state.at = new Date();
+      paint();
+      return members;
+    });
+    refreshJob = Promise.all([team, window.Cloud.all()]).then(function (results) {
+      if (!current() || !results[0]) return;
+      var members = results[0], r = results[1];
+      if (!r || !r.ok) {
+        if (denied(r)) { state.rows = []; state.sheets = 0; state.people = Object.create(null); }
+        state.error = 'Could not refresh the reports. Showing the last known counts.';
+        saveRoster(uid);
         return;
       }
-      state.error = '';
-      var shaped = shape(r.docs);
+      state.people = peopleMap(members, r.docs);
+      var shaped = shape((r.docs || []).filter(function (d) { return d && state.people[d.owner]; }), state.people);
       state.rows = shaped.rows;
       state.sheets = shaped.sheets;
-      state.people = peopleMap(r.docs);
+      state.roster = members.map(function (m) {
+        var p = state.people[m.id];
+        return { id: m.id, name: p.name, reports: p.reports.length, sheets: p.sheets.length,
+          halls: Object.keys(p.halls).join(', '), last: p.last };
+      });
       state.at = new Date();
-      paint();
+      state.fromCache = false;
+      saveRoster(uid);
     }).catch(function () {
-      state.error = 'Could not reach the account just now.';
+      if (current()) state.error = 'Could not refresh the people list.';
+    }).then(function () {
+      if (target !== state) return;
+      refreshJob = null;
+      state.loading = false;
+      var pending = state.pendingPerson;
+      state.pendingPerson = '';
       paint();
+      if (pending && !state.error && state.people[pending] && built.style.display !== 'none') choosePerson(pending);
     });
+    return refreshJob;
   }
 
   function build() {
@@ -501,11 +580,12 @@
     var d = document.createElement('div');
     d.id = 'ieOverlay';
     d.innerHTML =
-      '<div class="ie-top"><div><b id="ieTitle">IE · all people</b><small id="ieStamp">Read-only</small></div>' +
+      '<div class="ie-top"><div><b id="ieTitle">IE · all people</b><small id="ieStamp" role="status">Read-only</small></div>' +
         '<button type="button" class="ie-close" id="ieClose">Close</button></div>' +
       '<div class="ie-err" id="ieErr" style="display:none"></div>' +
       '<div class="ie-tools"><button type="button" id="ieAllPeople" class="on">All people</button>' +
-        '<button type="button" id="ieEveryone">Everyone summary</button></div>' +
+        '<button type="button" id="ieEveryone">Everyone summary</button>' +
+        '<button type="button" id="ieRetry" hidden>Retry</button></div>' +
       '<div class="ie-filters">' +
         '<label>Hall<select id="ieHall"></select></label>' +
         '<label>Line<select id="ieLine"></select></label>' +
@@ -525,7 +605,8 @@
 
     d.querySelector('#ieClose').addEventListener('click', close);
     d.querySelector('#ieAllPeople').addEventListener('click', function () { state.view = 'people'; filters.person = ''; paint(); });
-    d.querySelector('#ieEveryone').addEventListener('click', function () { state.view = 'overview'; paint(); });
+    d.querySelector('#ieEveryone').addEventListener('click', function () { state.view = 'overview'; state.pendingPerson = ''; paint(); });
+    d.querySelector('#ieRetry').addEventListener('click', refresh);
     d.querySelector('#ieRefresh').addEventListener('click', function () { refresh(); });
     d.querySelector('#ieHall').addEventListener('change', function (e) { filters.hall = e.target.value; paint(); });
     d.querySelector('#ieLine').addEventListener('change', function (e) { filters.line = e.target.value; paint(); });
@@ -534,27 +615,38 @@
   }
 
   function open() {
+    if (!activeAdminUid()) return;
     if (!built) build();
     built.style.display = '';
     refresh();
   }
 
   function close() {
+    state.pendingPerson = '';
     if (built) built.style.display = 'none';
   }
 
   /* ---------------- the button, only for the IE account ---------------- */
-  var autoOpened = false;
-
   function maybeButton() {
     if (!window.Cloud || !window.Cloud.enabled || !window.Cloud.enabled()) return;
     var st = window.Cloud.status ? window.Cloud.status() : null;
-    if (!st || !st.signedIn) return;
-    if (document.getElementById('ieViewBtn')) return;
+    var uid = (st && st.signedIn) ? st.uid : '';
+    var existing = document.getElementById('ieViewBtn');
+    if (adminUid && uid !== adminUid) {
+      adminUid = ''; refreshJob = null;
+      close(); state = emptyState();
+      if (existing) { existing.remove(); existing = null; }
+    }
+    if (!uid || uid === checkingUid || existing || !document.querySelector('.who-btn')) return;
     var bar = document.querySelector('.appbar');
     if (!bar) return;
+    checkingUid = uid;
     window.Cloud.isAdmin().then(function (yes) {
-      if (!yes || document.getElementById('ieViewBtn')) return;
+      if (checkingUid === uid) checkingUid = '';
+      var current = window.Cloud.status();
+      if (!yes || !current.signedIn || current.uid !== uid || document.getElementById('ieViewBtn')) return;
+      adminUid = uid;
+      loadRoster(uid);
       var b = document.createElement('button');
       b.type = 'button';
       b.id = 'ieViewBtn';
@@ -563,7 +655,7 @@
       b.innerHTML = '<b>IE view</b><span>all halls</span>';
       b.addEventListener('click', function () { state.view = 'people'; open(); });
       bar.appendChild(b);
-      if (!autoOpened) { autoOpened = true; state.view = 'people'; open(); }
+      state.view = 'people'; open();
     });
   }
 
@@ -571,5 +663,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', maybeButton);
   else maybeButton();
+  document.addEventListener('alex-cloud-session', maybeButton);
+  window.addEventListener('online', maybeButton);
   setInterval(maybeButton, 3000);
 })();
