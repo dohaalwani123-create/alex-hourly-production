@@ -1279,6 +1279,8 @@
     if (!r) return;
     delete all[k];
     persist(true);
+    /* the account copy goes with it, otherwise a fresh phone pulls it back */
+    try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', k); } catch (e) {}
     if (k === curKey) {
       var rest = Object.keys(all).filter(function (x) { return hasContent(all[x]); });
       if (rest.length) openReport(rest[0]);
