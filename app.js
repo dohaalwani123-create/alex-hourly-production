@@ -509,13 +509,13 @@
     $('#stripText').innerHTML = parts.join(' <span class="sep">·</span> ');
 
     $('#repPickDate').textContent = rep.date ? fmtDate(rep.date) : 'No date';
-    $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.pg ? ' · PG ' + rep.pg : '');
+    $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.pg ? ' · Style ' + rep.pg : '');
     /* on the Worker sheet the pill shows the sheet's own PG, not the hourly report's */
     if (document.body.getAttribute('data-tab') === 'sheet') {
       var ms = null;
       if (personView && window.MonthlyTab && window.MonthlyTab.personSelection) ms = window.MonthlyTab.personSelection();
       else try { ms = JSON.parse(localStorage.getItem('alexMonthlySel_v1') || 'null'); } catch (e) {}
-      if (ms && (ms.pg || ms.line)) $('#repPickHall').textContent = (ms.line || 'No hall') + (ms.pg ? ' \u00b7 PG ' + ms.pg : '');
+      if (ms && (ms.pg || ms.line)) $('#repPickHall').textContent = (ms.line || 'No hall') + (ms.pg ? ' \u00b7 Style ' + ms.pg : '');
     }
     $('#pg').value = rep.pg;
     $('#date').value = rep.date;
@@ -1467,7 +1467,7 @@
         '<button type="button" class="rep-main" data-open="' + esc(en.mine ? en.key : 'remote:' + en.key) + '">' +
           (en.mine ? '' : '<span class="rep-who">' + esc(en.person) + '</span>') +
           '<span class="rep-d">' + esc(fmtDate(r.date, true)) + '</span>' +
-          '<span class="rep-h">' + esc(r.hall || 'No hall') + (r.pg ? ' · PG ' + esc(r.pg) : ' · No PG') + (r.dept ? ' · ' + esc(r.dept) : '') + '</span>' +
+          '<span class="rep-h">' + esc(r.hall || 'No hall') + (r.pg ? ' · Style ' + esc(r.pg) : ' · No style') + (r.dept ? ' · ' + esc(r.dept) : '') + '</span>' +
           '<span class="rep-n"><b>' + fmt(a) + '</b><small' + (st ? ' data-state="' + st + '"' : '') + '>' + (p === null ? 'no target' : p + '%') + '</small></span>' +
         '</button>' +
         (en.mine
@@ -1619,7 +1619,7 @@
     push(['Date', snap.dateLabel, 'Hall', snap.hall || '']);
     push(['Break', snap.breakLabel]);
     if (snap.hours.length > snap.winCount) push(['* Kept entries outside the selected schedule are included in actual output.']);
-    push(['Department', snap.dept || '', 'PG', snap.pg || '', 'Name', snap.name || '']);
+    push(['Department', snap.dept || '', 'Style', snap.pg || '', 'Name', snap.name || '']);
     push(['Actual output', snap.totals.actual, 'Day target', snap.totals.target,
       'Achievement', snap.totals.attain == null ? 'no target' : Math.round(snap.totals.attain * 100) + '%']);
     push([]);
@@ -1657,7 +1657,7 @@
   function preparePrint(snap) {
     if (!snap || !snap.rows) snap = printSnapshot || snapshot();
     $('#phMeta').innerHTML = [
-      ['Department', snap.dept], ['#PG', snap.pg], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
+      ['Department', snap.dept], ['Style', snap.pg], ['Hall', snap.hall], ['Name', snap.name], ['Date', snap.dateLabel]
     ].map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
     var headers = ['Operation no', 'Worker name', 'Operation', 'Target / hour'];
     snap.hours.forEach(function (h, i) {

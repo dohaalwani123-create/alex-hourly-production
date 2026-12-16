@@ -342,7 +342,7 @@
         '<td>' + (dayBits || '<span class="ie-daybit">no days</span>') + '</td></tr>';
     });
     var head = '<div class="ie-day"><div class="ie-dayhead"><b>Worker sheet · ' + esc(p.month || '') + '</b>' +
-      '<span>' + esc(p.line || 'no line') + (p.pg ? ' · PG ' + esc(p.pg) : '') + '</span></div>';
+      '<span>' + esc(p.line || 'no line') + (p.pg ? ' · Style ' + esc(p.pg) : '') + '</span></div>';
     if (!any) return head + '<div class="ie-empty" style="padding:14px">This sheet has no worker entries yet.</div></div>';
     return head + '<table><thead><tr><th>Worker</th><th>Line</th><th>No</th><th>Days entered</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
@@ -366,7 +366,7 @@
       });
       html += '<button type="button" class="ie-rep-row" data-rep="' + esc(d.id || '') + '">' +
         '<span><b>' + esc(pr.date || 'no date') + '</b><br><span>' + esc(pr.hall || 'no hall') +
-        (pr.pg ? ' · PG ' + esc(pr.pg) : '') + ' · ' + (pr.rows || []).length + ' operations</span></span>' +
+        (pr.pg ? ' · Style ' + esc(pr.pg) : '') + ' · ' + (pr.rows || []).length + ' operations</span></span>' +
         '<em>' + fmt(tot) + '</em></button>';
     });
 

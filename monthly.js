@@ -481,7 +481,7 @@
       '    <div class="stat"><small>Average efficiency</small><b id="monEndAvg">&mdash;</b></div>',
       '  </div>',
       '  <div class="wk" id="monEndList"></div>',
-      '  <p class="hint">Every name, stage, target and number is editable. A day set to Auto follows that day&rsquo;s hourly report for this PG and line; switch it to Manual and the numbers stay exactly as they are.</p>',
+      '  <p class="hint">Every name, stage, target and number is editable. A day set to Auto follows that day&rsquo;s hourly report for this style and line; switch it to Manual and the numbers stay exactly as they are.</p>',
       '</section>',
       '<div class="mbar"><div class="mbar-in">',
       '  <button class="btn btn-primary" id="monExportBtn"><svg class="bi" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13.5V3.6M6.6 10.2 10 13.6l3.4-3.4M4 15.2v1.2h12v-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Export month</button>',
@@ -690,7 +690,7 @@
       return short
         ? (found ? 'Filled from the Hourly report of ' + iso + ' (' + found + ' ' + (found === 1 ? 'worker' : 'workers') + ' found). A typed number still wins.'
                  : 'No Hourly report for ' + iso + ' yet, so this row stays empty until one is filled or you type a number.')
-        : (found ? 'This day is filled from the Hourly report of ' + iso + ' for PG ' + (cur.pg || '\u2014') + ' \u00b7 ' + (cur.line || 'this line') + '. A number you type here replaces the hourly one for this worker only.'
+        : (found ? 'This day is filled from the Hourly report of ' + iso + ' for style ' + (cur.pg || '\u2014') + ' \u00b7 ' + (cur.line || 'this line') + '. A number you type here replaces the hourly one for this worker only.'
                  : 'No Hourly report for ' + iso + ' yet. The row fills itself as soon as that day is saved in the Hourly tab, and anything you type now still wins.');
     }
     return short
@@ -805,7 +805,7 @@
     var n = daysInMonth(r.month), autoMap = {};
     var rows = [];
     rows.push(['ALEX APPARELS', 'Monthly Production Report']);
-    rows.push(['Month', monthLabel(r.month), 'PG', r.pg || '', 'Line', r.line || '']);
+    rows.push(['Month', monthLabel(r.month), 'Style', r.pg || '', 'Line', r.line || '']);
     rows.push([]);
     var head1 = ['Day', 'Weekday', 'Source'], head2 = ['', '', ''];
     r.workers.forEach(function (w) {
@@ -955,7 +955,7 @@
     var r = rec(), T = monthTotals(r), n = daysInMonth(r.month), autoMap = {};
     var brand = $('.print-head .ph-brand span');
     if (brand) brand.textContent = 'Monthly Production Report';
-    $('#phMeta').innerHTML = [['Month', monthLabel(r.month)], ['#PG', r.pg], ['Line', r.line], ['Workers', String(r.workers.length)], ['Days', String(n)]]
+    $('#phMeta').innerHTML = [['Month', monthLabel(r.month)], ['Style', r.pg], ['Line', r.line], ['Workers', String(r.workers.length)], ['Days', String(n)]]
       .map(function (x) { return '<div><i>' + x[0] + '</i><b dir="auto">' + esc(x[1]) + '</b></div>'; }).join('');
 
     var W = r.workers.length || 1;
@@ -1116,7 +1116,7 @@
     /* title + meta boxes */
     T.draw(page, 'ALEX APPARELS', { x: M, y: top - 15, size: 15, font: bold, color: INK });
     T.draw(page, 'MONTHLY PRODUCTION REPORT', { x: M, y: top - 26, size: 6.8, font: bold, color: MUTED });
-    var items = [['MONTH', monthLabel(r.month)], ['#PG', r.pg], ['LINE', r.line], ['WORKERS', String(W)], ['DAYS', String(n)]];
+    var items = [['MONTH', monthLabel(r.month)], ['Style', r.pg], ['LINE', r.line], ['WORKERS', String(W)], ['DAYS', String(n)]];
     var cw = (avail - 195) / items.length;
     items.forEach(function (it, i) {
       var bx = M + avail - (items.length - i) * cw;
