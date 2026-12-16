@@ -1279,7 +1279,10 @@
         (r.docs || []).forEach(function (d) {
           if (!d || d.kind !== 'report' || !d.payload) return;
           if (d.owner === uid) return;              /* my own come from this phone */
-          next[d.key] = {
+          /* two people can have the same date, hall and style, so the entry is
+             keyed by the record's own document id, never by that trio */
+          var id = d.id || (String(d.owner || '') + '__' + String(d.key || ''));
+          next[id] = {
             payload: d.payload,
             owner: d.owner,
             person: String(d.payload.name || '').trim() || String(d.by || '').trim() || 'someone else'
