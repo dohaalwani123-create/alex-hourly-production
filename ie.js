@@ -23,6 +23,14 @@
     });
   }
 
+  function personId(d) {
+    return d.owner === 'CerBGRaod0ZrajqsgAh4MScnElO2' ? '57DnTDFdASdXy0cL0ydNV7UnyCJ3' : String(d.owner || '');
+  }
+  function personName(d) {
+    if (personId(d) === '57DnTDFdASdXy0cL0ydNV7UnyCJ3') return 'raga';
+    return String(d.by || '').trim() || String(d.payload.name || '').trim() || 'Unnamed account';
+  }
+
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
 
   function style() {
@@ -99,7 +107,7 @@
       if (d.kind !== 'report' || !d.payload) return;
       var p = d.payload;
       var list = Array.isArray(p.rows) ? p.rows : [];
-      var person = String(p.name || '').trim() || String(d.by || '').trim();
+      var person = personName(d);
       list.forEach(function (row) {
         if (!row) return;
         var v = row.v || {};
@@ -133,11 +141,11 @@
   }
 
   function peopleMap(docs) {
-    var map = {};
+    var map = Object.create(null);
     (docs || []).forEach(function (d) {
-      if (!d || !d.payload) return;
-      var name = String(d.payload.name || '').trim() || String(d.by || '').trim() || 'someone else';
-      var p = map[name] || (map[name] = { name: name, reports: [], sheets: [], halls: {}, last: '', ops: 0 });
+      if (!d || !d.payload || !d.owner || (d.kind !== 'report' && d.kind !== 'sheet')) return;
+      var id = personId(d), name = personName(d);
+      var p = map[id] || (map[id] = { name: name, reports: [], sheets: [], halls: Object.create(null), last: '', ops: 0 });
       if (d.kind === 'report') {
         p.reports.push(d);
         if (d.payload.date && d.payload.date > p.last) p.last = d.payload.date;
@@ -146,6 +154,7 @@
       } else if (d.kind === 'sheet') {
         p.sheets.push(d);
         if (d.payload.month && d.payload.month > p.last) p.last = d.payload.month;
+        if (d.payload.line) p.halls[d.payload.line] = 1;
       }
     });
     return map;
@@ -257,7 +266,7 @@
   }
 
   function peopleListHtml() {
-    var names = Object.keys(state.people).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+    var names = Object.keys(state.people).sort(function (a, b) { return state.people[a].name.localeCompare(state.people[b].name); });
     if (!names.length) return '<div class="ie-empty">No one has uploaded anything yet.</div>';
     return '<div class="ie-people-list">' + names.map(function (n) {
       var p = state.people[n];
@@ -267,7 +276,7 @@
       if (p.sheets.length) bits.push(p.sheets.length + (p.sheets.length === 1 ? ' worker sheet' : ' worker sheets'));
       if (p.last) bits.push('last ' + p.last);
       return '<button type="button" class="ie-person-row" data-who="' + esc(n) + '">' +
-        '<span><span class="nm">' + esc(n) + '</span>' +
+        '<span><span class="nm">' + esc(p.name) + '</span>' +
         '<span class="mt">' + esc(bits.join(' · ')) + (halls ? ' · ' + esc(halls) : '') + '</span></span>' +
         '<span class="go">›</span></button>';
     }).join('') + '</div>';
@@ -439,9 +448,12 @@
   function wirePeople() {
     built.querySelectorAll('[data-who]').forEach(function (b) {
       b.addEventListener('click', function () {
-        filters.person = b.getAttribute('data-who') || '';
-        state.view = 'person';
-        paint();
+        var p = state.people[b.getAttribute('data-who')];
+        if (!p || !window.AlexAdmin || !window.AlexAdmin.enterPerson) return;
+        if (window.AlexAdmin.enterPerson(p, function () {
+          state.view = 'people'; filters.person = '';
+          built.style.display = ''; paint();
+        })) close();
       });
     });
   }
@@ -493,7 +505,7 @@
         '<button type="button" class="ie-close" id="ieClose">Close</button></div>' +
       '<div class="ie-err" id="ieErr" style="display:none"></div>' +
       '<div class="ie-tools"><button type="button" id="ieAllPeople" class="on">All people</button>' +
-        '<button type="button" id="ieEveryone">Everyone</button></div>' +
+        '<button type="button" id="ieEveryone">Everyone summary</button></div>' +
       '<div class="ie-filters">' +
         '<label>Hall<select id="ieHall"></select></label>' +
         '<label>Line<select id="ieLine"></select></label>' +

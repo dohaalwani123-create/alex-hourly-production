@@ -152,6 +152,7 @@
     }
   }
   function saveStages() {
+    if (readOnly) return;
     try { localStorage.setItem(STAGE_DB, JSON.stringify(stageState)); } catch (e) {}
   }
 
@@ -407,7 +408,7 @@
   /* ---------------- open / switch ---------------- */
   function openReport(k) {
     var r = all[k];
-    if (!r) return;
+    if (!r || personView) return;
     readOnly = false;
     viewingRemote = '';
     applyReadOnly();
@@ -424,6 +425,7 @@
   }
 
   function startReport(date, hall, pg) {
+    if (personView) return;
     readOnly = false;
     viewingRemote = '';
     applyReadOnly();
@@ -511,25 +513,26 @@
     /* on the Worker sheet the pill shows the sheet's own PG, not the hourly report's */
     if (document.body.getAttribute('data-tab') === 'sheet') {
       var ms = null;
-      try { ms = JSON.parse(localStorage.getItem('alexMonthlySel_v1') || 'null'); } catch (e) {}
+      if (personView && window.MonthlyTab && window.MonthlyTab.personSelection) ms = window.MonthlyTab.personSelection();
+      else try { ms = JSON.parse(localStorage.getItem('alexMonthlySel_v1') || 'null'); } catch (e) {}
       if (ms && (ms.pg || ms.line)) $('#repPickHall').textContent = (ms.line || 'No hall') + (ms.pg ? ' \u00b7 PG ' + ms.pg : '');
     }
     $('#pg').value = rep.pg;
     $('#date').value = rep.date;
     var seenPG = {};
-    $('#pgOptions').innerHTML = Object.keys(all).filter(function (k) {
-      var r = all[k];
+    var options = personView ? Object.values(personView.reports).map(function (d) { return d.payload; }) : Object.values(all);
+    $('#pgOptions').innerHTML = options.filter(function (r) {
       if (!r.pg || r.date !== rep.date || r.hall !== rep.hall || Object.prototype.hasOwnProperty.call(seenPG, r.pg)) return false;
       seenPG[r.pg] = true;
       return true;
-    }).map(function (k) { return '<option value="' + esc(all[k].pg) + '"></option>'; }).join('');
+    }).map(function (r) { return '<option value="' + esc(r.pg) + '"></option>'; }).join('');
   }
 
   function setMetaOpen(open) {
     var panel = $('#metaPanel');
     panel.hidden = !open;
     $('#stripToggle').setAttribute('aria-expanded', open ? 'true' : 'false');
-    $('#stripAct').textContent = open ? 'Done' : 'Edit';
+    $('#stripAct').textContent = open ? 'Done' : (personView ? 'View' : 'Edit');
   }
 
   /* ---------------- view: operation rows ---------------- */
@@ -544,6 +547,7 @@
     } catch (e) { compactPref = null; }
   }
   function saveView() {
+    if (personView) return;
     try { localStorage.setItem('alexView_v1', JSON.stringify({ compact: !!wantCompact() })); } catch (e) {}
   }
   function wantCompact() {
@@ -602,6 +606,7 @@
     }).join('');
     $('#cards').innerHTML = html;
     $('#lineCount').textContent = rep.rows.length;
+    if (personView) applyReadOnly();
   }
 
   function jumpTo(q) {
@@ -651,7 +656,7 @@
 
   function renderCards() {
     $('#viewToggle').textContent = wantCompact() ? 'Cards' : 'Compact';
-    if (wantCompact()) { renderCompact(); return; }
+    if (wantCompact()) { renderCompact(); if (personView) applyReadOnly(); return; }
     var w = curWin();
     var hs = viewHours();
     var brk = w.breakAfter;
@@ -851,7 +856,7 @@
     var chartCard = document.querySelector('.chart-card');
     if (chartCard) chartCard.hidden = !T.actual && !T.target;
     $('#empty').hidden = hasContent(rep);
-    $('#footNote').textContent = storageBroken ? 'Not saved on this device' : 'Saved on this device';
+    $('#footNote').textContent = personView ? 'Read-only · synced report' : (storageBroken ? 'Not saved on this device' : 'Saved on this device');
   }
 
   /* a row that already carries an ID shows its position and grade without her
@@ -877,6 +882,7 @@
     renderGrid();
     renderChart();
     refresh();
+    if (personView) applyReadOnly();
   }
 
   /* ---------------- break window ---------------- */
@@ -1259,9 +1265,10 @@
   var remoteReports = {};
   var readOnly = false;
   var viewingRemote = '';
+  var personView = null;
 
   function refreshRemote() {
-    if (!window.Cloud || !window.Cloud.all || !window.Cloud.isAdmin) return Promise.resolve();
+    if (personView || !window.Cloud || !window.Cloud.all || !window.Cloud.isAdmin) return Promise.resolve();
     var st = window.Cloud.status ? window.Cloud.status() : null;
     if (!st || !st.signedIn) {
       if (Object.keys(remoteReports).length) { remoteReports = {}; renderRepList(); }
@@ -1285,7 +1292,7 @@
           next[id] = {
             payload: d.payload,
             owner: d.owner,
-            person: String(d.payload.name || '').trim() || String(d.by || '').trim() || 'someone else'
+            person: d.owner === 'CerBGRaod0ZrajqsgAh4MScnElO2' ? 'raga' : (String(d.by || '').trim() || String(d.payload.name || '').trim() || 'someone else')
           };
         });
         remoteReports = next;
@@ -1299,23 +1306,33 @@
     if (!readOnly) {
       if (old) old.remove();
       document.body.classList.remove('ro');
+      $$('[data-alex-ro]').forEach(function (el) { el.disabled = false; el.removeAttribute('data-alex-ro'); });
       return;
     }
     document.body.classList.add('ro');
-    var text = '<b>Read-only</b> · ' + esc(viewingRemote || 'someone else') +
-      '’s report. Nothing here can be changed.';
     if (!old) {
-      var b = document.createElement('div');
-      b.id = 'roBanner';
-      b.innerHTML = text;
+      old = document.createElement('div');
+      old.id = 'roBanner';
       var main = $('#main');
-      if (main && main.parentNode) main.parentNode.insertBefore(b, main);
-      else document.body.appendChild(b);
-    } else {
-      old.innerHTML = text;
+      if (main && main.parentNode) main.parentNode.insertBefore(old, main);
+      else document.body.appendChild(old);
     }
-    var els = document.querySelectorAll('#main input, #main select, #main textarea');
-    for (var i = 0; i < els.length; i++) els[i].disabled = true;
+    if (personView) {
+      if (!old.querySelector('#backToPeople')) {
+        old.innerHTML = '<span><b>Read-only</b> · Viewing <strong>' + esc(viewingRemote) + '</strong></span>' +
+          '<span class="person-actions"><button type="button" class="btn" id="personReports">Saved reports</button>' +
+          '<button type="button" class="btn" id="backToPeople">Back to people</button></span>';
+        old.querySelector('#personReports').addEventListener('click', function () { $('#repPick').click(); });
+        old.querySelector('#backToPeople').addEventListener('click', leavePerson);
+      }
+      $('#footNote').textContent = 'Read-only · synced report';
+    } else {
+      old.innerHTML = '<b>Read-only</b> · ' + esc(viewingRemote || 'someone else') + '’s report.';
+    }
+    $$('#main input, #main select, #main textarea').forEach(function (el) {
+      if (personView && (el.closest('#sheetView') || el.id === 'jumpInput')) return;
+      if (!el.disabled) { el.disabled = true; el.setAttribute('data-alex-ro', ''); }
+    });
   }
 
   /* another person's record, in the normal view, locked for reading */
@@ -1335,23 +1352,76 @@
   }
 
   function openRemote(key) {
-    var item = remoteReports[key];
+    var item = (personView ? personView.reports : remoteReports)[key];
     if (!item) return;
+    if (personView && window.MonthlyTab && window.MonthlyTab.pickPersonReport) window.MonthlyTab.pickPersonReport(item.payload);
     openForeign(item.payload, item.person);
+    curKey = 'remote:' + key;
   }
 
-  /* the IE people screen opens records through here */
-  window.AlexAdmin = { openRecord: openForeign };
+  function enterPerson(person, onBack) {
+    if (!person || personView || !window.MonthlyTab || !window.MonthlyTab.beginPerson) return false;
+    flush();
+    personView = { rep: rep, key: curKey, rows: openRows, readOnly: readOnly,
+      remote: viewingRemote, meta: !$('#metaPanel').hidden, back: onBack, reports: Object.create(null) };
+    (person.reports || []).forEach(function (d) {
+      if (d.id && d.payload) personView.reports[d.id] = { payload: d.payload, person: person.name };
+    });
+    var keys = Object.keys(personView.reports).sort(function (a, b) {
+      var x = personView.reports[a].payload, y = personView.reports[b].payload;
+      return String(y.date || '').localeCompare(String(x.date || '')) || (Number(y.updated) || 0) - (Number(x.updated) || 0);
+    });
+    readOnly = false; applyReadOnly();
+    document.body.classList.add('view-person');
+    $('#repHead').textContent = 'Saved reports · ' + person.name;
+    readOnly = true;
+    viewingRemote = person.name;
+    var latest = keys.length ? personView.reports[keys[0]].payload : null;
+    window.MonthlyTab.beginPerson(person, latest);
+    if (latest) openRemote(keys[0]);
+    else {
+      var blank = blankReport('', '');
+      blank.date = ''; blank.hall = ''; blank.rows = [];
+      openForeign(blank, person.name);
+    }
+    setMetaOpen(false);
+    $('#empty').querySelector('p').textContent = latest ? 'No production was entered for this report.' : 'No synced Hourly reports for this person.';
+    return true;
+  }
+
+  function leavePerson() {
+    if (!personView) return;
+    var saved = personView;
+    if ($('#repDlg').open) $('#repDlg').close();
+    personView = null;
+    document.body.classList.remove('view-person');
+    rep = saved.rep; curKey = saved.key; openRows = saved.rows;
+    readOnly = saved.readOnly; viewingRemote = saved.remote;
+    var banner = $('#roBanner');
+    if (banner) banner.remove();
+    applyReadOnly();
+    $('#repHead').textContent = 'Saved reports';
+    $('#empty').querySelector('p').textContent = 'Choose an hour, then tap an operation to enter its output.';
+    $('#hall').value = rep.hall || ''; $('#dept').value = rep.dept || ''; $('#name').value = rep.name || '';
+    setMetaOpen(saved.meta);
+    window.MonthlyTab.endPerson();
+    renderAll();
+    if (readOnly) applyReadOnly();
+    if (saved.back) saved.back();
+  }
+
+  window.AlexAdmin = { openRecord: openForeign, enterPerson: enterPerson, leavePerson: leavePerson };
 
   /* ---------------- saved reports ---------------- */
   function renderRepList() {
     var entries = [];
-    Object.keys(all).forEach(function (k) {
+    if (!personView) Object.keys(all).forEach(function (k) {
       if (!hasContent(all[k])) return;
       entries.push({ key: k, data: all[k], mine: true });
     });
-    Object.keys(remoteReports).forEach(function (k) {
-      var rr = remoteReports[k];
+    var visibleReports = personView ? personView.reports : remoteReports;
+    Object.keys(visibleReports).forEach(function (k) {
+      var rr = visibleReports[k];
       if (!rr || !rr.payload) return;
       entries.push({ key: k, data: rr.payload, mine: false, person: rr.person });
     });
@@ -1364,7 +1434,7 @@
         (a.data.pg || '').localeCompare(b.data.pg || '', 'en', { numeric: true });
     });
     if (!entries.length) {
-      $('#repList').innerHTML = '<p class="rep-empty">No saved reports yet. Everything you type is saved automatically.</p>';
+      $('#repList').innerHTML = personView ? '<p class="rep-empty">No synced reports for this person.</p>' : '<p class="rep-empty">No saved reports yet. Everything you type is saved automatically.</p>';
       return;
     }
     $('#repList').innerHTML = entries.map(function (en) {
@@ -1391,6 +1461,7 @@
   }
 
   function deleteReport(k) {
+    if (personView) return;
     var r = all[k];
     if (!r) return;
     delete all[k];
@@ -1621,6 +1692,10 @@
 
   /* ---------------- wiring ---------------- */
   function wire() {
+    document.addEventListener('click', function (e) {
+      if (!personView || !e.target.closest || !e.target.closest('#btnAdd,#btnExport,#btnPrint,#pgSwitch button,[data-stage],[data-brk],.hr[data-h],[data-del],[data-mv],#sheetAddWorker,#sheetDelWorker,#sheetPullBtn,#sheetPdfBtn,#sheetXlsBtn,#sheetPrintBtn,#repNew,#repDup,#dupGo,[data-rdel],#ieViewBtn')) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
     $('#stripToggle').addEventListener('click', function () {
       setMetaOpen($('#metaPanel').hidden);
     });
@@ -1681,7 +1756,7 @@
     /* line fields */
     document.addEventListener('input', function (e) {
       var el = e.target;
-      if (!el || !el.dataset || !el.dataset.f || !rep) return;
+      if (personView || !el || !el.dataset || !el.dataset.f || !rep) return;
       var i = +el.dataset.i;
       var f = el.dataset.f;
       var row = rep.rows[i];
@@ -1834,6 +1909,7 @@
     });
 
     $('#repNew').addEventListener('click', function () {
+      if (personView) return;
       var d = todayISO();
       var h = (rep.hall || '').trim() || 'ALEX - 1';
       var k = reportKey(d, h, '');
@@ -1849,6 +1925,7 @@
     });
 
     $('#repDup').addEventListener('click', function () {
+      if (personView) return;
       var panel = $('#dupPanel');
       if (panel.hidden) {
         $('#dupDate').value = rep.date || todayISO();
@@ -1862,6 +1939,7 @@
     });
 
     $('#dupGo').addEventListener('click', function () {
+      if (personView) return;
       var d = $('#dupDate').value || todayISO();
       var h = ($('#dupHall').value || '').trim();
       if (!h) { $('#dupHall').focus(); return; }

@@ -1109,3 +1109,20 @@ dialog.sheet:not([open]){display:none}
 #roBanner{margin:0 0 8px;padding:9px 12px;border-radius:10px;background:#fff8e6;border:1px solid #f0d59a;color:#5a4a20;font-size:12px;line-height:1.45}
 #roBanner b{letter-spacing:.04em;text-transform:uppercase;font-size:10.5px}
 body.ro #main input,body.ro #main select,body.ro #main textarea{background:#f6f8fa;color:#5a6a78}
+
+/* The admin account's person view: same app, isolated read-only snapshot. */
+.view-person #roBanner{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin:0 auto 5px;width:100%;position:sticky;top:0;z-index:12}
+.view-person #roBanner .btn{background:#fff;border:1px solid #d5b875;color:#513607;min-height:34px;white-space:nowrap}
+.view-person #btnAdd,.view-person #btnExport,.view-person #btnPrint,.view-person #ieViewBtn,.view-person #pgSwitch button,
+.view-person #repNew,.view-person #repDup,.view-person .rep-del,.view-person [data-del],.view-person [data-mv],
+.view-person #sheetAddWorker,.view-person #sheetDelWorker,.view-person #sheetPullBtn,.view-person #sheetPdfBtn,
+.view-person #sheetXlsBtn,.view-person #sheetPrintBtn,.view-person .mbar{display:none!important}
+.view-person .hr,.view-person .bb-opt,.view-person .stage-btn{cursor:default}
+.view-person #main #personSheets,.view-person #main #sheetWho{background:#fff;color:inherit}
+.view-person #personSheetPicker select{width:100%}
+.view-person #personSheetEmpty{display:none}
+.view-person .person-sheet-empty #personSheetEmpty{display:block;margin:8px 0 0}
+.view-person .person-sheet-empty > :not(#personSheetPicker){display:none!important}
+@media print{.view-person #roBanner{display:none}}
+
+.view-person .person-actions{display:flex;gap:6px;flex-wrap:wrap}

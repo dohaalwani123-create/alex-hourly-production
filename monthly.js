@@ -73,7 +73,9 @@
       store = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch (e) { store = {}; }
   }
+  var personState = null;
   function saveStore() {
+    if (personState) return true;
     try {
       localStorage.setItem(MON_DB, JSON.stringify(store));
       /* a second, debounced copy for the shared account (off by default) */
@@ -106,6 +108,7 @@
 
   /* ---------------- seed from the hourly reports ---------------- */
   function hourlyReports() {
+    if (personState) return personState.hourly;
     try {
       var all = JSON.parse(localStorage.getItem(HOUR_DB) || '{}');
       return all && typeof all === 'object' ? all : {};
@@ -1659,7 +1662,14 @@
   }
 
   function renderSheet() {
-    var r = rec();
+    var r;
+    if (personState) {
+      renderPersonSheetPick();
+      r = personState.docs.length ? store[personState.docs[personState.selected].key] : null;
+      $('#sheetView').classList.toggle('person-sheet-empty', !r || !r.workers || !r.workers.length);
+      if (!r || !r.workers || !r.workers.length) return;
+    }
+    r = rec();
     if (!r.workers.length) return;
     if (sheetCur.w >= r.workers.length) sheetCur.w = 0;
     var w = r.workers[sheetCur.w];
@@ -1763,7 +1773,10 @@
     $('#sheetSum').textContent = monthLabel(r.month) + ' \u00b7 ' + (String(w.name || '').trim() || 'Worker') + ' \u00b7 ' + T.days + ' days worked' +
       (styles.length ? ' \u00b7 styles ' + styles.join(', ') : '');
 
-    sheetIdNote(w, s);
+    if (personState) {
+      $$('#sheetView input').forEach(function (el) { el.readOnly = true; });
+      $('#sheetHint').textContent = 'Reading this person’s synced worker sheet.';
+    } else sheetIdNote(w, s);
   }
 
   /* ---------------- sheet print (one page per worker) ---------------- */
@@ -1996,7 +2009,7 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    try { localStorage.setItem(TAB_KEY, which); } catch (e) {}
+    if (!personState && !restoringPersonTab) try { localStorage.setItem(TAB_KEY, which); } catch (e) {}
     if (isSheet) {
       renderSheet();
     } else {
@@ -2148,6 +2161,7 @@
     $('#sheetWho').addEventListener('change', function () { sheetCur.w = +this.value || 0; renderSheet(); });
     var sheetPgIn = $('#sheetPg');
     if (sheetPgIn) sheetPgIn.addEventListener('change', function () {
+      if (personState) return;
       var v = String(this.value || '').trim();
       cur.pg = v;
       var ln = v ? pgLineFor(cur.month, v) : '';
@@ -2161,6 +2175,7 @@
     $('#sheetAddWorker').addEventListener('click', function () { addWorker(); });
     $('#sheetDelWorker').addEventListener('click', function () { removeWorker(sheetCur.w); });
     $('#sheetFields').addEventListener('input', function (e) {
+      if (personState) return;
       var f = e.target.getAttribute('data-f');
       if (!f) return;
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
@@ -2172,6 +2187,7 @@
       saveStore();
     });
     $('#sheetFields').addEventListener('change', function (e) {
+      if (personState) return;
       var f = e.target.getAttribute('data-f');
       if (!f) return;
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
@@ -2240,6 +2256,7 @@
       }
     });
     $('#sheetBody').addEventListener('input', function (e) {
+      if (personState) return;
       var el = e.target;
       if (el.classList && el.classList.contains('sh-op-in')) {
         var dd = +el.getAttribute('data-d');
@@ -2266,6 +2283,7 @@
       refreshSheetRow(d);
     });
     $('#sheetPullBtn').addEventListener('click', function () {
+      if (personState) return;
       var r = rec(), w = r.workers[sheetCur.w];
       if (!w) return;
       var s = sheetOf(r, w);
@@ -2340,6 +2358,7 @@
     try { return JSON.parse(localStorage.getItem('alexMonthlySel_v1')) || {}; } catch (e) { return {}; }
   }
   function writeSel() {
+    if (personState) return;
     try { localStorage.setItem('alexMonthlySel_v1', JSON.stringify(cur)); } catch (e) {}
   }
 
@@ -2385,5 +2404,80 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  window.MonthlyTab = { open: function () { setTab('monthly'); }, render: render };
+  var restoringPersonTab = false;
+  function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  function selectPersonSheet(index) {
+    var d = personState.docs[index];
+    if (!d) return;
+    personState.selected = index;
+    cur = { month: d.payload.month, pg: d.payload.pg || '', line: d.payload.line || '' };
+    sheetCur.w = 0;
+  }
+
+  function renderPersonSheetPick() {
+    var box = $('#personSheetPicker');
+    if (!box) {
+      box = document.createElement('section');
+      box.id = 'personSheetPicker'; box.className = 'card spick';
+      box.innerHTML = '<label class="fld"><span>Saved worker sheets</span><select id="personSheets"></select></label>' +
+        '<p class="sub" id="personSheetEmpty">No worker entries in the synced selection.</p>';
+      $('#sheetView').prepend(box);
+      $('#personSheets').addEventListener('change', function () {
+        selectPersonSheet(+this.value);
+        renderSheet();
+        document.dispatchEvent(new CustomEvent('alex-tab-change'));
+      });
+    }
+    var select = $('#personSheets');
+    select.innerHTML = personState.docs.length ? personState.docs.map(function (d, i) {
+      var p = d.payload;
+      return '<option value="' + i + '">' + esc(p.month + ' · ' + (p.line || 'No line') + ' · ' + (p.pg ? 'Style ' + p.pg : 'No style')) + '</option>';
+    }).join('') : '<option>No synced worker sheets</option>';
+    select.disabled = !personState.docs.length;
+    if (!select.disabled) select.value = String(personState.selected);
+  }
+
+  function pickPersonReport(payload) {
+    if (!personState || !payload) return;
+    var line = norm(payload.hall), pg = norm(payload.pg), month = String(payload.date || '').slice(0, 7);
+    var n = personState.docs.findIndex(function (d) { return d.payload.month === month && norm(d.payload.pg) === pg && norm(d.payload.line) === line; });
+    if (n >= 0) selectPersonSheet(n);
+    if (isSheet) renderSheet();
+  }
+
+  function beginPerson(person, latest) {
+    var hourly = Object.create(null);
+    (person.reports || []).forEach(function (d) { if (d.id && d.payload) hourly[d.id] = clone(d.payload); });
+    var docs = (person.sheets || []).filter(function (d) { return d.payload && /^\d{4}-\d{2}$/.test(d.payload.month || ''); }).sort(function (a, b) {
+      return String(b.payload.month).localeCompare(String(a.payload.month)) || (Number(b.updated) || 0) - (Number(a.updated) || 0);
+    });
+    personState = { store: store, cur: cur, worker: sheetCur.w, tab: isSheet ? 'sheet' : 'hourly', hourly: hourly, docs: [], selected: 0 };
+    store = Object.create(null);
+    docs.forEach(function (d) {
+      var p = d.payload, k = recKey(p.month, p.pg, p.line);
+      if (store[k]) return;
+      personState.docs.push({ key: k, payload: p });
+      store[k] = clone(p);
+    });
+    cur = { month: '', pg: '', line: '' };
+    if (personState.docs.length) selectPersonSheet(0);
+    pickPersonReport(latest);
+    setTab(latest || !personState.docs.length ? 'hourly' : 'sheet');
+  }
+
+  function endPerson() {
+    if (!personState) return;
+    var prior = personState;
+    personState = null;
+    store = prior.store; cur = prior.cur; sheetCur.w = prior.worker;
+    var picker = $('#personSheetPicker'); if (picker) picker.remove();
+    $('#sheetView').classList.remove('person-sheet-empty');
+    $$('#sheetView input.sh-in, #sheetView input.sh-op-in, #sheetFields [data-f="name"], #sheetFields [data-f="fingerId"], #sheetPg').forEach(function (el) { el.readOnly = false; });
+    restoringPersonTab = true;
+    try { setTab(prior.tab); } finally { restoringPersonTab = false; }
+  }
+
+  window.MonthlyTab = { open: function () { setTab('monthly'); }, render: render,
+    beginPerson: beginPerson, pickPersonReport: pickPersonReport, endPerson: endPerson,
+    personSelection: function () { return personState ? cur : null; } };
 })();
