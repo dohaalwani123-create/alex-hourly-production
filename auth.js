@@ -279,23 +279,45 @@
         return;
       }
 
+      function stillLocal(why) {
+        go.disabled = false;
+        go.textContent = 'Enter';
+        err.textContent = why;
+        /* the phone's own data always stays usable: this is a deliberate choice,
+           not a silent fallback, and it never deletes anything */
+        var old = d.querySelector('#gateLocal');
+        if (old) old.remove();
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.id = 'gateLocal';
+        b.className = 'gate-go';
+        b.style.marginTop = '8px';
+        b.style.background = '#eef1f4';
+        b.style.color = '#0f1720';
+        b.textContent = 'Continue on this phone only';
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          openDevice().catch(function () {
+            b.disabled = false;
+            err.textContent = 'Could not open the profile on this device.';
+          });
+        });
+        go.parentNode.insertBefore(b, go.nextSibling);
+      }
+
       window.Cloud.signIn(name, pass, code).then(function (res) {
         if (res && res.ok) return openDevice();
-        go.disabled = false;
-        go.textContent = 'Enter';
         if (res && res.reason === 'needs-code') {
-          err.textContent = 'This username is new. Type the invite code to create it.';
+          stillLocal('This username is new. Type the invite code to create it.');
           if (codeIn) codeIn.focus();
         } else if (res && res.reason === 'signin-failed') {
-          err.textContent = 'That username already exists with a different password.';
+          stillLocal('That username already exists with a different password.');
           passIn.focus();
         } else {
-          err.textContent = 'Could not reach the shared account. Your data on this phone is untouched. Try again in a moment.';
+          stillLocal('The shared account did not answer. Nothing on this phone was changed.');
         }
       }).catch(function () {
-        go.disabled = false;
-        go.textContent = 'Enter';
-        err.textContent = 'Could not reach the shared account. Try again in a moment.';
+        stillLocal('The shared account did not answer. Nothing on this phone was changed.');
       });
     }
 
