@@ -658,7 +658,7 @@
     signOut: signOut,
     all: allDocs,
     status: function () {
-      return { signedIn: state.signedIn, name: state.name, pending: Object.keys(pending).length, uploading: state.uploading };
+      return { signedIn: state.signedIn, name: state.name, uid: state.uid, pending: Object.keys(pending).length, uploading: state.uploading };
     },
     sync: autoSync,
     ui: autoSync,
