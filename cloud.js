@@ -42,7 +42,8 @@
     retries: [5000, 15000, 60000, 300000]
   };
 
-  var SDK_BASE = 'https://www.gstatic.com/firebasejs/';
+  /* Official Firebase 10.12.2 compat scripts, bundled beside the app. */
+  var SDK_BASE = './';
   var SDK_FILES = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'];
   var UPLOADED_KEY = 'alexCloudUploaded_v1';
   var REPORT_KEY = 'alexReport_v2';
@@ -131,7 +132,7 @@
         }
         var timer = setTimeout(function () { finish(false); }, 12000);
         script.async = false;
-        script.src = SDK_BASE + CFG.sdk + '/' + file;
+        script.src = SDK_BASE + file + '?sdk=' + encodeURIComponent(CFG.sdk);
         script.onload = function () { finish(true); };
         script.onerror = function () { finish(false); };
         document.head.appendChild(script);
