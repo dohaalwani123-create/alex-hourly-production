@@ -405,6 +405,10 @@
       ? 'Updated ' + state.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · read-only'
       : 'Read-only';
 
+    var filtersRow = built.querySelector('.ie-filters');
+    var cardsRow = built.querySelector('.ie-cards');
+    if (filtersRow) filtersRow.style.display = state.view === 'overview' ? '' : 'none';
+    if (cardsRow) cardsRow.style.display = state.view === 'overview' ? '' : 'none';
     var allBtn = built.querySelector('#ieAllPeople');
     var evBtn = built.querySelector('#ieEveryone');
     if (allBtn) allBtn.className = state.view === 'overview' ? '' : 'on';
