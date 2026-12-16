@@ -364,6 +364,7 @@
   }
 
   function persist(immediate) {
+    if (readOnly) { setSaveState('saved'); return; }
     clearTimeout(saveTimer);
     setSaveState('saving');
     var run = function () {
@@ -390,7 +391,7 @@
   function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; persist(true); } }
 
   function save() {
-    if (!rep) return;
+    if (!rep || readOnly) return;
     rep.hall = ($('#hall').value || '').trim();
     rep.dept = $('#dept').value;
     rep.name = $('#name').value;
@@ -407,6 +408,9 @@
   function openReport(k) {
     var r = all[k];
     if (!r) return;
+    readOnly = false;
+    viewingRemote = '';
+    applyReadOnly();
     rep = normalizeReport(r);
     if (rep.migrated) { delete rep.migrated; save(); }
     curKey = k;
@@ -420,6 +424,9 @@
   }
 
   function startReport(date, hall, pg) {
+    readOnly = false;
+    viewingRemote = '';
+    applyReadOnly();
     rep = blankReport(date, hall);
     rep.pg = (pg || '').trim();
     curKey = keyOf(rep);
@@ -1244,33 +1251,130 @@
     refresh();
   }
 
+  /* ---------------- other people's reports (IE account only) ---------------- */
+  /* The IE account sees every record in the same list it already knows, each
+     one marked with whose it is. Opening one shows it in the normal view but
+     read-only: nothing on another person's record can be changed from here,
+     and nothing is written to this phone. */
+  var remoteReports = {};
+  var readOnly = false;
+  var viewingRemote = '';
+
+  function refreshRemote() {
+    if (!window.Cloud || !window.Cloud.all || !window.Cloud.isAdmin) return Promise.resolve();
+    var st = window.Cloud.status ? window.Cloud.status() : null;
+    if (!st || !st.signedIn) {
+      if (Object.keys(remoteReports).length) { remoteReports = {}; renderRepList(); }
+      return Promise.resolve();
+    }
+    return window.Cloud.isAdmin().then(function (yes) {
+      if (!yes) {
+        if (Object.keys(remoteReports).length) { remoteReports = {}; renderRepList(); }
+        return;
+      }
+      return window.Cloud.all().then(function (r) {
+        if (!r || !r.ok) return;
+        var uid = (window.Cloud.status() || {}).uid || '';
+        var next = {};
+        (r.docs || []).forEach(function (d) {
+          if (!d || d.kind !== 'report' || !d.payload) return;
+          if (d.owner === uid) return;              /* my own come from this phone */
+          next[d.key] = {
+            payload: d.payload,
+            owner: d.owner,
+            person: String(d.payload.name || '').trim() || String(d.by || '').trim() || 'someone else'
+          };
+        });
+        remoteReports = next;
+        renderRepList();
+      });
+    }).catch(function () {});
+  }
+
+  function applyReadOnly() {
+    var old = document.getElementById('roBanner');
+    if (!readOnly) {
+      if (old) old.remove();
+      document.body.classList.remove('ro');
+      return;
+    }
+    document.body.classList.add('ro');
+    var text = '<b>Read-only</b> · ' + esc(viewingRemote || 'someone else') +
+      '’s report. Nothing here can be changed.';
+    if (!old) {
+      var b = document.createElement('div');
+      b.id = 'roBanner';
+      b.innerHTML = text;
+      var main = $('#main');
+      if (main && main.parentNode) main.parentNode.insertBefore(b, main);
+      else document.body.appendChild(b);
+    } else {
+      old.innerHTML = text;
+    }
+    var els = document.querySelectorAll('#main input, #main select, #main textarea');
+    for (var i = 0; i < els.length; i++) els[i].disabled = true;
+  }
+
+  function openRemote(key) {
+    var item = remoteReports[key];
+    if (!item) return;
+    rep = normalizeReport(JSON.parse(JSON.stringify(item.payload)));
+    readOnly = true;
+    viewingRemote = item.person;
+    curKey = 'remote:' + key;
+    openRows = {};
+    $('#date').value = rep.date || '';
+    $('#hall').value = rep.hall || '';
+    $('#dept').value = rep.dept;
+    $('#name').value = rep.name || '';
+    renderAll();
+    applyReadOnly();
+  }
+
   /* ---------------- saved reports ---------------- */
   function renderRepList() {
-    var keys = Object.keys(all).filter(function (k) { return hasContent(all[k]); });
-    keys.sort(function (a, b) {
-      var da = all[a].date || '', db = all[b].date || '';
-      if (da !== db) return da < db ? 1 : -1;
-      return all[a].hall.localeCompare(all[b].hall) || all[a].pg.localeCompare(all[b].pg, 'en', { numeric: true });
+    var entries = [];
+    Object.keys(all).forEach(function (k) {
+      if (!hasContent(all[k])) return;
+      entries.push({ key: k, data: all[k], mine: true });
     });
-    if (!keys.length) {
+    Object.keys(remoteReports).forEach(function (k) {
+      var rr = remoteReports[k];
+      if (!rr || !rr.payload) return;
+      entries.push({ key: k, data: rr.payload, mine: false, person: rr.person });
+    });
+    entries.sort(function (a, b) {
+      var da = a.data.date || '', db = b.data.date || '';
+      if (da !== db) return da < db ? 1 : -1;
+      var pa = a.mine ? '' : a.person, pb = b.mine ? '' : b.person;
+      if (pa !== pb) return pa < pb ? -1 : 1;
+      return (a.data.hall || '').localeCompare(b.data.hall || '') ||
+        (a.data.pg || '').localeCompare(b.data.pg || '', 'en', { numeric: true });
+    });
+    if (!entries.length) {
       $('#repList').innerHTML = '<p class="rep-empty">No saved reports yet. Everything you type is saved automatically.</p>';
       return;
     }
-    $('#repList').innerHTML = keys.map(function (k) {
-      var r = all[k];
+    $('#repList').innerHTML = entries.map(function (en) {
+      var r = en.data;
       var a = 0, t = 0;
-      r.rows.forEach(function (row) { a += rowTotal(row); t += rowTarget(row); });
+      (r.rows || []).forEach(function (row) { a += rowTotal(row); t += rowTarget(row); });
       var p = t ? Math.round((a / t) * 100) : null;
       var st = t ? achState(a, t) : '';
-      return '<div class="rep" data-cur="' + (k === curKey ? 1 : 0) + '">' +
-        '<button type="button" class="rep-main" data-open="' + esc(k) + '">' +
+      var isCur = en.mine ? (en.key === curKey) : (curKey === 'remote:' + en.key);
+      return '<div class="rep' + (en.mine ? '' : ' rep-other') + '" data-cur="' + (isCur ? 1 : 0) + '">' +
+        '<button type="button" class="rep-main" data-open="' + esc(en.mine ? en.key : 'remote:' + en.key) + '">' +
+          (en.mine ? '' : '<span class="rep-who">' + esc(en.person) + '</span>') +
           '<span class="rep-d">' + esc(fmtDate(r.date, true)) + '</span>' +
           '<span class="rep-h">' + esc(r.hall || 'No hall') + (r.pg ? ' · PG ' + esc(r.pg) : ' · No PG') + (r.dept ? ' · ' + esc(r.dept) : '') + '</span>' +
           '<span class="rep-n"><b>' + fmt(a) + '</b><small' + (st ? ' data-state="' + st + '"' : '') + '>' + (p === null ? 'no target' : p + '%') + '</small></span>' +
         '</button>' +
-        '<button type="button" class="rep-del" data-rdel="' + esc(k) + '" aria-label="Delete report">' +
-          '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
-        '</button></div>';
+        (en.mine
+          ? '<button type="button" class="rep-del" data-rdel="' + esc(en.key) + '" aria-label="Delete report">' +
+            '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
+            '</button>'
+          : '<span class="rep-ro">read-only</span>') +
+        '</div>';
     }).join('');
   }
 
@@ -1693,6 +1797,7 @@
     /* reports */
     $('#repPick').addEventListener('click', function () {
       renderRepList();
+      refreshRemote();
       $('#dupPanel').hidden = true;
       $('#repDlg').showModal();
     });
@@ -1700,7 +1805,14 @@
     $('#repList').addEventListener('click', function (e) {
       var open = e.target.closest('[data-open]');
       if (open) {
-        openReport(open.dataset.open);
+        var k = open.dataset.open || '';
+        if (k.indexOf('remote:') === 0) {
+          openRemote(k.slice(7));
+          $('#repDlg').close();
+          toast('Reading ' + (viewingRemote || 'someone else') + '’s report · read-only', { duration: 2600 });
+          return;
+        }
+        openReport(k);
         $('#repDlg').close();
         toast('Opened ' + fmtDate(rep.date) + ' · ' + (rep.hall || 'no hall'), { duration: 2200 });
         return;
@@ -1832,4 +1944,11 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+
+  /* the IE account's list of everyone's records: fill it once the account is
+     known, and refresh it when the tab is brought back */
+  setTimeout(function () { try { refreshRemote(); } catch (e) {} }, 2500);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { try { refreshRemote(); } catch (e) {} }
+  });
 })();
