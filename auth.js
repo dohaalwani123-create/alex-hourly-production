@@ -146,10 +146,25 @@
   if (me) ns = 'u' + me.id + '::';
 
   function signOut() {
-    var r = readReg();
-    r.current = '';
-    writeReg(r);
-    location.reload();
+    var gone = false;
+    var finish = function () {
+      if (gone) return;
+      gone = true;
+      var r = readReg();
+      r.current = '';
+      writeReg(r);
+      location.reload();
+    };
+    /* close the account session as well as the device profile, so the next
+       person on this phone cannot keep using it */
+    try {
+      if (window.Cloud && window.Cloud.signOut) {
+        window.Cloud.signOut().then(finish).catch(finish);
+        setTimeout(finish, 1800);
+        return;
+      }
+    } catch (e) {}
+    finish();
   }
 
   function style() {
