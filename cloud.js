@@ -285,6 +285,20 @@
     });
   }
 
+  /* Signing out of the device has to end the account session too, or the next
+     person on the phone could still be holding this person's access. */
+  function signOut() {
+    state.signedIn = false;
+    state.uid = '';
+    state.name = '';
+    adminFlag = null;
+    if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: true });
+    return ready().then(function (b) {
+      if (!b || !b.signOut) return { ok: true };
+      return b.signOut().then(function () { return { ok: true }; });
+    }).catch(function () { return { ok: false }; });
+  }
+
   function signIn(name, pass, code) {
     if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
     return ready().then(function (b) {
@@ -641,6 +655,7 @@
     restore: restore,
     forget: forget,
     isAdmin: isAdmin,
+    signOut: signOut,
     all: allDocs,
     status: function () {
       return { signedIn: state.signedIn, name: state.name, pending: Object.keys(pending).length, uploading: state.uploading };
