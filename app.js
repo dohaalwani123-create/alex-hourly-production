@@ -373,6 +373,9 @@
         lastSavedAt = Date.now();
         setSaveState('saved');
         $('#banner').hidden = true;
+        /* a second, debounced copy for the shared account. Off by default:
+           with the flag off this returns at once and nothing leaves the phone. */
+        try { if (window.Cloud) window.Cloud.note('report', curKey || keyOf(rep), rep); } catch (e) {}
       } catch (e) {
         storageBroken = true;
         setSaveState('error');
