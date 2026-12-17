@@ -371,6 +371,7 @@
   }
 
   function persist(immediate) {
+    try { if (window.Cloud && window.Cloud.busy && window.Cloud.busy()) return; } catch (e) {}
     if (readOnly) { setSaveState('saved'); return; }
     clearTimeout(saveTimer);
     setSaveState('saving');
@@ -399,6 +400,9 @@
 
   function save() {
     if (!rep || readOnly) return;
+    /* while the account's state is being applied, the in-memory copy must not
+       be written back over it */
+    try { if (window.Cloud && window.Cloud.busy && window.Cloud.busy()) return; } catch (e) {}
     /* a report deleted on another device must never be written back here */
     try {
       var dead = window.Cloud && window.Cloud.tombstones ? window.Cloud.tombstones()[keyOf(rep)] : 0;
