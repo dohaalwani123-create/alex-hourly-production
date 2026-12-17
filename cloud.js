@@ -294,9 +294,17 @@
   /* every write is checked against the account first: an older copy never
      overwrites a newer one, and a record deleted elsewhere is never pushed
      back up. A phone that was offline simply catches up. */
+  /* reading a document that does not exist yet is refused by the rules, because
+     they check resource.data.owner; that is not an error, it just means there is
+     nothing there to compare against */
+  function safeGet(b, id) {
+    if (!b.get) return Promise.resolve(null);
+    return b.get(id).then(function (d) { return d || null; }).catch(function () { return null; });
+  }
+
   function guardedPut(b, id, body) {
-    if (!b.get) return b.put(id, body).then(function () { return { ok: true }; });
-    return Promise.all([b.get(id), b.get(tombDocId(body.key))]).then(function (res) {
+    if (!b.put) return Promise.resolve({ ok: false, reason: 'no-backend' });
+    return Promise.all([safeGet(b, id), safeGet(b, tombDocId(body.key))]).then(function (res) {
       var cur = res[0], tomb = res[1];
       if (tomb && Number(tomb.updated) >= Number(body.updated)) {
         applyTombstone(body.key, tomb.updated);
