@@ -399,6 +399,11 @@
 
   function save() {
     if (!rep || readOnly) return;
+    /* a report deleted on another device must never be written back here */
+    try {
+      var dead = window.Cloud && window.Cloud.tombstones ? window.Cloud.tombstones()[keyOf(rep)] : 0;
+      if (dead && dead >= (Number(rep.updated) || 0)) return;
+    } catch (e) {}
     /* the edit time travels with the report so every device can tell which
        version is the newer one, whichever phone syncs first */
     rep.updated = Date.now();
