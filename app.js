@@ -1503,7 +1503,7 @@
         '<button type="button" class="rep-main" data-open="' + esc(en.mine ? en.key : 'remote:' + en.key) + '">' +
           (en.mine ? '' : '<span class="rep-who">' + esc(en.person) + '</span>') +
           '<span class="rep-d">' + esc(fmtDate(r.date, true)) + '</span>' +
-          '<span class="rep-h">' + esc(r.hall || 'No hall') + (r.pg ? ' · Style ' + esc(r.pg) : ' · No style') + (r.dept ? ' · ' + esc(r.dept) : '') + '</span>' +
+          '<span class="rep-h">' + esc(r.hall || 'No hall') + (r.line ? ' · Line ' + esc(r.line) : '') + (r.pg ? ' · Style ' + esc(r.pg) : ' · No style') + (r.dept ? ' · ' + esc(r.dept) : '') + '</span>' +
           '<span class="rep-n"><b>' + fmt(a) + '</b><small' + (st ? ' data-state="' + st + '"' : '') + '>' + (p === null ? 'no target' : p + '%') + '</small></span>' +
         '</button>' +
         (en.mine
