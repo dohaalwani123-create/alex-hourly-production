@@ -1893,7 +1893,7 @@
   }
 
   /* ---------------- sheet print (one page per worker) ---------------- */
-  function sheetPageHtml(r, w, idx, last) {
+  function sheetPageHtml(r, w, idx, last, total) {
     var s = sheetOf(r, w);
     var n = daysInMonth(r.month);
     var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
@@ -1931,7 +1931,7 @@
       '<td>' + (T.tgt ? fmt(T.tgt) : '') + '</td><td>' + (T.prod ? fmt(T.prod) : '') + '</td>' +
       '<td>' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
       '<td>' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td><td></td><td></td></tr></tfoot></table>' +
-      '<p class="ps-note">Page ' + (idx + 1) + ' of ' + r.workers.length + ' \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target</p>' +
+      '<p class="ps-note">Page ' + (idx + 1) + ' of ' + (total || r.workers.length) + ' \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target</p>' +
       '</div>';
     return html;
   }
@@ -1944,8 +1944,9 @@
     if (box) box.innerHTML = '';
     var ph = $('.print-head');
     if (ph) ph.style.display = 'none';
-    $('#paperTable').innerHTML = r.workers.map(function (w, i) {
-      return sheetPageHtml(r, w, i, i === r.workers.length - 1);
+    var list = liveWorkers(r);
+    $('#paperTable').innerHTML = list.map(function (item, k) {
+      return sheetPageHtml(r, item.w, item.wi, k === list.length - 1, list.length);
     }).join('');
     $('#printNote').textContent = '';
   }
@@ -1970,7 +1971,8 @@
     var sumW = weights.reduce(function (a, b) { return a + b; }, 0);
     var x = M, cols = weights.map(function (w) { var c = { x: x, w: (w / sumW) * avail }; x += c.w; return c; });
 
-    r.workers.forEach(function (w, wi) {
+    liveWorkers(r).forEach(function (item) {
+      var w = item.w, wi = item.wi;
       var s = sheetOf(r, w);
       var page = doc.addPage([PAGE_W, PAGE_H]);
       var top = PAGE_H - M;
@@ -2076,10 +2078,31 @@
   }
 
   /* ---------------- sheet Excel ---------------- */
+  /* A worker slot is exported only when it carries a name or hours. Slots left
+     empty (no name, no hours, no operation) stay out of the Excel, the PDF and
+     Print, so one table comes out per worker that actually exists. */
+  function liveWorkers(r) {
+    var n = daysInMonth(r.month), out = [];
+    r.workers.forEach(function (w, wi) {
+      if (!w) return;
+      var s = sheetOf(r, w);
+      if (String(w.name || '').trim() !== '') { out.push({ w: w, wi: wi }); return; }
+      for (var d = 1; d <= n; d++) {
+        var x = sheetDay(w, s, d, r, wi);
+        if (x.worked || String(x.op || '').trim()) { out.push({ w: w, wi: wi }); return; }
+      }
+    });
+    /* a sheet with nothing in it yet still exports the slot being edited */
+    if (!out.length && r.workers[sheetCur.w]) out.push({ w: r.workers[sheetCur.w], wi: sheetCur.w });
+    return out;
+  }
+
   function sheetMatrix(r) {
     var rows = [], n = daysInMonth(r.month);
     var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
-    r.workers.forEach(function (w, wi) {
+    var list = liveWorkers(r);
+    list.forEach(function (item, k) {
+      var w = item.w, wi = item.wi;
       var s = sheetOf(r, w);
       rows.push(['ALEX APPARELS', 'Monthly worker sheet', monthLabel(r.month)]);
       rows.push(['WORKER NAME', String(w.name || '').trim(), 'FINGER ID', s.fingerId || '', 'LINE', s.reportLine || cur.line || '']);
@@ -2097,7 +2120,7 @@
       var T = sheetMonth(r, w, s, n, wi);
       rows.push(['TOTAL', T.days + ' days', ''].concat(new Array(9).fill(''),
         [Math.round(T.tgt * 100) / 100, Math.round(T.prod * 100) / 100, Math.round(T.diff * 100) / 100, T.eff == null ? '' : Math.round(T.eff * 10) / 10, '', '']));
-      if (wi < r.workers.length - 1) { rows.push([]); rows.push([]); }
+      if (k < list.length - 1) { rows.push([]); rows.push([]); }
     });
     return rows;
   }
