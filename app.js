@@ -1473,14 +1473,17 @@
       if (da !== db) return da < db ? 1 : -1;
       var pa = a.mine ? '' : a.person, pb = b.mine ? '' : b.person;
       if (pa !== pb) return pa < pb ? -1 : 1;
+      /* the report identity is hall + line + style, so the list keeps one line's
+         reports together and never mixes two lines running the same style */
       return (a.data.hall || '').localeCompare(b.data.hall || '') ||
+        (a.data.line || '').localeCompare(b.data.line || '', 'en', { numeric: true }) ||
         (a.data.pg || '').localeCompare(b.data.pg || '', 'en', { numeric: true });
     });
     var search = personView && $('#personReportFilter input');
     var words = search ? search.value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
     if (words.length) entries = entries.filter(function (entry) {
       var r = entry.data;
-      var fields = [r.date, fmtDate(r.date, true), r.hall, r.pg, r.dept];
+      var fields = [r.date, fmtDate(r.date, true), r.hall, r.line, r.pg, r.dept];
       (r.rows || []).forEach(function (row) { if (row) fields.push(row.line, row.stage, row.worker, row.wid, row.wline, row.pg); });
       var text = fields.join(' ').toLowerCase();
       return words.every(function (w) { return text.indexOf(w) >= 0; });
