@@ -508,7 +508,14 @@
   /* take the account's records and fold them into this phone: add what is
      missing, replace what is older, remove what was deleted elsewhere. The
      newer edit always wins, whichever phone happens to sync first. */
-  function mergeDocs(docs) {
+  var REMOTE_KEY = 'alexCloudRemote_v1';
+  function remoteSeen() { var m = readJSON(REMOTE_KEY, {}); return m && typeof m === 'object' ? m : {}; }
+  function markRemote(kind, key) {
+    var m = remoteSeen(), k = kind + '|' + key;
+    if (!m[k]) { m[k] = 1; writeJSON(REMOTE_KEY, m); }
+  }
+
+  function mergeDocs(docs, quiet) {
     if (!docs || !docs.length) return { added: 0, updated: 0, removed: 0 };
     var st = localStore();
     var added = 0, updated = 0, removed = 0;
@@ -522,6 +529,7 @@
       var at = Number(d.updated) || 0;
       var dead = tombstoneFor(d.key);
       if (dead && !newer(at, dead)) return;
+      markRemote(d.kind, d.key);
       if (d.kind === 'report') {
         var have = st.reports[d.key];
         if (!have) { st.reports[d.key] = d.payload; added++; }
@@ -539,7 +547,7 @@
       writeJSON(SHEET_KEY, st.sheets);
       if (st.manpower) writeJSON(MANPOWER_KEY, st.manpower);
     }
-    if (added || updated || removed) notifyChange();
+    if (!quiet && (added || updated || removed)) notifyChange();
     return { added: added, updated: updated, removed: removed };
   }
 
@@ -585,20 +593,20 @@
       }).then(function (docs) {
         reconciling = false;
         if (!docs) return { ok: false, reason: 'signed-out' };
-        var r = mergeDocs(docs);
+        var r = mergeDocs(docs, true);
         var remote = {}, tomb = tombstones();
         docs.forEach(function (d) {
           if (d && d.kind && d.kind !== 'tombstone' && d.key != null) remote[d.kind + '|' + d.key] = 1;
         });
-        var marker = uploadedMarker(), sent = {};
+        var marker = uploadedMarker(), sent = {}, seen = remoteSeen();
         (marker.ids || []).forEach(function (id) { sent[id] = 1; });
         var st = localStore(), removed = 0;
         function sweep(kind, store, write) {
           Object.keys(store).forEach(function (k) {
             if (remote[kind + '|' + k]) return;
             var id = docId(kind, k);
-            if (pending[id]) return;        /* unsent work: push it, never drop it */
-            if (!sent[id]) return;          /* never uploaded: it is this phone's own work */
+            if (pending[id]) return;              /* unsent work: push it, never drop it */
+            if (!sent[id] && !seen[kind + '|' + k]) return;  /* never sent and never came from the account: this phone's own work */
             delete store[k];
             removed++;
           });
