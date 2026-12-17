@@ -352,6 +352,7 @@
           wroteIds.forEach(function (id) { if (have.indexOf(id) === -1) have.push(id); });
           writeJSON(UPLOADED_KEY, { at: Date.now(), ids: have });
         }
+        if (wrote) setTimeout(function () { reconcile(); }, 0);
         return { ok: res.ok, wrote: wrote };
       }).catch(function (e) {
         state.lastError = String(e && e.message || e);
@@ -561,6 +562,60 @@
     watchStop = null;
     try { if (watchAllStop) watchAllStop(); } catch (e) {}
     watchAllStop = null;
+  }
+
+  /* ---------------- reconcile ---------------- */
+  /* Listeners are the fast path; this is the guarantee. Every few seconds the
+     phone asks the account what it holds and makes the phone match it: add what
+     is missing, take the newer version, drop what was deleted elsewhere. Local
+     work that has not been sent is pushed first and never dropped. */
+  var reconciling = false;
+
+  function reconcile() {
+    if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn || !state.uid) return Promise.resolve({ ok: false, reason: 'signed-out' });
+    if (offline() || reconciling) return Promise.resolve({ ok: false, reason: 'busy' });
+    reconciling = true;
+    var uid = state.uid;
+    return ready().then(function (b) {
+      if (!b || !b.listOwn) { reconciling = false; return { ok: false, reason: 'no-backend' }; }
+      return flush().then(function () {
+        if (state.uid !== uid || !state.signedIn) return null;
+        return b.listOwn(uid);
+      }).then(function (docs) {
+        reconciling = false;
+        if (!docs) return { ok: false, reason: 'signed-out' };
+        var r = mergeDocs(docs);
+        var remote = {}, tomb = tombstones();
+        docs.forEach(function (d) {
+          if (d && d.kind && d.kind !== 'tombstone' && d.key != null) remote[d.kind + '|' + d.key] = 1;
+        });
+        var marker = uploadedMarker(), sent = {};
+        (marker.ids || []).forEach(function (id) { sent[id] = 1; });
+        var st = localStore(), removed = 0;
+        function sweep(kind, store, write) {
+          Object.keys(store).forEach(function (k) {
+            if (remote[kind + '|' + k]) return;
+            var id = docId(kind, k);
+            if (pending[id]) return;        /* unsent work: push it, never drop it */
+            if (!sent[id]) return;          /* never uploaded: it is this phone's own work */
+            delete store[k];
+            removed++;
+          });
+          write(store);
+        }
+        sweep('report', st.reports, function (v) { writeJSON(REPORT_KEY, v); });
+        sweep('sheet', st.sheets, function (v) { writeJSON(SHEET_KEY, v); });
+        if (removed || r.added || r.updated || r.removed) notifyChange();
+        return { ok: true, added: r.added, updated: r.updated, removed: removed + r.removed };
+      }).catch(function (e) {
+        reconciling = false;
+        return { ok: false, error: String(e && e.message || e) };
+      });
+    }).catch(function (e) {
+      reconciling = false;
+      return { ok: false, error: String(e && e.message || e) };
+    });
   }
 
   /* the IE screen follows the whole collection so its summary updates itself */
@@ -890,11 +945,17 @@
     window.addEventListener('pagehide', function () { flush(); });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) flush();
-      else autoSync();
+      else { autoSync(); reconcile(); }
     });
     /* back online, or simply still open with something unsent: go again */
-    window.addEventListener('online', function () { attachSession(); retryStep = 0; autoSync(); });
+    window.addEventListener('online', function () { attachSession(); retryStep = 0; autoSync(); reconcile(); });
     setInterval(function () { if (!viewerDevice() && state.signedIn && unsynced().length) autoSync(); }, 45000);
+    /* the reconcile loop: what makes a phone converge even when it missed an
+       event, and catches up a phone that was offline */
+    setInterval(function () {
+      if (document.hidden) return;
+      if (state.signedIn && !viewerDevice()) reconcile();
+    }, 12000);
   }
 
   window.Cloud = {
@@ -917,6 +978,7 @@
     ui: autoSync,
     watchAll: watchAll,
     tombstones: tombstones,
+    reconcile: reconcile,
     __config: CFG,
     __test: {
       setBackend: function (b) { backend = b; },
@@ -925,6 +987,7 @@
       docId: docId,
       watch: startWatch,
       merge: mergeDocs,
+      reconcile: reconcile,
       collect: collect,
       restore: restore,
       sync: autoSync,
