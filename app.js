@@ -449,7 +449,7 @@
     var k = reportKey(date, hall, pg);
     if (all[k]) openReport(k);
     else { startReport(date, hall, pg); if (pg) save(); }
-    toast((pg ? 'Style ' + pg : 'No style') + ' · ' + fmtDate(date), { duration: 1800 });
+    toast((pg ? 'Style ' + pg : 'No style') + ' · ' + (hall || 'No line') + ' · ' + fmtDate(date), { duration: 1800 });
   }
 
   /* ---------------- hour helpers ---------------- */
@@ -502,6 +502,16 @@
 
 
   /* ---------------- view: report strip ---------------- */
+  /* the style alone does not say which line it runs on: two lines can run the
+     same style, so the line always sits next to the Style field */
+  function updateStyleLine() {
+    var el = $('#pgLine');
+    if (!el) return;
+    var line = (($('#hall') && $('#hall').value) || (rep && rep.hall) || '').trim();
+    el.textContent = line;
+    el.hidden = !line;
+  }
+
   function renderStrip() {
     var parts = [];
     parts.push(rep.dept ? esc(rep.dept) : '<em>No department</em>');
@@ -519,6 +529,7 @@
     }
     $('#pg').value = rep.pg;
     $('#date').value = rep.date;
+    updateStyleLine();
     var seenPG = {};
     var options = personView ? Object.values(personView.reports).map(function (d) { return d.payload; }) : Object.values(all);
     $('#pgOptions').innerHTML = options.filter(function (r) {
@@ -1743,6 +1754,7 @@
       });
     });
     $('#hall').addEventListener('change', onIdentityChange);
+    $('#hall').addEventListener('input', updateStyleLine);
 
     $('#btnAdd').addEventListener('click', addLine);
     $('#btnPrint').addEventListener('click', doPrint);
