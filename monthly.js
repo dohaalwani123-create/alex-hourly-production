@@ -457,7 +457,7 @@
       '<section class="card mpick">',
       '  <div class="mrow">',
       '    <label class="fld"><span>Month</span><input id="monMonth" type="month" autocomplete="off"></label>',
-      '    <label class="fld"><span>Style<b class="fld-line" id="monPgLine" hidden></b></span><input id="monPg" dir="auto" list="monPgList" placeholder="No style" autocomplete="off"></label>',
+      '    <label class="fld"><span>Style</span><input id="monPg" dir="auto" list="monPgList" placeholder="No style" autocomplete="off"></label>',
       '  </div>',
       '  <div class="mrow one">',
       '    <label class="fld"><span>Line</span><input id="monLine" dir="auto" list="monLineList" placeholder="Line" autocomplete="off"></label>',
@@ -621,8 +621,6 @@
     $('#monMonth').value = r.month;
     $('#monPg').value = cur.pg;
     $('#monLine').value = cur.line;
-    var mpgl = $('#monPgLine');
-    if (mpgl) { mpgl.textContent = cur.line || ''; mpgl.hidden = !cur.line; }
     renderDatalists();
 
     $('#monHeadTitle').textContent = 'Monthly output';
