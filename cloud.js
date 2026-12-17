@@ -97,7 +97,13 @@
       var clean = key.split('#')[0];
       try {
         var a = JSON.parse(clean);
-        if (Array.isArray(a) && a.length >= 3) return 'r_' + slug(a[0]) + '_' + slug(a[1]) + '_' + slug(a[2]);
+        /* a report key is date, hall, style and, since the line field exists,
+           the line when one was chosen: the line belongs in the document id or
+           two lines running the same style would share one document */
+        if (Array.isArray(a) && a.length >= 3) {
+          var lineBit = (a.length >= 4 && String(a[3] == null ? '' : a[3]).trim()) ? '_l_' + slug(a[3]) : '';
+          return 'r_' + slug(a[0]) + '_' + slug(a[1]) + '_' + slug(a[2]) + lineBit;
+        }
       } catch (e) {}
       return 'r_' + hash(clean);
     }
