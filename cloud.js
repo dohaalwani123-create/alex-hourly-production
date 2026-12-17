@@ -577,7 +577,7 @@
      phone asks the account what it holds and makes the phone match it: add what
      is missing, take the newer version, drop what was deleted elsewhere. Local
      work that has not been sent is pushed first and never dropped. */
-  var reconciling = false;
+  var reconciling = false, applying = false;
 
   function reconcile() {
     if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
@@ -593,6 +593,7 @@
       }).then(function (docs) {
         reconciling = false;
         if (!docs) return { ok: false, reason: 'signed-out' };
+        applying = true;
         var r = mergeDocs(docs, true);
         var remote = {}, tomb = tombstones();
         docs.forEach(function (d) {
@@ -601,6 +602,22 @@
         var marker = uploadedMarker(), sent = {}, seen = remoteSeen();
         (marker.ids || []).forEach(function (id) { sent[id] = 1; });
         var st = localStore(), removed = 0;
+        /* records that existed before provenance was recorded are adopted once:
+           from here on they are treated as the account's records, so if the
+           account no longer has them they go. Work typed here in the last minute
+           is left alone so nothing just entered can be swept away. */
+        var now = Date.now();
+        function adopt(kind, store) {
+          Object.keys(store).forEach(function (k) {
+            if (seen[kind + '|' + k]) return;
+            if (pending[docId(kind, k)]) return;
+            if (now - (Number(store[k] && store[k].updated) || 0) < 60000) return;
+            markRemote(kind, k);
+            seen[kind + '|' + k] = 1;
+          });
+        }
+        adopt('report', st.reports);
+        adopt('sheet', st.sheets);
         function sweep(kind, store, write) {
           Object.keys(store).forEach(function (k) {
             if (remote[kind + '|' + k]) return;
@@ -614,14 +631,15 @@
         }
         sweep('report', st.reports, function (v) { writeJSON(REPORT_KEY, v); });
         sweep('sheet', st.sheets, function (v) { writeJSON(SHEET_KEY, v); });
+        applying = false;
         if (removed || r.added || r.updated || r.removed) notifyChange();
         return { ok: true, added: r.added, updated: r.updated, removed: removed + r.removed };
       }).catch(function (e) {
-        reconciling = false;
+        reconciling = false; applying = false;
         return { ok: false, error: String(e && e.message || e) };
       });
     }).catch(function (e) {
-      reconciling = false;
+      reconciling = false; applying = false;
       return { ok: false, error: String(e && e.message || e) };
     });
   }
@@ -987,6 +1005,7 @@
     watchAll: watchAll,
     tombstones: tombstones,
     reconcile: reconcile,
+    busy: function () { return reconciling || applying; },
     __config: CFG,
     __test: {
       setBackend: function (b) { backend = b; },
