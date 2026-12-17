@@ -399,6 +399,9 @@
 
   function save() {
     if (!rep || readOnly) return;
+    /* the edit time travels with the report so every device can tell which
+       version is the newer one, whichever phone syncs first */
+    rep.updated = Date.now();
     rep.hall = ($('#hall').value || '').trim();
     rep.dept = $('#dept').value;
     rep.name = $('#name').value;
@@ -1300,6 +1303,23 @@
   var viewingRemote = '';
   var personView = null;
 
+  /* another device changed this account: take its version, keep the open report
+     in step, and drop nothing that is still on this phone */
+  function applyCloudChange() {
+    if (personView || readOnly) return;
+    flush();
+    var openKey = curKey;
+    all = Object.create(null);
+    loadAll();
+    if (openKey && all[openKey]) { openReport(openKey); }
+    else if (openKey) {
+      var rest = Object.keys(all).filter(function (x) { return hasContent(all[x]); });
+      if (rest.length) openReport(rest[0]);
+      else renderAll();
+    } else renderAll();
+    renderRepList();
+  }
+
   function refreshRemote() {
     if (personView || !window.Cloud || !window.Cloud.all || !window.Cloud.isAdmin) return Promise.resolve();
     var st = window.Cloud.status ? window.Cloud.status() : null;
@@ -1779,6 +1799,7 @@
       });
     });
     $('#hall').addEventListener('change', onIdentityChange);
+    document.addEventListener('alex-cloud-change', applyCloudChange);
     $('#line').addEventListener('input', refreshEntryOptions);
 
     $('#btnAdd').addEventListener('click', addLine);
