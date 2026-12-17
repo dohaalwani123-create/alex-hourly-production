@@ -1315,9 +1315,11 @@
     loadAll();
     if (openKey && all[openKey]) { openReport(openKey); }
     else if (openKey) {
+      /* the report that was open is gone: it was deleted on another device.
+         Move off it, or the next save would write it straight back. */
       var rest = Object.keys(all).filter(function (x) { return hasContent(all[x]); });
       if (rest.length) openReport(rest[0]);
-      else renderAll();
+      else startReport(todayISO(), (rep && rep.hall) || 'ALEX - 1');
     } else renderAll();
     renderRepList();
   }
