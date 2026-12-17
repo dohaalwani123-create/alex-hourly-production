@@ -249,7 +249,7 @@
   function rowTarget(r) { return num(r.target) * winHours().length; }
 
   function blankReport(date, hall) {
-    return { date: date, hall: hall, dept: DEFAULT_DEPT, pg: '', name: '', rows: [blankRow()] };
+    return { date: date, hall: hall, line: '', dept: DEFAULT_DEPT, pg: '', name: '', rows: [blankRow()] };
   }
 
   function normalizeReport(r) {
@@ -275,7 +275,7 @@
       return row;
     });
     if (!r.rows.length) r.rows.push(blankRow());
-    ['dept', 'pg', 'name', 'hall', 'date'].forEach(function (f) {
+    ['dept', 'pg', 'name', 'hall', 'date', 'line'].forEach(function (f) {
       r[f] = r[f] == null ? '' : String(r[f]);
     });
     /* reports saved before the break was a choice open on the default window */
@@ -319,11 +319,17 @@
   var saveTimer = null;
   var lastSavedAt = 0;
 
-  function reportKey(date, hall, pg) {
-    return JSON.stringify([date || '', (hall || '').trim(), (pg || '').trim()]);
+  /* the line is a second dimension next to the hall: reports saved before the
+     line existed have none, so their key stays exactly as it was and nothing
+     already stored is re-keyed */
+  function reportKey(date, hall, pg, line) {
+    var parts = [date || '', (hall || '').trim(), (pg || '').trim()];
+    var ln = (line || '').trim();
+    if (ln) parts.push(ln);
+    return JSON.stringify(parts);
   }
-  function key() { return reportKey(rep.date, $('#hall').value, rep.pg); }
-  function keyOf(r) { return reportKey(r.date, r.hall, r.pg); }
+  function key() { return reportKey(rep.date, $('#hall').value, rep.pg, rep.line); }
+  function keyOf(r) { return reportKey(r.date, r.hall, r.pg, r.line); }
 
   function loadAll() {
     try {
@@ -417,6 +423,7 @@
     curKey = k;
     $('#date').value = rep.date || '';
     $('#hall').value = rep.hall || '';
+    $('#line').value = rep.line || '';
     $('#dept').value = rep.dept;
     openRows = {};
     try { localStorage.setItem('alexCurrentReport_v1', k); } catch (e) {}
@@ -424,17 +431,19 @@
     renderAll();
   }
 
-  function startReport(date, hall, pg) {
+  function startReport(date, hall, pg, line) {
     if (personView) return;
     readOnly = false;
     viewingRemote = '';
     applyReadOnly();
     rep = blankReport(date, hall);
     rep.pg = (pg || '').trim();
+    rep.line = (line || '').trim();
     curKey = keyOf(rep);
     openRows = {};
     $('#date').value = rep.date;
     $('#hall').value = rep.hall;
+    $('#line').value = rep.line;
     $('#dept').value = rep.dept;
     $('#name').value = '';
     renderAll();
@@ -444,11 +453,12 @@
     if (!parseISO(date)) return;
     pg = pg.trim();
     var hall = rep.hall;
-    if (date === rep.date && pg === rep.pg) { renderStrip(); return; }
+    var line = (($('#line') && $('#line').value) || '').trim();
+    if (date === rep.date && pg === rep.pg && line === (rep.line || '')) { renderStrip(); return; }
     flush();
-    var k = reportKey(date, hall, pg);
+    var k = reportKey(date, hall, pg, line);
     if (all[k]) openReport(k);
-    else { startReport(date, hall, pg); if (pg) save(); }
+    else { startReport(date, hall, pg, line); if (pg || line) save(); }
     toast((pg ? 'Style ' + pg : 'No style') + ' · ' + (hall || 'No line') + ' · ' + fmtDate(date), { duration: 1800 });
   }
 
@@ -509,7 +519,7 @@
     $('#stripText').innerHTML = parts.join(' <span class="sep">·</span> ');
 
     $('#repPickDate').textContent = rep.date ? fmtDate(rep.date) : 'No date';
-    $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.pg ? ' · Style ' + rep.pg : '');
+    $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.line ? ' · Line ' + rep.line : '') + (rep.pg ? ' · Style ' + rep.pg : '');
     /* on the Worker sheet the pill shows the sheet's own PG, not the hourly report's */
     if (document.body.getAttribute('data-tab') === 'sheet') {
       var ms = null;
@@ -522,26 +532,30 @@
     refreshEntryOptions();
   }
 
-  /* the line and the style are both hers to pick: the line box offers the lines
-     already in use, and the style box offers the styles of the line she typed,
-     so two lines that run one style stay two separate reports */
+  /* the line is her own field next to the style: the line box offers the lines
+     already in use, and the style box offers the styles of that hall and line,
+     so two lines running one style stay two separate reports */
   function refreshEntryOptions() {
     if (!rep) return;
     var options = personView ? Object.values(personView.reports).map(function (d) { return d.payload; }) : Object.values(all);
-    var seenH = {}, seenPG = {};
-    var line = (($('#hall') && $('#hall').value) || '').trim();
-    var halls = [];
+    var seenL = {}, seenPG = {};
+    var line = (($('#line') && $('#line').value) || '').trim();
+    var hallNow = String((($('#hall') && $('#hall').value) || rep.hall || '')).trim();
+    var lines = [];
     options.forEach(function (r) {
       if (!r) return;
-      var h = String(r.hall || '').trim();
-      if (h && !seenH[h]) { seenH[h] = 1; halls.push(h); }
+      var l = String(r.line || '').trim();
+      if (l && !seenL[l]) { seenL[l] = 1; lines.push(l); }
     });
-    halls.sort(function (x, y) { return x.localeCompare(y, 'en', { numeric: true }); });
-    var hd = $('#hallOptions');
-    if (hd) hd.innerHTML = halls.map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('');
+    lines.sort(function (x, y) { return x.localeCompare(y, 'en', { numeric: true }); });
+    var ld = $('#lineOptions');
+    if (ld) ld.innerHTML = lines.map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('');
     var pd = $('#pgOptions');
     if (pd) pd.innerHTML = options.filter(function (r) {
-      if (!r || !r.pg || r.date !== rep.date || String(r.hall || '').trim() !== line || Object.prototype.hasOwnProperty.call(seenPG, r.pg)) return false;
+      if (!r || !r.pg || r.date !== rep.date) return false;
+      if (String(r.hall || '').trim() !== hallNow) return false;
+      if (line && String(r.line || '').trim() !== line) return false;
+      if (Object.prototype.hasOwnProperty.call(seenPG, r.pg)) return false;
       seenPG[r.pg] = true;
       return true;
     }).map(function (r) { return '<option value="' + esc(r.pg) + '"></option>'; }).join('');
@@ -1753,13 +1767,7 @@
       setMetaOpen($('#metaPanel').hidden);
     });
 
-    $('#pgSwitch').addEventListener('submit', function (e) {
-      e.preventDefault();
-      /* the line she typed in the box is the line the entry belongs to, even if
-         she never left the field before tapping Open */
-      if (rep && !readOnly) rep.hall = ($('#hall').value || '').trim();
-      openByDateAndPg($('#date').value, $('#pg').value);
-    });
+    $('#pgSwitch').addEventListener('submit', function (e) { e.preventDefault(); openByDateAndPg($('#date').value, $('#pg').value); });
     document.addEventListener('alex-tab-change', renderStrip);
     ['dept', 'name'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () {
@@ -1768,7 +1776,7 @@
       });
     });
     $('#hall').addEventListener('change', onIdentityChange);
-    $('#hall').addEventListener('input', refreshEntryOptions);
+    $('#line').addEventListener('input', refreshEntryOptions);
 
     $('#btnAdd').addEventListener('click', addLine);
     $('#btnPrint').addEventListener('click', doPrint);
