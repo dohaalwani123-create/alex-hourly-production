@@ -541,6 +541,18 @@
     });
   }
 
+  var liveTimer = null;
+  function watchLive() {
+    if (!window.Cloud || !window.Cloud.watchAll) return;
+    window.Cloud.watchAll(function () {
+      /* the summary follows the account by itself; a short delay folds a burst
+         of writes into one repaint */
+      if (!activeAdminUid()) return;
+      if (liveTimer) clearTimeout(liveTimer);
+      liveTimer = setTimeout(function () { liveTimer = null; refresh(); }, 600);
+    });
+  }
+
   function refresh() {
     var uid = activeAdminUid(), target = state;
     if (!uid || !window.Cloud.all || !window.Cloud.members) return Promise.resolve();
@@ -657,6 +669,7 @@
     if (!built) build();
     built.style.display = '';
     refresh();
+    watchLive();
     if (window.AlexAuthLanding) window.AlexAuthLanding.ready();
   }
 
