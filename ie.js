@@ -207,7 +207,11 @@
   function matching() {
     return state.rows.filter(function (r) {
       if (filters.hall && r.hall !== filters.hall) return false;
-      if (filters.style && styleKey(r.style) !== filters.style) return false;
+      if (filters.style) {
+        var bits = String(filters.style).split('|');
+        if (styleKey(r.style) !== bits[0]) return false;
+        if (bits.length > 1 && styleKey(r.hall) !== bits[1]) return false;
+      }
       if (filters.date && r.date !== filters.date) return false;
       return true;
     });
@@ -245,11 +249,19 @@
 
   function styleOptions(rows) {
     var seen = Object.create(null);
-    rows.forEach(function (r) { var k = styleKey(r.style); if (!(k in seen)) seen[k] = r.style || 'No style entered'; });
-    var keys = Object.keys(seen).sort(function (a, b) { return seen[a].localeCompare(seen[b], 'en', { numeric: true }); });
+    /* two lines can run the same style, so one option is one style on one line */
+    rows.forEach(function (r) {
+      var k = styleKey(r.style) + '|' + styleKey(r.hall);
+      if (!(k in seen)) seen[k] = { style: r.style || 'No style entered', hall: r.hall || '' };
+    });
+    var keys = Object.keys(seen).sort(function (a, b) {
+      return seen[a].style.localeCompare(seen[b].style, 'en', { numeric: true }) ||
+        seen[a].hall.localeCompare(seen[b].hall, 'en', { numeric: true });
+    });
     if (filters.style && !(filters.style in seen)) filters.style = '';
     return '<option value="">All styles</option>' + keys.map(function (k) {
-      return '<option value="' + esc(k) + '"' + (filters.style === k ? ' selected' : '') + '>' + esc(seen[k]) + '</option>';
+      var label = seen[k].style + (seen[k].hall ? ' \u00b7 ' + seen[k].hall : '');
+      return '<option value="' + esc(k) + '"' + (filters.style === k ? ' selected' : '') + '>' + esc(label) + '</option>';
     }).join('');
   }
 
@@ -276,14 +288,16 @@
       '<p class="ie-note">Totals combine the synced Hourly entries for each style, date and hall.</p>';
   }
 
-  function rowsTable(list, withDate) {
+  function rowsTable(list, withDate, withHall) {
     var html = '<table><thead><tr>' +
       (withDate ? '<th>Date</th><th>Hall</th><th>Person</th>' : '') +
+      (!withDate && withHall ? '<th>Hall</th>' : '') +
       '<th>Line</th><th>Worker</th><th>Hours</th><th>Target/h</th><th>Produced</th><th>Eff</th>' +
       '</tr></thead><tbody>';
     list.forEach(function (r) {
       html += '<tr>' +
         (withDate ? '<td>' + esc(r.date) + '</td><td>' + esc(r.hall) + '</td><td>' + esc(r.person || '—') + '</td>' : '') +
+        (!withDate && withHall ? '<td>' + esc(r.hall || '—') + '</td>' : '') +
         '<td>' + esc(r.line || '—') + '</td>' +
         '<td>' + esc(r.worker || '—') + '</td>' +
         '<td class="n">' + r.hours + '</td>' +
@@ -294,7 +308,7 @@
     });
     var prod = sumProd(list), exp = sumExp(list);
     html += '</tbody><tfoot><tr>' +
-      '<td colspan="' + (withDate ? 5 : 2) + '">' + list.length + (list.length === 1 ? ' row' : ' rows') + '</td>' +
+      '<td colspan="' + ((withDate ? 5 : 2) + (!withDate && withHall ? 1 : 0)) + '">' + list.length + (list.length === 1 ? ' row' : ' rows') + '</td>' +
       '<td class="n"></td><td class="n"></td>' +
       '<td class="n">' + fmt(prod) + '</td>' +
       '<td class="n">' + effText(prod, exp) + '</td>' +
@@ -404,9 +418,12 @@
 
     dates.forEach(function (d) {
       var list = byDate[d];
-      var halls = uniq(list, 'hall').join(', ');
+      var hallList = uniq(list, 'hall');
+      var halls = hallList.join(', ');
+      /* two lines on one day with the same style stay two rows: the hall column
+         appears as soon as a day covers more than one line */
       html += '<div class="ie-day"><div class="ie-dayhead"><b>' + esc(d) + '</b><span>' + esc(halls) + '</span>' +
-        '<em>' + fmt(sumProd(list)) + '</em></div>' + rowsTable(list, false) + '</div>';
+        '<em>' + fmt(sumProd(list)) + '</em></div>' + rowsTable(list, false, hallList.length > 1) + '</div>';
     });
 
     var byLine = {};
