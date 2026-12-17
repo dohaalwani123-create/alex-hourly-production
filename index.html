@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Production">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=106">
+<link rel="stylesheet" href="style.css?v=107">
 </head>
 <body>
 
@@ -65,12 +65,13 @@
 
       <form class="pg-switch" id="pgSwitch">
         <label class="fld pg-date"><span>Report date</span><input id="date" type="date" required autocomplete="off"></label>
-        <label class="fld"><span>Style<b class="fld-line" id="pgLine" hidden></b></span><input id="pg" dir="auto" list="pgOptions" autocomplete="off" placeholder="No style"></label>
+        <label class="fld"><span>Line</span><input id="hall" dir="auto" list="hallOptions" autocomplete="off" placeholder="Line"></label>
+        <label class="fld"><span>Style</span><input id="pg" dir="auto" list="pgOptions" autocomplete="off" placeholder="No style"></label>
         <datalist id="pgOptions"></datalist>
-        <button class="btn" type="submit">Open Style</button>
+        <datalist id="hallOptions"></datalist>
+        <button class="btn" type="submit">Open</button>
       </form>
       <div class="meta-panel" id="metaPanel" hidden>
-        <label class="fld"><span>Hall</span><input id="hall" dir="auto" autocomplete="off" placeholder="Hall"></label>
         <label class="fld"><span>Department</span><input id="dept" dir="auto" autocomplete="off" placeholder="Department"></label>
         <label class="fld fld-wide"><span>Name</span><input id="name" dir="auto" autocomplete="off" placeholder="Supervisor name"></label>
       </div>
@@ -291,14 +292,14 @@
 
 <noscript><p style="padding:24px;font:16px system-ui">This report needs JavaScript enabled.</p></noscript>
 
-<script src="auth.js?v=106"></script>
-<script src="cloud.js?v=106"></script>
-<script src="ie.js?v=106"></script>
-<script src="xlsx.js?v=106"></script>
-<script src="pdf.js?v=106"></script>
-<script src="app.js?v=106"></script>
-<script src="monthly.js?v=106"></script>
-<script src="manpower-data.js?v=106"></script>
-<script src="manpower.js?v=106"></script>
+<script src="auth.js?v=107"></script>
+<script src="cloud.js?v=107"></script>
+<script src="ie.js?v=107"></script>
+<script src="xlsx.js?v=107"></script>
+<script src="pdf.js?v=107"></script>
+<script src="app.js?v=107"></script>
+<script src="monthly.js?v=107"></script>
+<script src="manpower-data.js?v=107"></script>
+<script src="manpower.js?v=107"></script>
 </body>
 </html>
