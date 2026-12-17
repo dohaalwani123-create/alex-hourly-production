@@ -155,6 +155,7 @@
           date: String(p.date || ''),
           hall: cleanLabel(p.hall),
           style: cleanLabel(p.pg) || cleanLabel(row.pg),
+          reportLine: cleanLabel(p.line),
           person: person,
           line: String(row.line || row.stage || ''),
           worker: String(row.worker || ''),
@@ -211,6 +212,7 @@
         var bits = String(filters.style).split('|');
         if (styleKey(r.style) !== bits[0]) return false;
         if (bits.length > 1 && styleKey(r.hall) !== bits[1]) return false;
+        if (bits.length > 2 && styleKey(r.reportLine) !== bits[2]) return false;
       }
       if (filters.date && r.date !== filters.date) return false;
       return true;
@@ -251,8 +253,8 @@
     var seen = Object.create(null);
     /* two lines can run the same style, so one option is one style on one line */
     rows.forEach(function (r) {
-      var k = styleKey(r.style) + '|' + styleKey(r.hall);
-      if (!(k in seen)) seen[k] = { style: r.style || 'No style entered', hall: r.hall || '' };
+      var k = styleKey(r.style) + '|' + styleKey(r.hall) + '|' + styleKey(r.reportLine);
+      if (!(k in seen)) seen[k] = { style: r.style || 'No style entered', hall: r.hall || '', reportLine: r.reportLine || '' };
     });
     var keys = Object.keys(seen).sort(function (a, b) {
       return seen[a].style.localeCompare(seen[b].style, 'en', { numeric: true }) ||
@@ -260,7 +262,7 @@
     });
     if (filters.style && !(filters.style in seen)) filters.style = '';
     return '<option value="">All styles</option>' + keys.map(function (k) {
-      var label = seen[k].style + (seen[k].hall ? ' \u00b7 ' + seen[k].hall : '');
+      var label = seen[k].style + (seen[k].reportLine ? ' \u00b7 Line ' + seen[k].reportLine : '') + (seen[k].hall ? ' \u00b7 ' + seen[k].hall : '');
       return '<option value="' + esc(k) + '"' + (filters.style === k ? ' selected' : '') + '>' + esc(label) + '</option>';
     }).join('');
   }
@@ -268,8 +270,8 @@
   function styleTotals(rows) {
     var groups = Object.create(null);
     rows.forEach(function (r) {
-      var key = JSON.stringify([r.date, r.hall.toLowerCase(), styleKey(r.style)]);
-      var entry = groups[key] || (groups[key] = { date: r.date, hall: r.hall, style: r.style, produced: 0 });
+      var key = JSON.stringify([r.date, r.hall.toLowerCase(), styleKey(r.style), String(r.reportLine || '').toLowerCase()]);
+      var entry = groups[key] || (groups[key] = { date: r.date, hall: r.hall, style: r.style, reportLine: r.reportLine || '', produced: 0 });
       entry.produced += r.produced;
     });
     return Object.values(groups).sort(function (a, b) {
@@ -283,7 +285,8 @@
       '<th scope="col">Date</th><th scope="col">Hall</th><th scope="col">Style</th><th scope="col" class="n">Total production</th>' +
       '</tr></thead><tbody>' + groups.map(function (g) {
         return '<tr><td>' + esc(g.date || 'No date') + '</td><td>' + esc(g.hall || 'No hall') + '</td><td>' +
-          (g.style ? '<b>' + esc(g.style) + '</b>' : '<span class="ie-unassigned">No style entered</span>') + '</td><td class="n"><b>' + number.format(g.produced) + '</b></td></tr>';
+          (g.style ? '<b>' + esc(g.style) + '</b>' : '<span class="ie-unassigned">No style entered</span>') +
+          (g.reportLine ? ' <span class="ie-unassigned">· Line ' + esc(g.reportLine) + '</span>' : '') + '</td><td class="n"><b>' + number.format(g.produced) + '</b></td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<p class="ie-note">Totals combine the synced Hourly entries for each style, date and hall.</p>';
   }
