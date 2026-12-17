@@ -1084,12 +1084,13 @@ table.grid td.op-grid input{height:26px}
 
 /* Closed sheets are removed from layout, including at the end of long reports. */
 dialog.sheet:not([open]){display:none}
-.pg-switch{display:flex;align-items:end;gap:8px;padding:0 12px 10px}
-.pg-switch .fld{flex:1;max-width:220px}
+.pg-switch{display:flex;flex-wrap:wrap;align-items:end;gap:8px;padding:0 12px 10px}
+.pg-switch .fld{flex:1 1 132px;max-width:220px}
 .pg-switch .btn{height:42px}
 @media print{.ph-meta{grid-template-columns:repeat(5,minmax(0,1fr))}}
 
-.pg-switch .pg-date{min-width:130px;flex:1.4}
+.pg-switch .pg-date{min-width:132px;flex:1.4 1 150px}
+.pg-switch .btn{flex:0 0 auto}
 .pg-switch .btn{padding-inline:11px}
 
 /* position and grade under the operator name, filled from the manpower list */
