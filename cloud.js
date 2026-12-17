@@ -46,6 +46,7 @@
   var SDK_BASE = './';
   var SDK_FILES = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'];
   var UPLOADED_KEY = 'alexCloudUploaded_v1';
+  var TOMB_KEY = 'alexCloudTombstones_v1';
   var REPORT_KEY = 'alexReport_v2';
   var SHEET_KEY = 'alexMonthly_v1';
   var MANPOWER_KEY = 'alexManpower_v1';
@@ -225,6 +226,29 @@
             return d.exists ? d.data() : null;
           });
         },
+        /* live listeners: the phone and the IE screen follow the account as it
+           changes, instead of reading once and going stale */
+        watchOwn: function (uid, cb) {
+          return fb.db.collection(CFG.data).where('owner', '==', uid)
+            .onSnapshot(function (snap) {
+              var out = [];
+              snap.forEach(function (d) {
+                var v = d.data() || {};
+                out.push({ id: d.id, kind: v.kind, key: v.key, payload: v.payload, updated: v.updated, owner: v.owner, by: v.by });
+              });
+              cb(out);
+            }, function () { /* a refused or dropped listener must not break the app */ });
+        },
+        watchAll: function (cb) {
+          return fb.db.collection(CFG.data).onSnapshot(function (snap) {
+            var out = [];
+            snap.forEach(function (d) {
+              var v = d.data() || {};
+              out.push({ id: d.id, kind: v.kind, key: v.key, payload: v.payload, updated: v.updated, owner: v.owner, by: v.by });
+            });
+            cb(out);
+          }, function () {});
+        },
         join: function (uid, name, code) {
           /* the rules check the code; a wrong one is refused there */
           return fb.db.collection(CFG.members).doc(uid).set({
@@ -253,6 +277,10 @@
     if (viewerDevice()) return;
     if (!CFG.enabled || !CFG.firebase) return;
     if (!state.signedIn || !value) return;
+    /* a report deleted on another device stays deleted: an old phone editing it
+       must not bring it back */
+    var dead = tombstoneFor(key);
+    if (dead && !newer(value.updated, dead)) { applyTombstone(key, dead); return; }
     var id = docId(kind, key);
     pending[id] = { kind: kind, key: String(key), data: value };
     schedule(CFG.debounceMs);
@@ -261,6 +289,25 @@
   function schedule(ms) {
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = setTimeout(function () { flush(); }, ms);
+  }
+
+  /* every write is checked against the account first: an older copy never
+     overwrites a newer one, and a record deleted elsewhere is never pushed
+     back up. A phone that was offline simply catches up. */
+  function guardedPut(b, id, body) {
+    if (!b.get) return b.put(id, body).then(function () { return { ok: true }; });
+    return Promise.all([b.get(id), b.get(tombDocId(body.key))]).then(function (res) {
+      var cur = res[0], tomb = res[1];
+      if (tomb && Number(tomb.updated) >= Number(body.updated)) {
+        applyTombstone(body.key, tomb.updated);
+        return { ok: false, deleted: true };
+      }
+      if (cur && Number(cur.updated) > Number(body.updated)) {
+        mergeDocs([cur]);
+        return { ok: false, stale: true };
+      }
+      return b.put(id, body).then(function () { return { ok: true }; });
+    });
   }
 
   function flush() {
@@ -277,8 +324,9 @@
         return chain.then(function (acc) {
           if (!acc.ok) return acc;
           var p = pending[id];
-          var body = { kind: p.kind, key: p.key, payload: p.data, updated: Date.now(), by: state.name || '', owner: state.uid || '' };
-          return b.put(id, body).then(function () {
+          var body = { kind: p.kind, key: p.key, payload: p.data, updated: Number(p.data && p.data.updated) || Date.now(), by: state.name || '', owner: state.uid || '' };
+          return guardedPut(b, id, body).then(function (w) {
+            if (!w.ok) { delete pending[id]; return { ok: true, skipped: true }; }
             delete pending[id];
             wrote++;
             wroteIds.push(id);
@@ -335,6 +383,7 @@
   /* Signing out of the device has to end the account session too, or the next
      person on the phone could still be holding this person's access. */
   function signOut() {
+    stopWatch();
     state.signedIn = false;
     state.uid = '';
     state.name = '';
@@ -385,10 +434,12 @@
     var out = [];
     var reports = readJSON(REPORT_KEY, {});
     Object.keys(reports).forEach(function (k) {
+      if (tombstoneFor(k)) return;              /* deleted elsewhere: never push it back */
       out.push({ kind: 'report', key: k, data: reports[k] });
     });
     var sheets = readJSON(SHEET_KEY, {});
     Object.keys(sheets).forEach(function (k) {
+      if (tombstoneFor(k)) return;
       out.push({ kind: 'sheet', key: k, data: sheets[k] });
     });
     var mp = readJSON(MANPOWER_KEY, null);
@@ -397,6 +448,125 @@
   }
 
   function uploadedMarker() { return readJSON(UPLOADED_KEY, { ids: [] }) || { ids: [] }; }
+
+  /* ---------------- deleted records ---------------- */
+  /* A delete is written down as a small tombstone document as well as removing
+     the record, so a phone that was offline at the time learns the record is
+     gone instead of pushing its own old copy back up. */
+  function tombstones() { var t = readJSON(TOMB_KEY, {}); return t && typeof t === 'object' ? t : {}; }
+  function tombstoneFor(key) { var t = tombstones()[String(key)]; return t ? Number(t) || 0 : 0; }
+  function setTombstone(key, at) {
+    var t = tombstones();
+    var k = String(key), when = Number(at) || Date.now();
+    if ((Number(t[k]) || 0) >= when) return;
+    t[k] = when;
+    writeJSON(TOMB_KEY, t);
+  }
+  function clearTombstone(key) { var t = tombstones(); if (t[String(key)] != null) { delete t[String(key)]; writeJSON(TOMB_KEY, t); } }
+  function tombDocId(key) { return (state.uid || 'local') + '__t_' + hash(String(key)); }
+  function newer(a, b) { return (Number(a) || 0) > (Number(b) || 0); }
+
+  function localStore() {
+    return {
+      reports: readJSON(REPORT_KEY, {}),
+      sheets: readJSON(SHEET_KEY, {}),
+      manpower: readJSON(MANPOWER_KEY, null)
+    };
+  }
+
+  /* a record deleted on another device: drop it here too, if this copy is not
+     newer than the delete */
+  function applyTombstone(key, at) {
+    setTombstone(key, at);
+    var st = localStore(), changed = false;
+    if (st.reports[key] && !newer(st.reports[key].updated, at)) { delete st.reports[key]; changed = true; }
+    if (st.sheets[key] && !newer(st.sheets[key].updated, at)) { delete st.sheets[key]; changed = true; }
+    if (changed) {
+      writeJSON(REPORT_KEY, st.reports);
+      writeJSON(SHEET_KEY, st.sheets);
+      var marker = uploadedMarker();
+      var ids = (marker.ids || []).filter(function (x) { return x !== docId('report', key) && x !== docId('sheet', key); });
+      writeJSON(UPLOADED_KEY, { at: Date.now(), ids: ids });
+      notifyChange();
+    }
+    return changed;
+  }
+
+  function notifyChange() {
+    try { document.dispatchEvent(new Event('alex-cloud-change')); } catch (e) {}
+  }
+
+  /* take the account's records and fold them into this phone: add what is
+     missing, replace what is older, remove what was deleted elsewhere. The
+     newer edit always wins, whichever phone happens to sync first. */
+  function mergeDocs(docs) {
+    if (!docs || !docs.length) return { added: 0, updated: 0, removed: 0 };
+    var st = localStore();
+    var added = 0, updated = 0, removed = 0;
+    docs.forEach(function (d) {
+      if (!d || !d.kind) return;
+      if (d.kind === 'tombstone') {
+        if (d.key != null && applyTombstone(d.key, d.updated)) removed++;
+        return;
+      }
+      if (d.payload == null || d.key == null) return;
+      var at = Number(d.updated) || 0;
+      var dead = tombstoneFor(d.key);
+      if (dead && !newer(at, dead)) return;
+      if (d.kind === 'report') {
+        var have = st.reports[d.key];
+        if (!have) { st.reports[d.key] = d.payload; added++; }
+        else if (newer(at, have.updated)) { st.reports[d.key] = d.payload; updated++; }
+      } else if (d.kind === 'sheet') {
+        var hs = st.sheets[d.key];
+        if (!hs) { st.sheets[d.key] = d.payload; added++; }
+        else if (newer(at, hs.updated)) { st.sheets[d.key] = d.payload; updated++; }
+      } else if (d.kind === 'manpower') {
+        if (!st.manpower) { st.manpower = d.payload; added++; }
+      }
+    });
+    if (added || updated) {
+      writeJSON(REPORT_KEY, st.reports);
+      writeJSON(SHEET_KEY, st.sheets);
+      if (st.manpower) writeJSON(MANPOWER_KEY, st.manpower);
+    }
+    if (added || updated || removed) notifyChange();
+    return { added: added, updated: updated, removed: removed };
+  }
+
+  /* ---------------- live listeners ---------------- */
+  var watchStop = null, watchAllStop = null;
+
+  function startWatch() {
+    if (watchStop || viewerDevice()) return;
+    if (!state.signedIn || !state.uid) return;
+    var uid = state.uid;
+    ready().then(function (b) {
+      if (!b || !b.watchOwn) return;
+      if (state.uid !== uid || !state.signedIn) return;
+      watchStop = b.watchOwn(uid, function (docs) { mergeDocs(docs); });
+    }).catch(function () {});
+  }
+
+  function stopWatch() {
+    try { if (watchStop) watchStop(); } catch (e) {}
+    watchStop = null;
+    try { if (watchAllStop) watchAllStop(); } catch (e) {}
+    watchAllStop = null;
+  }
+
+  /* the IE screen follows the whole collection so its summary updates itself */
+  function watchAll(cb) {
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn) return;
+    ready().then(function (b) {
+      if (!b || !b.watchAll) return;
+      if (watchAllStop) return;
+      watchAllStop = b.watchAll(function (docs) {
+        mergeDocs(docs);
+        if (typeof cb === 'function') cb(docs);
+      });
+    }).catch(function () {});
+  }
 
   function unsynced() {
     var done = {};
@@ -419,8 +589,9 @@
         return chain.then(function (acc) {
           if (!acc.ok) return acc;
           var id = docId(it.kind, it.key);
-          var body = { kind: it.kind, key: it.key, payload: it.data, updated: Date.now(), by: state.name || '', owner: state.uid || '', from: 'device-upload' };
-          return b.put(id, body).then(function () {
+          var body = { kind: it.kind, key: it.key, payload: it.data, updated: Number(it.data && it.data.updated) || Date.now(), by: state.name || '', owner: state.uid || '', from: 'device-upload' };
+          return guardedPut(b, id, body).then(function (w) {
+            if (!w.ok) { state.uploaded = wrote.length + 1; if (onProgress) { try { onProgress(state.uploaded, state.total); } catch (e) {} } return { ok: true, skipped: true }; }
             wrote.push({ id: id, updated: body.updated });
             state.uploaded = wrote.length;
             if (onProgress) { try { onProgress(state.uploaded, state.total); } catch (e) {} }
@@ -516,11 +687,20 @@
     var marker = uploadedMarker();
     var ids = (marker.ids || []).filter(function (x) { return x !== id; });
     writeJSON(UPLOADED_KEY, { at: Date.now(), ids: ids });
+    var when = Date.now();
+    setTombstone(key, when);
     if (!CFG.enabled || !CFG.firebase || !state.signedIn) return Promise.resolve({ ok: true, local: true });
     return ready().then(function (b) {
       if (!b || !b.remove) return { ok: false, reason: 'no-backend' };
-      return b.remove(id).then(function () {
-        return { ok: true, deleted: true };
+      /* the tombstone goes first: if the delete lands but the tombstone does
+         not, another phone could still push the record back */
+      var mark = b.put ? b.put(tombDocId(key), {
+        kind: 'tombstone', key: String(key), updated: when, by: state.name || '', owner: state.uid || ''
+      }) : Promise.resolve();
+      return mark.catch(function () {}).then(function () {
+        return b.remove(id).then(function () {
+          return { ok: true, deleted: true };
+        });
       }).catch(function (e) {
         return { ok: false, error: String(e && e.message || e) };
       });
@@ -540,23 +720,8 @@
     return ready().then(function (b) {
       if (!b || !b.listOwn) return { ok: false, reason: 'no-backend' };
       return b.listOwn(state.uid).then(function (docs) {
-        if (!docs || !docs.length) return { ok: true, added: 0 };
-        var reports = readJSON(REPORT_KEY, {});
-        var sheets = readJSON(SHEET_KEY, {});
-        var mp = readJSON(MANPOWER_KEY, null);
-        var added = 0;
-        docs.forEach(function (d) {
-          if (!d || !d.kind || d.payload == null) return;
-          if (d.kind === 'report' && !reports[d.key]) { reports[d.key] = d.payload; added++; }
-          else if (d.kind === 'sheet' && !sheets[d.key]) { sheets[d.key] = d.payload; added++; }
-          else if (d.kind === 'manpower' && !mp) { mp = d.payload; added++; }
-        });
-        if (added) {
-          writeJSON(REPORT_KEY, reports);
-          writeJSON(SHEET_KEY, sheets);
-          if (mp) writeJSON(MANPOWER_KEY, mp);
-        }
-        return { ok: true, added: added };
+        var r = mergeDocs(docs || []);
+        return { ok: true, added: r.added, updated: r.updated, removed: r.removed };
       });
     }).catch(function (e) {
       return { ok: false, reason: 'unavailable', error: String(e && e.message || e) };
@@ -690,12 +855,10 @@
        skipped by a marker left over from earlier in the tab */
     notifySession();
     if (viewerDevice()) return;
-    if (restoredThisLoad) { autoSync(); return; }
+    if (restoredThisLoad) { startWatch(); autoSync(); return; }
     restoredThisLoad = true;
     restore().then(function (r) {
-      if (r && r.ok && r.added > 0) {
-        try { location.reload(); return; } catch (e) {}
-      }
+      startWatch();
       autoSync();
     });
   }
@@ -744,12 +907,16 @@
     },
     sync: autoSync,
     ui: autoSync,
+    watchAll: watchAll,
+    tombstones: tombstones,
     __config: CFG,
     __test: {
       setBackend: function (b) { backend = b; },
       setSignedIn: function (name, uid) { state.signedIn = !!name; state.name = name || ''; state.uid = uid || (name ? 'uid-test' : ''); },
       enable: function (on) { CFG.enabled = !!on; CFG.firebase = on ? (CFG.firebase || { test: true }) : null; },
       docId: docId,
+      watch: startWatch,
+      merge: mergeDocs,
       collect: collect,
       restore: restore,
       sync: autoSync,
