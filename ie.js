@@ -306,18 +306,26 @@
     if (!state.roster.length) {
       var msg = state.loading ? 'Loading the people list…' : state.error ? 'No list to show yet. Tap Retry.' : 'No team accounts in the list.';
       if (state.loading && state.at && !state.fromCache) msg = 'No team accounts in the list.';
-      return '<div class="ie-empty" role="status">' + esc(msg) + '</div>';
+      return '<div class="ie-directory"><div class="ie-empty" role="status">' + esc(msg) + '</div></div>';
     }
-    return '<div class="ie-people-list">' + state.roster.map(function (p) {
-      var reports = Number(p.reports) || 0, sheets = Number(p.sheets) || 0;
-      var bits = p.pending ? ['Checking reports…'] : [reports + (reports === 1 ? ' report' : ' reports')];
-      if (sheets) bits.push(sheets + (sheets === 1 ? ' worker sheet' : ' worker sheets'));
-      if (!p.pending) bits.push(p.last ? 'last ' + p.last : 'No date');
-      return '<button type="button" class="ie-person-row" data-who="' + esc(p.id) + '">' +
-        '<span><span class="nm">' + esc(p.name) + '</span>' +
-        '<span class="mt">' + esc(bits.join(' · ')) + (p.halls ? ' · ' + esc(p.halls) : '') + '</span></span>' +
-        '<span class="go">›</span></button>';
-    }).join('') + '</div>';
+    return '<section class="ie-directory" aria-label="Team directory">' +
+      '<div class="ie-directory-head"><div><h2>Team directory</h2><p>Choose a name to view their reports.</p></div>' +
+      '<span class="ie-count">' + state.roster.length + (state.roster.length === 1 ? ' person' : ' people') + '</span></div>' +
+      '<div class="ie-people-list">' + state.roster.map(function (p) {
+        var reports = Number(p.reports) || 0, sheets = Number(p.sheets) || 0;
+        var first = Array.from(cleanLabel(p.name))[0] || '?';
+        var tone = first.codePointAt(0) % 4;
+        var reportLabel = p.pending ? 'Checking reports…' : reports + (reports === 1 ? ' report' : ' reports');
+        var dates = p.pending ? '' : (p.last ? 'Last: ' + p.last : 'No date');
+        var sub = dates + (p.halls ? (dates ? ' · ' : '') + p.halls : '');
+        return '<button type="button" class="ie-person-row" data-who="' + esc(p.id) + '">' +
+          '<span class="ie-initial" data-tone="' + tone + '" aria-hidden="true">' + esc(first.toLocaleUpperCase()) + '</span>' +
+          '<span class="ie-row-main"><span class="ie-row-title"><span class="nm" dir="auto">' + esc(p.name) + '</span>' +
+          '<span class="ie-chip-count' + (reports && !p.pending ? ' has-reports' : '') + '">' + esc(reportLabel) + '</span>' +
+          (sheets ? '<span class="ie-chip-count has-sheets">' + sheets + (sheets === 1 ? ' worker sheet' : ' worker sheets') + '</span>' : '') + '</span>' +
+          (sub ? '<span class="mt" dir="auto">' + esc(sub) + '</span>' : '') + '</span>' +
+          '<span class="go" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="m6 4 4 4-4 4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>';
+      }).join('') + '</div></section>';
   }
 
   function sheetHtml(sd, person) {
@@ -424,6 +432,7 @@
 
   function paint() {
     if (!built) return;
+    built.setAttribute('data-ie-view', state.view);
     var selHall = built.querySelector('#ieHall');
     var selStyle = built.querySelector('#ieStyle');
     var dateIn = built.querySelector('#ieDate');
@@ -587,9 +596,11 @@
     style();
     var d = document.createElement('div');
     d.id = 'ieOverlay';
+    var auth = window.AlexAuthLanding;
+    var viewer = !!(auth && auth.viewer && auth.viewer());
     d.innerHTML =
-      '<div class="ie-top"><div><b id="ieTitle">IE · all people</b><small id="ieStamp" role="status">Read-only</small></div>' +
-        '<button type="button" class="ie-close" id="ieClose">Close</button></div>' +
+      '<div class="ie-top"><div class="ie-title-group"><span class="ie-brand">ALEX APPARELS</span><b id="ieTitle">IE · all people</b><small id="ieStamp" role="status">Read-only</small></div>' +
+        '<button type="button" class="ie-close" id="ieClose">' + (viewer ? 'Sign out' : 'Close') + '</button></div>' +
       '<div class="ie-err" id="ieErr" style="display:none"></div>' +
       '<div class="ie-tools"><button type="button" id="ieAllPeople" class="on">All people</button>' +
         '<button type="button" id="ieEveryone">Everyone summary</button>' +
@@ -610,7 +621,7 @@
       '<div class="ie-body" id="ieBody"><div class="ie-empty">Reading the account…</div></div>';
     document.body.appendChild(d);
 
-    d.querySelector('#ieClose').addEventListener('click', close);
+    d.querySelector('#ieClose').addEventListener('click', viewer ? auth.signOut : close);
     d.querySelector('#ieAllPeople').addEventListener('click', function () { state.view = 'people'; filters.person = ''; paint(); });
     d.querySelector('#ieEveryone').addEventListener('click', function () { state.view = 'overview'; state.pendingPerson = ''; paint(); });
     d.querySelector('#ieRetry').addEventListener('click', refresh);

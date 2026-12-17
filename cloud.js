@@ -241,7 +241,10 @@
   var attempt = 0;
   var state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 };
 
+  function viewerDevice() { return !!(window.AlexAuthLanding && window.AlexAuthLanding.viewer && window.AlexAuthLanding.viewer()); }
+
   function note(kind, key, value) {
+    if (viewerDevice()) return;
     if (!CFG.enabled || !CFG.firebase) return;
     if (!state.signedIn || !value) return;
     var id = docId(kind, key);
@@ -255,6 +258,7 @@
   }
 
   function flush() {
+    if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
     if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
     var ids = Object.keys(pending);
@@ -395,6 +399,7 @@
   }
 
   function uploadLocal(onProgress) {
+    if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
     if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
     if (!state.signedIn) return Promise.resolve({ ok: false, reason: 'signed-out' });
     var items = unsynced();
@@ -499,6 +504,7 @@
      comes out of the uploaded marker, so an Undo leaves it waiting to upload
      again instead of being mistaken for already-sent work. */
   function forget(kind, key) {
+    if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
     var id = docId(kind, key);
     delete pending[id];
     var marker = uploadedMarker();
@@ -522,6 +528,7 @@
      left exactly as it is, because work in progress on a phone always wins over
      an older copy from the account. */
   function restore() {
+    if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
     if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
     if (!state.signedIn || !state.uid) return Promise.resolve({ ok: false, reason: 'signed-out' });
     return ready().then(function (b) {
@@ -619,6 +626,7 @@
   }
 
   function autoSync() {
+    if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
     if (!CFG.enabled || !CFG.firebase || !state.signedIn) return Promise.resolve({ ok: false, reason: 'off' });
     if (syncing) return Promise.resolve({ ok: false, reason: 'busy' });
     var todo = unsynced();
@@ -675,6 +683,7 @@
        starts a fresh check (which then finds nothing new) instead of being
        skipped by a marker left over from earlier in the tab */
     notifySession();
+    if (viewerDevice()) return;
     if (restoredThisLoad) { autoSync(); return; }
     restoredThisLoad = true;
     restore().then(function (r) {
@@ -708,7 +717,7 @@
     });
     /* back online, or simply still open with something unsent: go again */
     window.addEventListener('online', function () { attachSession(); retryStep = 0; autoSync(); });
-    setInterval(function () { if (state.signedIn && unsynced().length) autoSync(); }, 45000);
+    setInterval(function () { if (!viewerDevice() && state.signedIn && unsynced().length) autoSync(); }, 45000);
   }
 
   window.Cloud = {

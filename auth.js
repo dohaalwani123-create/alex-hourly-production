@@ -43,11 +43,15 @@
   }
   var ns = 'guest::';
   function full(k) { return isApp(k) ? ns + k : k; }
+  function viewOnlyProfile(u) { return !!(u && (u.adminStart || isRaga(u.name))); }
+  function protectsData(k) {
+    return viewOnlyProfile(me) && /^(alexReport_v2|alexMonthly_v1|alexStages_v1|alexManpower_v1|alexDemoReports_v1)$/.test(k);
+  }
 
   try {
     ls.getItem = function (k) { return orig.get(full(k)); };
-    ls.setItem = function (k, v) { return orig.set(full(k), v); };
-    ls.removeItem = function (k) { return orig.rem(full(k)); };
+    ls.setItem = function (k, v) { if (!protectsData(k)) return orig.set(full(k), v); };
+    ls.removeItem = function (k) { if (!protectsData(k)) return orig.rem(full(k)); };
   } catch (e) {
     /* a browser that refuses still runs the app, just without the separation */
   }
@@ -145,6 +149,7 @@
   var reg = readReg();
   var me = userById(reg, reg.current);
   if (me) ns = 'u' + me.id + '::';
+  if (viewOnlyProfile(me)) document.body.classList.add('alex-admin-viewer');
 
   function signOut() {
     var gone = false;
@@ -323,7 +328,7 @@
       function openDevice(result) {
         var r = readReg();
         var u = userByName(r, name);
-        var first = !r.users.length;
+        var first = !r.users.some(function (item) { return item && !viewOnlyProfile(item); });
         if (!u) {
           u = { id: (r.users.length + 1) + '-' + randHex(3), name: name, salt: randHex(8), hash: '', created: Date.now() };
           r.users.push(u);
@@ -337,7 +342,7 @@
           if (result && result.admin) u.adminStart = true;
           u.lastIn = Date.now();
           var moved = 0;
-          if (first && !r.migrated) {
+          if (first && !r.migrated && !viewOnlyProfile(u)) {
             moved = migrate(u);
             r.migrated = true;
           }
@@ -469,7 +474,7 @@
       adminLanding.querySelector('#ieSignInAgain').hidden = false;
     }, 9000);
   }
-  window.AlexAuthLanding = { ready: function () {
+  window.AlexAuthLanding = { viewer: function () { return viewOnlyProfile(me); }, signOut: signOut, ready: function () {
     if (!adminLanding) return;
     clearTimeout(landingTimer);
     adminLanding.remove(); adminLanding = null;
