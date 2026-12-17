@@ -1307,7 +1307,9 @@
      in step, and drop nothing that is still on this phone */
   function applyCloudChange() {
     if (personView || readOnly) return;
-    flush();
+    /* reload first: persisting the in-memory copy here would write back a
+       record another device has just deleted */
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     var openKey = curKey;
     all = Object.create(null);
     loadAll();
