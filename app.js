@@ -502,16 +502,6 @@
 
 
   /* ---------------- view: report strip ---------------- */
-  /* the style alone does not say which line it runs on: two lines can run the
-     same style, so the line always sits next to the Style field */
-  function updateStyleLine() {
-    var el = $('#pgLine');
-    if (!el) return;
-    var line = (($('#hall') && $('#hall').value) || (rep && rep.hall) || '').trim();
-    el.textContent = line;
-    el.hidden = !line;
-  }
-
   function renderStrip() {
     var parts = [];
     parts.push(rep.dept ? esc(rep.dept) : '<em>No department</em>');
@@ -529,11 +519,29 @@
     }
     $('#pg').value = rep.pg;
     $('#date').value = rep.date;
-    updateStyleLine();
-    var seenPG = {};
+    refreshEntryOptions();
+  }
+
+  /* the line and the style are both hers to pick: the line box offers the lines
+     already in use, and the style box offers the styles of the line she typed,
+     so two lines that run one style stay two separate reports */
+  function refreshEntryOptions() {
+    if (!rep) return;
     var options = personView ? Object.values(personView.reports).map(function (d) { return d.payload; }) : Object.values(all);
-    $('#pgOptions').innerHTML = options.filter(function (r) {
-      if (!r.pg || r.date !== rep.date || r.hall !== rep.hall || Object.prototype.hasOwnProperty.call(seenPG, r.pg)) return false;
+    var seenH = {}, seenPG = {};
+    var line = (($('#hall') && $('#hall').value) || '').trim();
+    var halls = [];
+    options.forEach(function (r) {
+      if (!r) return;
+      var h = String(r.hall || '').trim();
+      if (h && !seenH[h]) { seenH[h] = 1; halls.push(h); }
+    });
+    halls.sort(function (x, y) { return x.localeCompare(y, 'en', { numeric: true }); });
+    var hd = $('#hallOptions');
+    if (hd) hd.innerHTML = halls.map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('');
+    var pd = $('#pgOptions');
+    if (pd) pd.innerHTML = options.filter(function (r) {
+      if (!r || !r.pg || r.date !== rep.date || String(r.hall || '').trim() !== line || Object.prototype.hasOwnProperty.call(seenPG, r.pg)) return false;
       seenPG[r.pg] = true;
       return true;
     }).map(function (r) { return '<option value="' + esc(r.pg) + '"></option>'; }).join('');
@@ -1745,7 +1753,13 @@
       setMetaOpen($('#metaPanel').hidden);
     });
 
-    $('#pgSwitch').addEventListener('submit', function (e) { e.preventDefault(); openByDateAndPg($('#date').value, $('#pg').value); });
+    $('#pgSwitch').addEventListener('submit', function (e) {
+      e.preventDefault();
+      /* the line she typed in the box is the line the entry belongs to, even if
+         she never left the field before tapping Open */
+      if (rep && !readOnly) rep.hall = ($('#hall').value || '').trim();
+      openByDateAndPg($('#date').value, $('#pg').value);
+    });
     document.addEventListener('alex-tab-change', renderStrip);
     ['dept', 'name'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () {
@@ -1754,7 +1768,7 @@
       });
     });
     $('#hall').addEventListener('change', onIdentityChange);
-    $('#hall').addEventListener('input', updateStyleLine);
+    $('#hall').addEventListener('input', refreshEntryOptions);
 
     $('#btnAdd').addEventListener('click', addLine);
     $('#btnPrint').addEventListener('click', doPrint);
