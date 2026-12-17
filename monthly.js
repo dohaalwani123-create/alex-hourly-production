@@ -457,7 +457,7 @@
       '<section class="card mpick">',
       '  <div class="mrow">',
       '    <label class="fld"><span>Month</span><input id="monMonth" type="month" autocomplete="off"></label>',
-      '    <label class="fld"><span>Style</span><input id="monPg" dir="auto" list="monPgList" placeholder="No style" autocomplete="off"></label>',
+      '    <label class="fld"><span>Style<b class="fld-line" id="monPgLine" hidden></b></span><input id="monPg" dir="auto" list="monPgList" placeholder="No style" autocomplete="off"></label>',
       '  </div>',
       '  <div class="mrow one">',
       '    <label class="fld"><span>Line</span><input id="monLine" dir="auto" list="monLineList" placeholder="Line" autocomplete="off"></label>',
@@ -621,6 +621,8 @@
     $('#monMonth').value = r.month;
     $('#monPg').value = cur.pg;
     $('#monLine').value = cur.line;
+    var mpgl = $('#monPgLine');
+    if (mpgl) { mpgl.textContent = cur.line || ''; mpgl.hidden = !cur.line; }
     renderDatalists();
 
     $('#monHeadTitle').textContent = 'Monthly output';
@@ -1635,20 +1637,21 @@
 
   /* which line a PG belongs to, so picking a PG in the sheet lands on the right one */
   function pgLineFor(month, pg) {
-    var p = norm(pg), found = '';
+    var p = norm(pg), hits = Object.create(null);
+    function add(line) { var l = String(line || ''); hits[l] = 1; }
     Object.keys(store).forEach(function (k) {
       var r = store[k];
-      if (found || !r || norm(r.pg) !== p) return;
-      if (String(r.month) === String(month)) found = String(r.line || '');
+      if (!r || norm(r.pg) !== p) return;
+      if (String(r.month) === String(month)) add(r.line);
     });
-    if (found) return found;
-    var all = hourlyReports();
-    Object.keys(all).forEach(function (k) {
-      var r = all[k];
-      if (found || !r || norm(r.pg) !== p) return;
-      if (String(r.date).slice(0, 7) === String(month)) found = String(r.hall || '');
+    Object.keys(hourlyReports()).forEach(function (k) {
+      var r = hourlyReports()[k];
+      if (!r || norm(r.pg) !== p) return;
+      if (String(r.date).slice(0, 7) === String(month)) add(r.hall);
     });
-    return found;
+    var lines = Object.keys(hits);
+    /* two lines can run the same style: never guess which one she meant */
+    return lines.length === 1 ? lines[0] : '';
   }
 
   /* ---------------- sheet view ---------------- */
