@@ -74,10 +74,6 @@
       '#ieOverlay .ie-top b{font-size:14px;letter-spacing:.02em}',
       '#ieOverlay .ie-top small{display:block;font-size:11px;opacity:.65;margin-top:1px}',
       '#ieOverlay .ie-close{margin-left:auto;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}',
-      '#ieOverlay .ie-filters{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid #dde3e9}',
-      '#ieOverlay .ie-filters label{display:flex;flex-direction:column;gap:3px;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6b7a88}',
-      '#ieOverlay .ie-filters select,#ieOverlay .ie-filters input{height:34px;min-width:120px;padding:0 8px;border:1px solid #cbd5dd;border-radius:8px;background:#fff;color:#0f1720;font:inherit;font-size:13px}',
-      '#ieOverlay .ie-filters .ie-refresh{align-self:flex-end;height:34px;padding:0 12px;border:0;border-radius:8px;background:#1f5eff;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}',
       '#ieOverlay .ie-people{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 2px;background:#fff;border-bottom:1px solid #e3e8ee}',
       '#ieOverlay .ie-chip{display:inline-flex;align-items:baseline;gap:5px;border:1px solid #cbd5dd;background:#f6f8fa;border-radius:999px;padding:6px 11px;font:inherit;font-size:12px;color:#0f1720;cursor:pointer}',
       '#ieOverlay .ie-chip:hover{border-color:#1f5eff}',
@@ -100,7 +96,7 @@
       '#ieOverlay .ie-person-row .nm{font-size:14px;font-weight:700;color:#0f1720;text-transform:none}',
       '#ieOverlay .ie-person-row .mt{display:block;font-size:11.5px;color:#6b7a88;margin-top:2px}',
       '#ieOverlay .ie-person-row .go{margin-left:auto;color:#8593a1;font-size:16px}',
-      '#ieOverlay .ie-tools{display:flex;gap:6px;padding:8px 14px 0;background:#fff}',
+      '#ieOverlay .ie-tools{display:flex;gap:6px;padding:8px 14px;background:#fff;border-bottom:1px solid #e3e8ee}',
       '#ieOverlay .ie-tools button{border:1px solid #cbd5dd;background:#f6f8fa;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;color:#0f1720}',
       '#ieOverlay .ie-tools button.on{border-color:#1f5eff;background:#eaf0ff;color:#123a9e;font-weight:700}',
       '#ieOverlay .ie-rep-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid #e3e8ee;border-radius:10px;padding:9px 11px;margin:6px 0;cursor:pointer;font:inherit}',
@@ -108,10 +104,6 @@
       '#ieOverlay .ie-rep-row b{font-size:12.5px;color:#0f1720}',
       '#ieOverlay .ie-rep-row span{font-size:11.5px;color:#6b7a88}',
       '#ieOverlay .ie-rep-row em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;color:#0f1720}',
-      '#ieOverlay .ie-cards{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px 4px}',
-      '#ieOverlay .ie-card{flex:1 1 120px;background:#fff;border:1px solid #e3e8ee;border-radius:10px;padding:8px 10px}',
-      '#ieOverlay .ie-card small{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#6b7a88}',
-      '#ieOverlay .ie-card b{font-size:17px;color:#0f1720}',
       '#ieOverlay .ie-body{flex:1;overflow:auto;padding:8px 14px 20px}',
       '#ieOverlay table{border-collapse:collapse;width:100%;background:#fff;font-size:12px}',
       '#ieOverlay th,#ieOverlay td{border-bottom:1px solid #e9eef3;padding:7px 8px;text-align:left;white-space:nowrap}',
@@ -205,34 +197,12 @@
     return out;
   }
 
-  function matching() {
-    return state.rows.filter(function (r) {
-      if (filters.hall && r.hall !== filters.hall) return false;
-      if (filters.style) {
-        var bits = String(filters.style).split('|');
-        if (styleKey(r.style) !== bits[0]) return false;
-        if (bits.length > 1 && styleKey(r.hall) !== bits[1]) return false;
-        if (bits.length > 2 && styleKey(r.reportLine) !== bits[2]) return false;
-      }
-      if (filters.date && r.date !== filters.date) return false;
-      return true;
-    });
-  }
-
   function fmt(n) {
     var r = Math.round(n * 10) / 10;
     return (r % 1 === 0 ? String(r) : r.toFixed(1));
   }
 
   /* ---------------- the screen ---------------- */
-  function optionList(values, all, current) {
-    var out = '<option value="">' + esc(all) + '</option>';
-    values.forEach(function (v) {
-      out += '<option value="' + esc(v) + '"' + (v === current ? ' selected' : '') + '>' + esc(v) + '</option>';
-    });
-    return out;
-  }
-
   function sumProd(list) {
     var t = 0;
     list.forEach(function (r) { t += r.produced; });
@@ -247,48 +217,6 @@
 
   function effText(prod, exp) {
     return exp ? (Math.round(prod / exp * 1000) / 10) + '%' : '—';
-  }
-
-  function styleOptions(rows) {
-    var seen = Object.create(null);
-    /* two lines can run the same style, so one option is one style on one line */
-    rows.forEach(function (r) {
-      var k = styleKey(r.style) + '|' + styleKey(r.hall) + '|' + styleKey(r.reportLine);
-      if (!(k in seen)) seen[k] = { style: r.style || 'No style entered', hall: r.hall || '', reportLine: r.reportLine || '' };
-    });
-    var keys = Object.keys(seen).sort(function (a, b) {
-      return seen[a].style.localeCompare(seen[b].style, 'en', { numeric: true }) ||
-        seen[a].hall.localeCompare(seen[b].hall, 'en', { numeric: true });
-    });
-    if (filters.style && !(filters.style in seen)) filters.style = '';
-    return '<option value="">All styles</option>' + keys.map(function (k) {
-      var label = seen[k].style + (seen[k].reportLine ? ' \u00b7 Line ' + seen[k].reportLine : '') + (seen[k].hall ? ' \u00b7 ' + seen[k].hall : '');
-      return '<option value="' + esc(k) + '"' + (filters.style === k ? ' selected' : '') + '>' + esc(label) + '</option>';
-    }).join('');
-  }
-
-  function styleTotals(rows) {
-    var groups = Object.create(null);
-    rows.forEach(function (r) {
-      var key = JSON.stringify([r.date, r.hall.toLowerCase(), styleKey(r.style), String(r.reportLine || '').toLowerCase()]);
-      var entry = groups[key] || (groups[key] = { date: r.date, hall: r.hall, style: r.style, reportLine: r.reportLine || '', produced: 0 });
-      entry.produced += r.produced;
-    });
-    return Object.values(groups).sort(function (a, b) {
-      return b.date.localeCompare(a.date) || a.hall.localeCompare(b.hall) || a.style.localeCompare(b.style, 'en', { numeric: true });
-    });
-  }
-
-  function dailyStyleTable(groups) {
-    var number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-    return '<div class="ie-day ie-style-table"><table aria-label="Daily style totals"><thead><tr>' +
-      '<th scope="col">Date</th><th scope="col">Hall</th><th scope="col">Style</th><th scope="col" class="n">Total production</th>' +
-      '</tr></thead><tbody>' + groups.map(function (g) {
-        return '<tr><td>' + esc(g.date || 'No date') + '</td><td>' + esc(g.hall || 'No hall') + '</td><td>' +
-          (g.style ? '<b>' + esc(g.style) + '</b>' : '<span class="ie-unassigned">No style entered</span>') +
-          (g.reportLine ? ' <span class="ie-unassigned">· Line ' + esc(g.reportLine) + '</span>' : '') + '</td><td class="n"><b>' + number.format(g.produced) + '</b></td></tr>';
-      }).join('') + '</tbody></table></div>' +
-      '<p class="ie-note">Totals combine the synced Hourly entries for each style, date and hall.</p>';
   }
 
   function rowsTable(list, withDate, withHall) {
@@ -453,59 +381,25 @@
   function paint() {
     if (!built) return;
     built.setAttribute('data-ie-view', state.view);
-    var selHall = built.querySelector('#ieHall');
-    var selStyle = built.querySelector('#ieStyle');
-    var dateIn = built.querySelector('#ieDate');
-    selHall.innerHTML = optionList(uniq(state.rows, 'hall'), 'All halls', filters.hall);
-    selStyle.innerHTML = styleOptions(state.rows);
-    dateIn.value = filters.date || '';
-
     var body = built.querySelector('#ieBody');
     var err = built.querySelector('#ieErr');
     err.textContent = state.error || '';
     err.style.display = state.error ? '' : 'none';
 
-    var rows = matching();
-    var groups = styleTotals(rows);
-    var produced = sumProd(rows), expected = sumExp(rows);
-    var styles = Object.create(null), days = Object.create(null);
-    groups.forEach(function (r) { if (r.style) styles[styleKey(r.style)] = 1; if (r.date) days[r.date] = 1; });
-
-    built.querySelector('#ieProduced').textContent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(produced);
-    built.querySelector('#ieExpected').textContent = fmt(expected);
-    built.querySelector('#ieEff').textContent = effText(produced, expected);
-    built.querySelector('#ieStyles').textContent = Object.keys(styles).length;
-    built.querySelector('#ieDays').textContent = Object.keys(days).length;
     var status = state.pendingPerson ? 'Loading this person’s records…' :
       state.loading ? (state.at ? 'Refreshing…' : 'Loading…') :
       state.at ? ((state.fromCache || state.error ? 'Last updated ' : 'Updated ') + state.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : '';
     built.querySelector('#ieStamp').textContent = 'Read-only' + (status ? ' · ' + status : '');
     built.querySelector('#ieRetry').hidden = !state.error || state.loading;
 
-    var filtersRow = built.querySelector('.ie-filters');
-    var cardsRow = built.querySelector('.ie-cards');
-    if (filtersRow) filtersRow.style.display = state.view === 'overview' ? '' : 'none';
-    if (cardsRow) cardsRow.style.display = state.view === 'overview' ? '' : 'none';
     var allBtn = built.querySelector('#ieAllPeople');
-    var evBtn = built.querySelector('#ieEveryone');
-    if (allBtn) allBtn.className = state.view === 'overview' ? '' : 'on';
-    if (evBtn) evBtn.className = state.view === 'overview' ? 'on' : '';
+    if (allBtn) allBtn.className = state.view === 'person' ? '' : 'on';
     var title = built.querySelector('#ieTitle');
-    if (title) title.textContent = state.view === 'person' && filters.person ? filters.person : (state.view === 'overview' ? 'IE · daily style totals' : 'IE · all people');
+    if (title) title.textContent = state.view === 'person' && filters.person ? filters.person : 'IE · all people';
 
-    if (state.view === 'people') { body.innerHTML = peopleListHtml(); wirePeople(); return; }
     if (state.view === 'person' && filters.person) { body.innerHTML = personPage(filters.person); wirePerson(); return; }
-
-    if (!rows.length) {
-      body.innerHTML = '<div class="ie-empty">' +
-        (state.error ? 'The account could not be read just now. Nothing is lost; press Refresh.'
-          : 'No production records match these filters yet. When the team uploads reports, they appear here.') +
-        '</div>';
-      return;
-    }
-
-
-    body.innerHTML = dailyStyleTable(groups);
+    body.innerHTML = peopleListHtml();
+    wirePeople();
   }
 
   function choosePerson(id) {
@@ -635,32 +529,15 @@
         '<button type="button" class="ie-close" id="ieClose">' + (viewer ? 'Sign out' : 'Close') + '</button></div>' +
       '<div class="ie-err" id="ieErr" style="display:none"></div>' +
       '<div class="ie-tools"><button type="button" id="ieAllPeople" class="on">All people</button>' +
-        '<button type="button" id="ieEveryone">Everyone summary</button>' +
-        '<button type="button" id="ieRetry" hidden>Retry</button></div>' +
-      '<div class="ie-filters">' +
-        '<label>Hall<select id="ieHall"></select></label>' +
-        '<label>Style<select id="ieStyle"></select></label>' +
-        '<label>Date<input type="date" id="ieDate"></label>' +
-        '<button type="button" class="ie-refresh" id="ieRefresh">Refresh</button>' +
-      '</div>' +
-      '<div class="ie-cards">' +
-        '<div class="ie-card"><small>Produced</small><b id="ieProduced">—</b></div>' +
-        '<div class="ie-card"><small>Target</small><b id="ieExpected">—</b></div>' +
-        '<div class="ie-card"><small>Efficiency</small><b id="ieEff">—</b></div>' +
-        '<div class="ie-card"><small>Named styles</small><b id="ieStyles">—</b></div>' +
-        '<div class="ie-card"><small>Days</small><b id="ieDays">—</b></div>' +
-      '</div>' +
+        '<button type="button" id="ieRetry" hidden>Retry</button>' +
+        '<button type="button" id="ieRefresh">Refresh</button></div>' +
       '<div class="ie-body" id="ieBody"><div class="ie-empty">Reading the account…</div></div>';
     document.body.appendChild(d);
 
     d.querySelector('#ieClose').addEventListener('click', viewer ? auth.signOut : close);
     d.querySelector('#ieAllPeople').addEventListener('click', function () { state.view = 'people'; filters.person = ''; paint(); });
-    d.querySelector('#ieEveryone').addEventListener('click', function () { state.view = 'overview'; state.pendingPerson = ''; paint(); });
     d.querySelector('#ieRetry').addEventListener('click', refresh);
     d.querySelector('#ieRefresh').addEventListener('click', function () { refresh(); });
-    d.querySelector('#ieHall').addEventListener('change', function (e) { filters.hall = e.target.value; paint(); });
-    d.querySelector('#ieStyle').addEventListener('change', function (e) { filters.style = e.target.value; paint(); });
-    d.querySelector('#ieDate').addEventListener('change', function (e) { filters.date = e.target.value; paint(); });
     built = d;
   }
 
