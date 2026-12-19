@@ -1340,7 +1340,21 @@
     if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
   }
 
+  function askDelete(o) {
+    return (window.AskDelete ? window.AskDelete(o) : Promise.resolve(window.confirm(o.body || 'تأكيد الحذف؟')));
+  }
+
   function deleteLine(i) {
+    if (i < 0 || i >= rep.rows.length) return;
+    var row0 = rep.rows[i];
+    askDelete({
+      body: 'هيتم حذف العملية ' + rowLabel(row0, i) + ' من تقرير يوم ' + (rep.date || '') +
+        '، وكل الساعات المسجلة فيها. الحذف مش بيرجع.',
+      yes: 'حذف العملية'
+    }).then(function (ok) { if (ok) deleteLineNow(i); });
+  }
+
+  function deleteLineNow(i) {
     if (i < 0 || i >= rep.rows.length) return;
     openRows = {};
     var removed = rep.rows.splice(i, 1)[0];
@@ -1450,10 +1464,18 @@
   }
 
   function clearHour() {
-    $('#hOutput').value = '';
-    persistHour();
-    updateHourPreview();
-    renderStageStrip();
+    var row0 = rep.rows[hCur.i];
+    askDelete({
+      body: 'هيتم مسح أرقام الساعة ' + hourLabel(hCur.h) + ' من ' + rowLabel(row0, hCur.i) +
+        '. مش هترجع، ولو عايزة ترجعيها هتكتبيها من أول وجديد.',
+      yes: 'مسح الساعة'
+    }).then(function (ok) {
+      if (!ok) return;
+      $('#hOutput').value = '';
+      persistHour();
+      updateHourPreview();
+      renderStageStrip();
+    });
   }
 
   function stepHour(dir) {
@@ -1730,6 +1752,16 @@
   }
 
   function deleteReport(k) {
+    if (personView) return;
+    var r0 = all[k];
+    if (!r0) return;
+    askDelete({
+      body: 'هيتم حذف تقرير يوم ' + (r0.date || k) + ' بالكامل، بكل العمليات والساعات اللي فيه. الحذف مش بيرجع.',
+      yes: 'حذف التقرير'
+    }).then(function (ok) { if (ok) deleteReportNow(k); });
+  }
+
+  function deleteReportNow(k) {
     if (personView) return;
     var r = all[k];
     if (!r) return;
