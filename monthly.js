@@ -2326,7 +2326,9 @@
       var f = e.target.getAttribute('data-f');
       if (!f) return;
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
-      if (f === 'name') w.name = e.target.value;
+      if (f === 'name') { w.name = e.target.value; s.nameTyped = 1; }
+      else if (f === 'position') { s.position = e.target.value; s.posTyped = 1; }
+      else if (f === 'grade') { s.grade = e.target.value; s.gradeTyped = 1; }
       else if (f === 'stage') w.stage = e.target.value;
       else if (f === 'hourly') { w.target = num(digits(e.target.value)) * 9; s.targetTyped = 1; s.targetAuto = 0; }
       else s[f] = e.target.value;
@@ -2390,36 +2392,65 @@
         }
         if (f === 'fingerId') {
           sheetIdNote(w, s);
-          /* the ID alone can name the worker, from the imported manpower list */
-          var mpi = window.Manpower && window.Manpower.info ? window.Manpower.info(s.fingerId) : null;
-          var mpn = mpi ? mpi.name : '';
-          if (mpi && mpi.line && !String(s.reportLine || '').trim()) s.reportLine = mpi.line;
-          if (mpn && (!String(w.name || '').trim() || s.nameAuto === w.name)) {
-            w.name = mpn;
-            s.nameAuto = mpn;
+          /* the ID alone names the worker, and brings the position and grade
+             the manpower list holds for it */
+          var fidv = String(s.fingerId || '').trim();
+          if (!fidv) return;
+          var mpi = window.Manpower && window.Manpower.info ? window.Manpower.info(fidv) : null;
+          var nmIn = document.querySelector('#sheetFields input[data-f="name"]');
+          var opt2 = document.querySelector('#sheetWho option[value="' + sheetCur.w + '"]');
+          var sum2 = $('#sheetSum');
+          if (!mpi) {
+            /* a name that came from the list for the old ID is no longer true */
+            if (s.nameAuto && String(w.name || '') === s.nameAuto) {
+              w.name = '';
+              delete s.nameAuto;
+              if (nmIn) nmIn.value = '';
+              if (opt2) opt2.textContent = 'Worker ' + (sheetCur.w + 1);
+              if (sum2) sum2.textContent = monthLabel(r.month) + ' \u00b7 Worker \u00b7 ' +
+                sheetMonth(r, w, s, daysInMonth(r.month), sheetCur.w).days + ' days worked';
+            }
             r.updated = Date.now();
             saveStore();
-            var nmIn = document.querySelector('#sheetFields input[data-f="name"]');
-            if (nmIn) nmIn.value = mpn;
-            var opt2 = document.querySelector('#sheetWho option[value="' + sheetCur.w + '"]');
-            if (opt2) opt2.textContent = mpn;
-            var sum2 = $('#sheetSum');
-            if (sum2) sum2.textContent = monthLabel(r.month) + ' \u00b7 ' + mpn + ' \u00b7 ' +
-              sheetMonth(r, w, s, daysInMonth(r.month), sheetCur.w).days + ' days worked';
+            flash('ID ' + fidv + ' is not in the manpower list. Check the ID \u2014 nothing was filled from the list.');
+            return;
           }
-          /* show the line and the position the list gave us, without rebuilding the form */
+          var mpn = String(mpi.name || '').trim();
+          var filled = [], kept = [];
+          if (mpi.line && !String(s.reportLine || '').trim()) s.reportLine = mpi.line;
+          if (mpn) {
+            var curName = String(w.name || '').trim();
+            if (!curName || s.nameAuto === w.name || !s.nameTyped) {
+              if (curName !== mpn) { w.name = mpn; filled.push('name'); }
+              s.nameAuto = mpn;
+              if (nmIn) nmIn.value = mpn;
+              if (opt2) opt2.textContent = mpn;
+              if (sum2) sum2.textContent = monthLabel(r.month) + ' \u00b7 ' + mpn + ' \u00b7 ' +
+                sheetMonth(r, w, s, daysInMonth(r.month), sheetCur.w).days + ' days worked';
+            } else if (curName !== mpn) kept.push('name');
+          }
+          var poIn = document.querySelector('#sheetFields input[data-f="position"]');
+          var grIn = document.querySelector('#sheetFields input[data-f="grade"]');
+          if (mpi.stage) {
+            if (!s.posTyped || !String(s.position || '').trim()) {
+              if (String(s.position || '') !== mpi.stage) { s.position = mpi.stage; filled.push('position'); }
+              if (poIn) poIn.value = String(s.position || '');
+            } else if (String(s.position || '') !== mpi.stage) kept.push('position');
+          }
+          if (mpi.grade) {
+            if (!s.gradeTyped || !String(s.grade || '').trim()) {
+              if (String(s.grade || '') !== mpi.grade) { s.grade = mpi.grade; filled.push('grade'); }
+              if (grIn) grIn.value = String(s.grade || '');
+            } else if (String(s.grade || '') !== mpi.grade) kept.push('grade');
+          }
           var lnIn = document.querySelector('#sheetFields input[data-f="line"]');
           if (lnIn) lnIn.value = String(s.reportLine || cur.line || '');
-          if (mpi) {
-            var poIn = document.querySelector('#sheetFields input[data-f="position"]');
-            var grIn = document.querySelector('#sheetFields input[data-f="grade"]');
-            if (mpi.stage) s.position = mpi.stage;
-            if (mpi.grade) s.grade = mpi.grade;
-            if (poIn) poIn.value = String(s.position || '');
-            if (grIn) grIn.value = String(s.grade || '');
-          }
-          var stIn = document.querySelector('#sheetFields input[data-f="stage"]');
-          if (stIn) stIn.value = String(w.stage || '');
+          r.updated = Date.now();
+          saveStore();
+          flash('From the manpower list: ' + mpn + (mpi.stage ? ' \u00b7 ' + mpi.stage : '') + (mpi.grade ? ' \u00b7 ' + mpi.grade : '') +
+            (filled.length ? '. Filled the ' + filled.join(', ') + '.' : '.') +
+            (kept.length ? ' Kept the ' + kept.join(' and ') + ' you typed.' : ''));
+          return;
         }
         return;
       }
