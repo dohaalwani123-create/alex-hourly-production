@@ -371,7 +371,16 @@
   }
 
   function persist(immediate) {
-    try { if (window.Cloud && window.Cloud.busy && window.Cloud.busy()) return; } catch (e) {}
+    /* a save that lands while the account's state is being applied must not be
+       dropped: it is tried again in a moment and the screen keeps saying so */
+    try {
+      if (window.Cloud && window.Cloud.busy && window.Cloud.busy()) {
+        setSaveState('saving');
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(function () { saveTimer = null; persist(true); }, 400);
+        return;
+      }
+    } catch (e) {}
     if (readOnly) { setSaveState('saved'); return; }
     clearTimeout(saveTimer);
     setSaveState('saving');
@@ -384,7 +393,10 @@
         $('#banner').hidden = true;
         /* a second, debounced copy for the shared account. Off by default:
            with the flag off this returns at once and nothing leaves the phone. */
-        try { if (window.Cloud) window.Cloud.note('report', curKey || keyOf(rep), rep); } catch (e) {}
+        try {
+          var nk = curKey || keyOf(rep);
+          if (window.Cloud && all[nk]) window.Cloud.note('report', nk, rep);
+        } catch (e) {}
       } catch (e) {
         storageBroken = true;
         setSaveState('error');
@@ -439,7 +451,14 @@
     rep.name = $('#name').value;
     var canonical = keyOf(rep);
     var k = curKey && all[curKey] === rep && curKey.indexOf(canonical + '#') === 0 ? curKey : canonical;
-    if (hasContent(rep)) all[k] = rep; else delete all[k];
+    if (hasContent(rep)) all[k] = rep;
+    else {
+      /* the report has been emptied: it has to leave the account as well, or the
+         old copy comes back on the next sync */
+      var had = !!all[k];
+      delete all[k];
+      if (had) { try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', k); } catch (e) {} }
+    }
     if (curKey && curKey !== k && !hasContent(all[curKey])) delete all[curKey];
     curKey = k;
     delete reviveAsk[k];
