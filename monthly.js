@@ -1410,36 +1410,54 @@
   function hourlyRowsFor(r, w, s, iso, cache) {
     var fid = norm(s && s.fingerId), nm = norm(w.name);
     if (!fid && !nm) return [];
-    /* hours belong to one style on one line: a sheet with no line, or a report
-       from another line, is never used to fill this sheet */
-    var wantLine = norm(r.line), wantPg = norm(r.pg);
-    if (!wantLine) return [];
-    var all = cache || hourlyReports(), byId = [], byName = [], best = 0, seen = {};
+    /* the line is not a filter any more: hours follow the worker, wherever the
+       report for that day was written. The style still leads when the sheet has
+       one and the Hourly uses it. */
+    var wantPg = norm((r && r.pg) || (s && s.pg));
+    var all = cache || hourlyReports(), hits = [], seen = {};
     Object.keys(all).forEach(function (k) {
       var rep = all[k];
       if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
-      if (norm(rep.pg) !== wantPg || norm(rep.hall) !== wantLine) return;
       (rep.rows || []).forEach(function (row) {
         var rid = norm(row.wid);
-        /* the same row can sit in two reports of one day (the app keeps a copy
-           when the hall or the style is edited): count it once */
-        var sig = JSON.stringify([rid, norm(row.worker), norm(row.line), norm(row.stage), String(row.target || ''), row.v || {}]);
+        var byId = !!(fid && rid && rid === fid);
+        var byName = !!(nm && norm(row.worker) === nm);
+        if (!byId && !byName) return;
+        /* an ID on both sides always decides, so two workers with the same name
+           can never take each other's numbers */
+        if (fid && rid && !byId) return;
+        var sig = JSON.stringify([rid, norm(row.worker), norm(row.line), norm(row.stage), String(row.target || ''), row.v || {}, norm(rep.hall)]);
         if (seen[sig]) return;
         seen[sig] = 1;
-        /* a worker ID on both sides always decides, so two workers with the
-           same name can never take each other's numbers */
-        if (fid && rid) {
-          if (rid === fid) { var c1 = Object.assign({}, row); c1.__hall = rep.hall; c1.__pg = rep.pg; byId.push(c1); }
-          return;
-        }
-        if (!nm || norm(row.worker) !== nm) return;
-        var sc = (norm(rep.pg) === norm(r.pg) && norm(rep.hall) === norm(r.line)) ? 2 : 1;
-        var c2 = Object.assign({}, row); c2.__hall = rep.hall; c2.__pg = rep.pg; c2.__sc = sc;
-        if (sc > best) { best = sc; byName = [c2]; }
-        else if (sc === best) byName.push(c2);
+        hits.push({ row: row, hall: String(rep.hall || ''), pg: String(rep.pg || ''),
+          updated: Number(rep.updated) || 0, pgHit: !!(wantPg && norm(rep.pg) === wantPg) });
       });
     });
-    return byId.length ? byId : byName;
+    if (!hits.length) return [];
+    /* the sheet's style wins when the Hourly has that style for this worker; a
+       sheet with no style still pulls, it just takes the style the day was
+       worked in */
+    var pool = wantPg ? hits.filter(function (h) { return h.pgHit; }) : hits;
+    if (!pool.length) pool = hits;
+    /* one day can sit in more than one line's report: take the line saved most
+       recently and remember the others, so nothing is added twice */
+    var byHall = {}, order = [];
+    pool.forEach(function (h) {
+      var k = norm(h.hall) || '';
+      if (!byHall[k]) { byHall[k] = { hall: h.hall, updated: 0, rows: [] }; order.push(k); }
+      if (h.updated > byHall[k].updated) byHall[k].updated = h.updated;
+      byHall[k].rows.push(h);
+    });
+    var best = order[0];
+    order.forEach(function (k) { if (byHall[k].updated > byHall[best].updated) best = k; });
+    var other = order.filter(function (k) { return k !== best; })
+      .map(function (k) { return byHall[k].hall; })
+      .filter(function (x) { return String(x || '').trim(); });
+    return byHall[best].rows.map(function (h) {
+      var c = Object.assign({}, h.row);
+      c.__hall = h.hall; c.__pg = h.pg; c.__other = other;
+      return c;
+    });
   }
 
   /* one day, all styles merged: hours added up, operations and styles listed */
@@ -1494,9 +1512,13 @@
     if (!s.autoH) s.autoH = {};
     if (!s.tgtOf) s.tgtOf = {};
     var all = hourlyReports(), n = daysInMonth(r.month);
-    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '', kept = 0;
+    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '', kept = 0, otherDays = {};
     for (var d = 1; d <= n; d++) {
-      var found = mergeHourlyRows(hourlyRowsFor(r, w, s, dateOf(r.month, d), all));
+      var rowsForDay = hourlyRowsFor(r, w, s, dateOf(r.month, d), all);
+      var found = mergeHourlyRows(rowsForDay);
+      if (found && rowsForDay.length && rowsForDay[0].__other && rowsForDay[0].__other.length) {
+        otherDays[d] = rowsForDay[0].__other.slice();
+      }
       var auto = !!s.autoH[d];
       if (!found) {
         if (auto && s.hours[d]) { delete s.hours[d]; delete s.autoH[d]; cleared++; }
@@ -1570,7 +1592,7 @@
     }
     if (matched) s.tgtHour = hourlyTarget;
     if (matched && !String(w.name || '').trim() && firstName) w.name = firstName;
-    return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged, matched: matched, kept: kept };
+    return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged, matched: matched, kept: kept, otherDays: otherDays, line: String((s.reportLine || '')).trim() };
   }
 
   /* the worker's own hourly entries for this month, PG and line */
@@ -1850,7 +1872,6 @@
       ['Position', s.position || '', 'position'],
       ['Grade', s.grade || '', 'grade'],
       ['Styles', stylesOf(s, daysInMonth(r.month)).join(', '), 'styles'],
-      ['Sheet line', cur.line || '', 'sheetline'],
       ['Month', r.month, 'month']
     ].map(function (f) {
       var ro = (f[2] === 'line' || f[2] === 'position' || f[2] === 'grade' || f[2] === 'styles') ? ' readonly' : '';
@@ -2407,7 +2428,6 @@
         switchSheet(mv, cur.line);
         return;
       }
-      if (f === 'sheetline') { switchSheet(cur.month, String(e.target.value || '').trim()); return; }
       if (!f) return;
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
       /* name, ID and dates change nothing in the rows: refresh the bits that
@@ -2535,10 +2555,6 @@
       var r = rec(), w = r.workers[sheetCur.w];
       if (!w) return;
       var who = String(w.name || '').trim() || ('Worker ' + (sheetCur.w + 1));
-      if (!String(r.line || '').trim()) {
-        flash('This sheet has no line. Set the sheet line first \u2014 hours are only pulled from reports on that line.');
-        return;
-      }
       var sf = sheetOf(r, w);
       if (!String(w.name || '').trim() && !String(sf.fingerId || '').trim()) {
         flash('Give this worker a name or a finger ID first, then pull.');
@@ -2550,7 +2566,7 @@
       saveStore();
       renderSheet();
       if (!got.matched) {
-        flash('No Hourly report for ' + who + ' on ' + r.line + ' in ' + monthLabel(r.month) + '. Nothing was pulled.');
+        flash('No Hourly report for ' + who + ' in ' + monthLabel(r.month) + '. Nothing was pulled.');
         return;
       }
       var bits = [];
@@ -2559,9 +2575,17 @@
       if (got.cleared) bits.push('cleared ' + got.cleared + ' ' + (got.cleared === 1 ? 'day' : 'days') + ' deleted in Hourly');
       if (got.target) bits.push('target from Hourly');
       var tail = got.kept ? ' Kept the ' + got.kept + ' ' + (got.kept === 1 ? 'day' : 'days') + ' you typed here.' : '';
+      var od = got.otherDays || {}, oks = Object.keys(od);
+      if (oks.length) {
+        var notes = oks.map(function (d) {
+          return 'day ' + d + ' is also in ' + od[d].join(' and ') + ', so the newest save was used';
+        });
+        tail += ' ' + notes.join('; ') + '.';
+      }
+      var from = got.line ? ' for ' + who + ' on ' + got.line : ' for ' + who;
       flash(bits.length
-        ? 'From the Hourly report for ' + who + ' on ' + r.line + ': ' + bits.join(', ') + '.' + tail
-        : 'Already up to date with the Hourly report for ' + who + ' on ' + r.line + '.' + tail);
+        ? 'From the Hourly report' + from + ': ' + bits.join(', ') + '.' + tail
+        : 'Already up to date with the Hourly report' + from + '.' + tail);
     });
     $('#sheetPrintBtn').addEventListener('click', doPrintSheet);
     $('#sheetPdfBtn').addEventListener('click', function () {
