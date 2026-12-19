@@ -216,7 +216,16 @@
     document.getElementById('sessLostGo').addEventListener('click', go);
     setTimeout(go, 12000);
   }
-  try { if (window.Cloud && window.Cloud.onSessionLost) window.Cloud.onSessionLost(sessionLostNotice); } catch (e) {}
+  /* auth.js loads before cloud.js, so the notice handler has to be attached
+     once cloud.js exists, not at this line. */
+  function registerSessionLost() {
+    try { if (window.Cloud && window.Cloud.onSessionLost) window.Cloud.onSessionLost(sessionLostNotice); } catch (e) {}
+  }
+  registerSessionLost();
+  window.addEventListener('load', registerSessionLost);
+  document.addEventListener('alex-cloud-session', registerSessionLost);
+  setTimeout(registerSessionLost, 0);
+  setTimeout(registerSessionLost, 800);
 
   function style() {
     if (document.getElementById('gateStyle')) return;
