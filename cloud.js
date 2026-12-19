@@ -38,6 +38,7 @@
     sdk: '10.12.2',        /* pinned; check it resolves before switching on */
     members: 'members',
     data: 'data',
+    live: 'live',           /* one small document per account: which device is open */
     debounceMs: 2500,
     retries: [5000, 15000, 60000, 300000]
   };
@@ -249,6 +250,19 @@
             cb(out);
           }, function () {});
         },
+        liveGet: function (uid) {
+          return fb.db.collection(CFG.live).doc(uid).get({ source: 'server' }).then(function (d) {
+            return d.exists ? d.data() : null;
+          });
+        },
+        livePut: function (uid, data) {
+          return fb.db.collection(CFG.live).doc(uid).set(data, { merge: true });
+        },
+        liveWatch: function (uid, cb) {
+          return fb.db.collection(CFG.live).doc(uid).onSnapshot(function (snap) {
+            cb(snap.exists ? (snap.data() || {}) : null, !!(snap.metadata && snap.metadata.fromCache));
+          }, function () { /* a refused listener never breaks the app */ });
+        },
         join: function (uid, name, code) {
           /* the rules check the code; a wrong one is refused there */
           return fb.db.collection(CFG.members).doc(uid).set({
@@ -438,6 +452,7 @@
      person on the phone could still be holding this person's access. */
   function signOut() {
     stopWatch();
+    stopLive();
     state.signedIn = false;
     state.uid = '';
     state.name = '';
@@ -616,6 +631,147 @@
     try { if (watchAllStop) watchAllStop(); } catch (e) {}
     watchAllStop = null;
   }
+
+  /* ---------------- one open device per account ---------------- */
+  /* Each account keeps one small document saying which device is open on it.
+     Signing in writes a claim with the next number in a row; the other device
+     sees it, is told in plain Arabic and signs out. The device keeps every bit
+     of its own data and anything not yet sent is pushed before it closes, so
+     nothing typed is lost. A dropped connection never signs anybody out: a
+     claim only counts when it comes from the server, and only when it is
+     newer than this device's own. */
+  var SID_KEY = 'alexSessionId_v1';
+  var mine = { sid: '', seq: 0, at: 0 };
+  var liveStop = null, lostFn = null, lostFired = false, lostBusy = false;
+
+  function randHex(n) {
+    var a = new Uint8Array(n), i;
+    try { window.crypto.getRandomValues(a); } catch (e) {
+      for (i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+    }
+    var out = '';
+    for (i = 0; i < a.length; i++) out += ('0' + a[i].toString(16)).slice(-2);
+    return out;
+  }
+
+  function deviceName() {
+    var ua = String(navigator.userAgent || '');
+    var m = /Android|iPhone|iPad|Windows|Macintosh|Linux/i.exec(ua);
+    return m ? m[0] : 'device';
+  }
+
+  function readMine() {
+    try {
+      var o = JSON.parse(localStorage.getItem(SID_KEY) || 'null');
+      if (o && o.sid) mine = { sid: String(o.sid), seq: Number(o.seq) || 0, at: Number(o.at) || 0 };
+    } catch (e) {}
+    if (!mine.sid) {
+      mine = { sid: randHex(8), seq: 0, at: 0 };
+      writeMine();
+    }
+    return mine;
+  }
+  function writeMine() {
+    try { localStorage.setItem(SID_KEY, JSON.stringify(mine)); } catch (e) {}
+  }
+
+  function claimSession(exempt) {
+    if (exempt || viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn || !state.uid) return Promise.resolve({ ok: false, reason: 'signed-out' });
+    var uid = state.uid;
+    readMine();
+    return ready().then(function (b) {
+      if (!b || !b.liveGet || !b.livePut) return { ok: false, reason: 'no-backend' };
+      return b.liveGet(uid).then(function (cur) {
+        var seq = (Number(cur && cur.seq) || 0) + 1;
+        var claim = { sid: mine.sid, seq: seq, at: Date.now(), by: state.name || '', dev: deviceName() };
+        return b.livePut(uid, claim).then(function () {
+          mine.seq = seq;
+          mine.at = claim.at;
+          writeMine();
+          lostFired = false;
+          watchLive();
+          return { ok: true, seq: seq };
+        });
+      });
+    }).catch(function () { return { ok: false, reason: 'failed' }; });
+  }
+
+  function resumeSession() {
+    if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn || !state.uid) return Promise.resolve({ ok: false, reason: 'signed-out' });
+    var uid = state.uid;
+    readMine();
+    return ready().then(function (b) {
+      if (!b || !b.liveGet) return { ok: false, reason: 'no-backend' };
+      watchLive();
+      return b.liveGet(uid).then(function (cur) {
+        if (!cur || !cur.sid) return { ok: true, active: true };
+        if (cur.sid === mine.sid) {
+          mine.seq = Number(cur.seq) || mine.seq;
+          mine.at = Number(cur.at) || mine.at;
+          writeMine();
+          return { ok: true, active: true };
+        }
+        if (newer(cur)) sessionLost(cur);
+        return { ok: true, active: false };
+      });
+    }).catch(function () { return { ok: false, reason: 'failed' }; });
+  }
+
+  function newer(claim) {
+    var seq = Number(claim && claim.seq) || 0;
+    var at = Number(claim && claim.at) || 0;
+    if (seq > mine.seq) return true;
+    /* the same number means two devices claimed at nearly the same moment:
+       the later clock wins, and only by a clear margin */
+    return seq === mine.seq && at > mine.at + 3000;
+  }
+
+  function watchLive() {
+    stopLive();
+    if (viewerDevice() || !state.signedIn || !state.uid) return;
+    var uid = state.uid;
+    ready().then(function (b) {
+      if (!b || !b.liveWatch) return;
+      if (state.uid !== uid || !state.signedIn) return;
+      liveStop = b.liveWatch(uid, function (cur, fromCache) {
+        if (!cur || !cur.sid || cur.sid === mine.sid) return;
+        if (fromCache) return;                 /* never act on a cached guess */
+        if (navigator.onLine === false) return; /* no signing out on a blip */
+        if (!newer(cur)) return;
+        if (lostBusy) return;
+        lostBusy = true;
+        /* ask the server once before closing anything */
+        b.liveGet(uid).then(function (srv) {
+          lostBusy = false;
+          if (!srv || !srv.sid || srv.sid === mine.sid) return;
+          if (navigator.onLine === false) return;
+          if (!newer(srv)) return;
+          sessionLost(srv);
+        }).catch(function () { lostBusy = false; });
+      });
+    }).catch(function () {});
+  }
+
+  function stopLive() {
+    try { if (liveStop) liveStop(); } catch (e) {}
+    liveStop = null;
+  }
+
+  function sessionLost(claim) {
+    if (lostFired) return;
+    lostFired = true;
+    stopLive();
+    var info = { by: String((claim && claim.by) || ''), dev: String((claim && claim.dev) || '') };
+    if (lostFn) {
+      try { lostFn(info); return; } catch (e) {}
+    }
+    /* no notice handler: keep the data and close the account session */
+    flush().catch(function () {}).then(function () { signOut(); });
+  }
+
+  function onSessionLost(fn) { lostFn = typeof fn === 'function' ? fn : null; }
 
   /* ---------------- reconcile ---------------- */
   /* Listeners are the fast path; this is the guarantee. Every few seconds the
@@ -989,6 +1145,7 @@
        skipped by a marker left over from earlier in the tab */
     notifySession();
     if (viewerDevice()) return;
+    resumeSession();
     if (restoredThisLoad) { startWatch(); autoSync(); return; }
     restoredThisLoad = true;
     restore().then(function (r) {
@@ -1036,6 +1193,10 @@
     note: note,
     flush: flush,
     signIn: signIn,
+    claimSession: claimSession,
+    resumeSession: resumeSession,
+    onSessionLost: onSessionLost,
+    session: function () { return { sid: mine.sid, seq: mine.seq, at: mine.at }; },
     uploadLocal: uploadLocal,
     unsynced: unsynced,
     restore: restore,
