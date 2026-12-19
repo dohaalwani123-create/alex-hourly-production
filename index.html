@@ -15,7 +15,18 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Production">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=128">
+<link rel="stylesheet" href="style.css?v=129">
+<style>
+#askDlg{border:0;border-radius:18px;padding:0;max-width:420px;width:calc(100% - 32px);box-shadow:0 24px 60px rgba(0,0,0,.35);background:#fff}
+#askDlg::backdrop{background:rgba(9,14,20,.55)}
+#askDlg .ask-in{padding:20px 18px 16px}
+#askDlg h2{margin:0 0 8px;font-size:18px;color:#111}
+#askDlg p{margin:0 0 18px;font-size:15px;line-height:1.65;color:#3a4750}
+#askDlg .ask-row{display:flex;gap:10px;align-items:stretch}
+#askDlg .ask-no{flex:1.6;min-height:52px;font-size:16px;font-weight:700}
+#askDlg .ask-yes{flex:1;min-height:52px;font-size:15px;background:#fff;color:#b3261e;border:1.5px solid #e6b4b0;border-radius:14px;font-weight:600;cursor:pointer}
+#askDlg .ask-yes:active{background:#fdeceb}
+</style>
 </head>
 <body>
 
@@ -298,14 +309,60 @@
 
 <noscript><p style="padding:24px;font:16px system-ui">This report needs JavaScript enabled.</p></noscript>
 
-<script src="auth.js?v=128"></script>
-<script src="cloud.js?v=128"></script>
-<script src="ie.js?v=128"></script>
-<script src="xlsx.js?v=128"></script>
-<script src="pdf.js?v=128"></script>
-<script src="app.js?v=128"></script>
-<script src="monthly.js?v=128"></script>
-<script src="manpower-data.js?v=128"></script>
-<script src="manpower.js?v=128"></script>
+<script src="auth.js?v=129"></script>
+<script src="cloud.js?v=129"></script>
+<script src="ie.js?v=129"></script>
+<script src="xlsx.js?v=129"></script>
+<script src="pdf.js?v=129"></script>
+<script src="app.js?v=129"></script>
+<script src="monthly.js?v=129"></script>
+<script src="manpower-data.js?v=129"></script>
+<script src="manpower.js?v=129"></script>
+<dialog id="askDlg" dir="rtl" aria-labelledby="askTitle">
+  <div class="ask-in">
+    <h2 id="askTitle">تأكيد الحذف</h2>
+    <p id="askBody"></p>
+    <div class="ask-row">
+      <button type="button" class="btn btn-primary ask-no" id="askNo">إلغاء</button>
+      <button type="button" class="ask-yes" id="askYes">حذف</button>
+    </div>
+  </div>
+</dialog>
+<script>
+/* one Arabic confirmation for every delete: the safe answer is the big,
+   easy button and the destructive one is the small outlined one, never
+   focused and never the default. */
+window.AskDelete = function (opts) {
+  opts = opts || {};
+  return new Promise(function (resolve) {
+    var dlg = document.getElementById('askDlg');
+    if (!dlg || typeof dlg.showModal !== 'function') {
+      resolve(window.confirm(opts.body || 'تأكيد الحذف؟'));
+      return;
+    }
+    var body = document.getElementById('askBody');
+    var yes = document.getElementById('askYes');
+    var no = document.getElementById('askNo');
+    body.textContent = opts.body || '';
+    yes.textContent = opts.yes || 'حذف';
+    no.textContent = opts.no || 'إلغاء';
+    function finish(v) {
+      yes.removeEventListener('click', onYes);
+      no.removeEventListener('click', onNo);
+      dlg.removeEventListener('cancel', onCancel);
+      try { dlg.close(); } catch (e) {}
+      resolve(v);
+    }
+    function onYes() { finish(true); }
+    function onNo() { finish(false); }
+    function onCancel(e) { if (e) e.preventDefault(); finish(false); }
+    yes.addEventListener('click', onYes);
+    no.addEventListener('click', onNo);
+    dlg.addEventListener('cancel', onCancel);
+    dlg.showModal();
+    try { no.focus(); } catch (e) {}
+  });
+};
+</script>
 </body>
 </html>
