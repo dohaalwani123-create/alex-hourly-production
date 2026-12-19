@@ -2184,12 +2184,28 @@
     render();
   }
 
+  function askDelete(o) {
+    return (window.AskDelete ? window.AskDelete(o) : Promise.resolve(window.confirm(o.body || 'تأكيد الحذف؟')));
+  }
+
   function removeWorker(i) {
+    var r0 = rec();
+    if (r0.workers.length <= 1) { flash('Keep at least one worker'); return; }
+    var w0 = r0.workers[i];
+    if (!w0) return;
+    var nm0 = String(w0.name || '').trim() || 'العامل ده';
+    askDelete({
+      body: 'هيتم حذف ' + nm0 + ' وكل الساعات والأرقام اللي عليها في شيت ' + monthLabel(r0.month) +
+        '. الحذف مش بيرجع، والشيت هيفضل من غير العامل ده.',
+      yes: 'حذف العامل'
+    }).then(function (ok) { if (ok) removeWorkerNow(i); });
+  }
+
+  function removeWorkerNow(i) {
     var r = rec();
     if (r.workers.length <= 1) { flash('Keep at least one worker'); return; }
     var w = r.workers[i];
     if (!w) return;
-    if (!confirm('Remove ' + (String(w.name || '').trim() || 'this worker') + ' and their numbers from this month?')) return;
     var id = w.id;
     r.workers.splice(i, 1);
     Object.keys(r.days).forEach(function (d) {
@@ -2270,7 +2286,14 @@
     $('#mcInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveCell(false); } });
     $('#mcSave').addEventListener('click', function () { saveCell(false); });
     $('#mcNext').addEventListener('click', function () { saveCell(true); });
-    $('#mcClear').addEventListener('click', function () { $('#mcInput').value = ''; saveCell(false); });
+    $('#mcClear').addEventListener('click', function () {
+      var rr = rec(), dd = dayCur.d;
+      if (!String($('#mcInput').value || '').trim()) { $('#mcInput').value = ''; saveCell(false); return; }
+      askDelete({
+        body: 'هيتم مسح الرقم اللي في خانة يوم ' + dd + ' للعامل ' + ((rr.workers[dayCur.i] && String(rr.workers[dayCur.i].name || '').trim()) || 'ده') + '. مش هيرجع.',
+        yes: 'مسح الرقم'
+      }).then(function (ok) { if (ok) { $('#mcInput').value = ''; saveCell(false); } });
+    });
     $('#mcCancel').addEventListener('click', function () { $('#monCellDlg').close(); });
     $('#mcClose').addEventListener('click', function () { $('#monCellDlg').close(); });
     closeOnBackdrop($('#monCellDlg'));
@@ -2279,6 +2302,12 @@
     $('#mdClose').addEventListener('click', function () { $('#monDayDlg').close(); });
     closeOnBackdrop($('#monDayDlg'));
     $('#mdClearTyped').addEventListener('click', function () {
+      var r0 = rec(), d0 = dayCur.d;
+      askDelete({
+        body: 'هيتم مسح أرقام يوم ' + d0 + ' اللي انتي كتبتيها، والشيت هيرجع لأرقام الـ Hourly. الحذف مش بيرجع.',
+        yes: 'مسح اليوم'
+      }).then(function (ok) {
+      if (!ok) return;
       var r = rec(), d = dayCur.d;
       delete r.days[d];
       r.mode[d] = 'auto';
@@ -2287,6 +2316,7 @@
       render();
       $('#mdNote').textContent = modeNote(r, d, 'auto', false);
       syncClearTyped();
+      });
     });
 
     $('#msList').addEventListener('click', function (e) {
