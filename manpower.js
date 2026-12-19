@@ -24,18 +24,25 @@
   /* ---------------- storage ---------------- */
   /* the parsed list is kept in memory: an ID lookup is one object read, never a
      re-parse of the stored JSON, so typing an ID stays instant */
-  var cache = null;
+  var cache = null, lastEmpty = 0;
   function load() {
-    if (cache) return cache;
+    if (cache && Object.keys(cache.ids || {}).length) return cache;
+    /* an empty list is never remembered for long: the account's list arrives a
+       moment after the page opens, and a lookup right then must find it */
+    if (cache && Date.now() - lastEmpty < 700) return cache;
     try {
       var o = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (o && typeof o === 'object' && o.ids && typeof o.ids === 'object' && Object.keys(o.ids).length) {
-        cache = o; cache.bundled = false; return cache;
+        var hadNone = !cache || !Object.keys(cache.ids || {}).length;
+        cache = o; cache.bundled = false;
+        if (hadNone) setTimeout(function () { try { paint(); } catch (e) {} }, 0);
+        return cache;
       }
     } catch (e) {}
     /* the list lives in the account, not in a public file: it arrives with the
        account sync and is kept on this device once it is here */
     cache = { ids: {}, updated: 0, source: '' };
+    lastEmpty = Date.now();
     return cache;
   }
   function save(o) {
