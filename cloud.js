@@ -705,10 +705,14 @@
     if (!CFG.enabled || !CFG.firebase || !state.signedIn || !state.uid) return Promise.resolve({ ok: false, reason: 'signed-out' });
     var uid = state.uid;
     readMine();
-    /* a device that was signed in before this rule existed has never claimed:
-       it keeps working, is never signed out by someone else's claim, and the
-       next sign-in on it claims normally */
-    if (!mine.seq) return Promise.resolve({ ok: true, active: true, legacy: true });
+    /* a device with no session id of its own claims the account as it opens, so
+       the device opened last is the one that holds it. This is the state every
+       device was in before this rule existed, so it works without asking anyone
+       to sign out and in again. A failed claim (a blip, an offline start) claims
+       nothing and watches nothing, so nobody is signed out by a bad moment. */
+    if (!mine.seq) {
+      return claimSession(false).then(function () { return { ok: true, active: true }; });
+    }
     return ready().then(function (b) {
       if (!b || !b.liveGet) return { ok: false, reason: 'no-backend' };
       watchLive();
