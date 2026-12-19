@@ -443,6 +443,53 @@
     renderAll();
   }
 
+  /* A new day on a style and line she already ran starts from the setup she
+     built then: the operations in their order with their stage names, the
+     people and their IDs, position, grade, target per hour and the break.
+     No hourly production is carried; every number starts empty. */
+  function sameText(a, b) {
+    return String(a == null ? '' : a).trim().toLowerCase() === String(b == null ? '' : b).trim().toLowerCase();
+  }
+
+  function carrySource(date, hall, pg, line) {
+    var best = null;
+    Object.keys(all).forEach(function (k) {
+      var r = all[k];
+      if (!r || !r.date || !parseISO(r.date)) return;
+      if (r.date >= date) return;
+      if (!sameText(r.hall, hall) || !sameText(r.line, line) || !sameText(r.pg, pg)) return;
+      if (!(r.rows || []).some(function (row) {
+        return row && (String(row.stage || '').trim() || String(row.worker || '').trim());
+      })) return;
+      if (!best || r.date > best.date) best = r;
+    });
+    return best;
+  }
+
+  function carrySetup(report, source) {
+    var rows = (source.rows || []).filter(function (row) {
+      return row && (String(row.stage || '').trim() || String(row.worker || '').trim());
+    });
+    if (!rows.length) return false;
+    report.rows = rows.map(function (row) {
+      return {
+        line: String(row.line || ''),
+        stage: stageText(row.stage || ''),
+        worker: String(row.worker || ''),
+        wid: String(row.wid || ''),
+        wline: String(row.wline || ''),
+        target: row.target == null ? '' : String(row.target),
+        pos: String(row.pos || ''),
+        grade: String(row.grade || ''),
+        pg: String(row.pg || ''),
+        v: {}
+      };
+    });
+    if (source.break) report.break = source.break;
+    report.carriedFrom = source.date;
+    return true;
+  }
+
   function startReport(date, hall, pg, line) {
     if (personView) return;
     readOnly = false;
@@ -451,6 +498,11 @@
     rep = blankReport(date, hall);
     rep.pg = (pg || '').trim();
     rep.line = (line || '').trim();
+    var carried = '';
+    if (rep.pg || rep.line) {
+      var src = carrySource(rep.date, rep.hall, rep.pg, rep.line);
+      if (src && carrySetup(rep, src)) carried = src.date;
+    }
     curKey = keyOf(rep);
     openRows = {};
     $('#date').value = rep.date;
@@ -459,6 +511,9 @@
     $('#dept').value = rep.dept;
     $('#name').value = '';
     renderAll();
+    /* the carried setup is saved at once, so the day she opened is the day she
+       finds again when she comes back to it */
+    if (carried) save();
   }
 
   function openByDateAndPg(date, pg) {
@@ -918,9 +973,32 @@
     });
   }
 
+  /* the carried setup says where it came from, and can be cleared */
+  function renderCarry() {
+    var box = $('#carryNote');
+    if (!box) return;
+    var on = !!(rep && rep.carriedFrom && !personView);
+    box.hidden = !on;
+    if (!on) return;
+    var t = $('#carryTitle'), x = $('#carryText');
+    if (t) t.textContent = 'Setup carried from ' + fmtDate(rep.carriedFrom, true);
+    if (x) x.textContent = 'Same style and line as that day. Stages, people and targets are here; production starts empty.';
+  }
+
+  function clearCarried() {
+    if (!rep || readOnly) return;
+    rep.rows = [blankRow()];
+    delete rep.carriedFrom;
+    openRows = {};
+    save();
+    renderAll();
+    toast('Setup cleared \u00b7 starting blank', { duration: 2400 });
+  }
+
   function renderAll() {
     hydrateRows();
     renderStrip();
+    renderCarry();
     renderBreak();
     $('#entryHour').innerHTML = '<option value="">Choose hour…</option>' + viewHours().map(function (h) { return '<option value="' + esc(h) + '">' + esc(hourLabel(h)) + (isExtraHour(h) ? ' (kept)' : '') + '</option>'; }).join('');
     renderCards();
@@ -1804,6 +1882,8 @@
     });
 
     $('#pgSwitch').addEventListener('submit', function (e) { e.preventDefault(); openByDateAndPg($('#date').value, $('#pg').value); });
+    var carryBtn = $('#carryClear');
+    if (carryBtn) carryBtn.addEventListener('click', clearCarried);
     document.addEventListener('alex-tab-change', renderStrip);
     ['dept', 'name'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () {
