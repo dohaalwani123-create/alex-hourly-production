@@ -181,20 +181,21 @@
     if (document.getElementById('sessLost')) return;
     var box = document.createElement('div');
     box.id = 'sessLost';
-    box.setAttribute('dir', 'rtl');
+    box.setAttribute('dir', 'ltr');
     box.style.cssText = 'position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;' +
       'padding:18px;background:rgba(9,14,20,.55);font-family:inherit';
     box.innerHTML =
       '<div style="max-width:400px;width:100%;background:#fff;border-radius:16px;padding:20px 18px;' +
-        'box-shadow:0 24px 60px rgba(0,0,0,.35);text-align:right">' +
-        '<h2 style="margin:0 0 10px;font-size:18px;color:#0f1720">الحساب مفتوح على جهاز تاني</h2>' +
+        'box-shadow:0 24px 60px rgba(0,0,0,.35);text-align:left">' +
+        '<h2 style="margin:0 0 10px;font-size:18px;color:#0f1720">This account is open on another device</h2>' +
         '<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#3a4750">' +
-          'حد سجّل دخول لحسابك من جهاز تاني، فالجهاز ده مش الجهاز النشط وهيتقفل دلوقتي. ' +
-          'كل اللي على الجهاز ده محفوظ زي ما هو، وأي شغل لسه ما اترفعش هيتحفظ ويرجع أول ما تدخلي تاني من هنا.' +
+          'Someone signed in to this account on another device, so this device is no longer the active one ' +
+          'and will sign out now. Everything on this device is kept, and anything that has not been uploaded ' +
+          'yet will go up when you sign in here again.' +
         '</p>' +
         '<button type="button" id="sessLostGo" style="display:block;width:100%;height:52px;border:0;border-radius:14px;' +
           'background:#1f5eff;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer">' +
-          'تمام، اقفل الجهاز</button>' +
+          'OK, sign this device out</button>' +
       '</div>';
     document.body.appendChild(box);
     var done = false;
