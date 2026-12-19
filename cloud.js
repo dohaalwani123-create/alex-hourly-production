@@ -737,13 +737,13 @@
           writeMine();
           return { ok: true, active: true };
         }
-        if (newer(cur)) sessionLost(cur);
+        if (newerClaim(cur)) sessionLost(cur);
         return { ok: true, active: false };
       });
     }).catch(function () { return { ok: false, reason: 'failed' }; });
   }
 
-  function newer(claim) {
+  function newerClaim(claim) {
     var seq = Number(claim && claim.seq) || 0;
     var at = Number(claim && claim.at) || 0;
     if (seq > mine.seq) return true;
@@ -763,7 +763,7 @@
         if (!cur || !cur.sid || cur.sid === mine.sid) return;
         if (fromCache) return;                 /* never act on a cached guess */
         if (navigator.onLine === false) return; /* no signing out on a blip */
-        if (!newer(cur)) return;
+        if (!newerClaim(cur)) return;
         if (lostBusy) return;
         lostBusy = true;
         /* ask the server once before closing anything */
@@ -771,7 +771,7 @@
           lostBusy = false;
           if (!srv || !srv.sid || srv.sid === mine.sid) return;
           if (navigator.onLine === false) return;
-          if (!newer(srv)) return;
+          if (!newerClaim(srv)) return;
           sessionLost(srv);
         }).catch(function () { lostBusy = false; });
       });
