@@ -335,19 +335,23 @@
         '<div class="gate-top"><b>ALEX APPARELS</b><span>Hourly production</span></div>' +
         '<div class="gate-body">' +
           '<h2>Who is using this device?</h2>' +
-          '<p>Each username keeps its own data on this device. Nothing is sent anywhere.</p>' +
+          (cloudOn
+            ? '<p>Sign in with your team account. Your work is saved to the account and comes back on any phone you sign in on.</p>'
+            : '<p>Each username keeps its own data on this device. Nothing is sent anywhere.</p>') +
           '<div class="gate-who" id="gateWho"></div>' +
           '<label class="gate-fld"><span>Username</span>' +
             '<input id="gateName" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" placeholder="Your name"></label>' +
           '<label class="gate-fld"><span>Password</span>' +
-            '<input id="gatePass" type="password" autocomplete="current-password" placeholder="Anything you will remember"></label>' +
+            '<input id="gatePass" type="password" autocomplete="current-password" placeholder="' + (cloudOn ? 'Your password' : 'Anything you will remember') + '"></label>' +
           (cloudOn
             ? '<label class="gate-fld"><span>Team code</span>' +
               '<input id="gateCode" autocapitalize="none" spellcheck="false" placeholder="Once, the first time"></label>'
             : '') +
           '<button type="button" class="gate-go" id="gateGo">Enter</button>' +
           '<p class="gate-err" id="gateErr"></p>' +
-          '<p class="gate-note">This is a local lock, not a secure login: the app has no server to check a password against, and anyone who opens this browser can read the data on this device.</p>' +
+          '<p class="gate-note">' + (cloudOn
+            ? 'The password is checked with the account online. The first time you sign in, the team code is what creates your account.'
+            : 'This is a local lock, not a secure login: there is no server to check a password against, and anyone who opens this browser can read the data on this device.') + '</p>' +
         '</div>' +
       '</div>';
     document.body.appendChild(d);
