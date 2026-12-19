@@ -1,23 +1,23 @@
 /* Alex Apparels · Hourly Production — service worker
    Cache-first shell so the installed app opens and exports offline. */
-var VERSION = 'alex-report-v129';
+var VERSION = 'alex-report-v130';
 
 var CORE = [
   './',
   './index.html',
-  './style.css?v=129',
-  './auth.js?v=129',
-  './cloud.js?v=129',
+  './style.css?v=130',
+  './auth.js?v=130',
+  './cloud.js?v=130',
   './firebase-app-compat.js?sdk=10.12.2',
   './firebase-auth-compat.js?sdk=10.12.2',
   './firebase-firestore-compat.js?sdk=10.12.2',
-  './app.js?v=129',
-  './xlsx.js?v=129',
-  './pdf.js?v=129',
-  './monthly.js?v=129',
-  './ie.js?v=129',
-  './manpower-data.js?v=129',
-  './manpower.js?v=129',
+  './app.js?v=130',
+  './xlsx.js?v=130',
+  './pdf.js?v=130',
+  './monthly.js?v=130',
+  './ie.js?v=130',
+  './manpower-data.js?v=130',
+  './manpower.js?v=130',
   './manifest.webmanifest',
   './icon.svg',
   './icons/icon-192.png',
