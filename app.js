@@ -398,16 +398,39 @@
 
   function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; persist(true); } }
 
+  var saveRetry = null;
+  var reviveAsk = Object.create(null);
+
   function save() {
     if (!rep || readOnly) return;
-    /* while the account's state is being applied, the in-memory copy must not
-       be written back over it */
-    try { if (window.Cloud && window.Cloud.busy && window.Cloud.busy()) return; } catch (e) {}
-    /* a report deleted on another device must never be written back here */
+    /* while the account's state is being applied the in-memory copy must not be
+       written back over it. It must never be lost either, so the save is tried
+       again in a moment and the screen keeps saying it is still saving. */
     try {
-      var dead = window.Cloud && window.Cloud.tombstones ? window.Cloud.tombstones()[keyOf(rep)] : 0;
-      if (dead && dead >= (Number(rep.updated) || 0)) return;
+      if (window.Cloud && window.Cloud.busy && window.Cloud.busy()) {
+        setSaveState('saving');
+        if (!saveRetry) saveRetry = setTimeout(function () { saveRetry = null; save(); }, 400);
+        return;
+      }
     } catch (e) {}
+    /* A report deleted on another device must not come back from an older copy
+       here. A report she is typing now is newer than that delete, so it saves
+       and the key is taken back. Either way she is told, never left guessing. */
+    var dead = 0;
+    try { dead = (window.Cloud && window.Cloud.tombstones ? (window.Cloud.tombstones()[keyOf(rep)] || 0) : 0); } catch (e) {}
+    var savedBefore = Number(rep.updated) || 0;
+    var revive = !!dead;
+    if (dead && savedBefore && dead >= savedBefore) {
+      if (!reviveAsk[keyOf(rep)]) {
+        reviveAsk[keyOf(rep)] = 1;
+        setSaveState('error');
+        toast('This report was deleted on another device. Type again to keep this copy.', { duration: 6000 });
+        return;
+      }
+    }
+    if (revive) {
+      try { if (window.Cloud.revive) window.Cloud.revive(keyOf(rep)); } catch (e) {}
+    }
     /* the edit time travels with the report so every device can tell which
        version is the newer one, whichever phone syncs first */
     rep.updated = Date.now();
@@ -419,6 +442,7 @@
     if (hasContent(rep)) all[k] = rep; else delete all[k];
     if (curKey && curKey !== k && !hasContent(all[curKey])) delete all[curKey];
     curKey = k;
+    delete reviveAsk[k];
     try { localStorage.setItem('alexCurrentReport_v1', k); } catch (e) {}
     persist(false);
   }
