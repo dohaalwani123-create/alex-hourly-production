@@ -682,6 +682,22 @@
 
 
   /* ---------------- view: report strip ---------------- */
+  function monthTitle(m) {
+    var mm = /^(\d{4})-(\d{2})$/.exec(String(m || ''));
+    if (!mm) return String(m || '');
+    var names = ['January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'];
+    var idx = parseInt(mm[2], 10) - 1;
+    return (names[idx] || mm[2]) + ' ' + mm[1];
+  }
+
+  function sheetSelection() {
+    if (personView && window.MonthlyTab && window.MonthlyTab.personSelection) {
+      try { return window.MonthlyTab.personSelection(); } catch (e) {}
+    }
+    try { return JSON.parse(localStorage.getItem('alexMonthlySel_v1') || 'null'); } catch (e) { return null; }
+  }
+
   function renderStrip() {
     var parts = [];
     parts.push(rep.dept ? esc(rep.dept) : '<em>No department</em>');
@@ -689,13 +705,14 @@
     $('#stripText').innerHTML = parts.join(' <span class="sep">·</span> ');
 
     $('#repPickDate').textContent = rep.date ? fmtDate(rep.date) : 'No date';
-    $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.line ? ' · Line ' + rep.line : '') + (rep.pg ? ' · Style ' + rep.pg : '');
-    /* on the Worker sheet the pill shows the sheet's own PG, not the hourly report's */
+    $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.line ? ' \u00b7 Line ' + rep.line : '') + (rep.pg ? ' \u00b7 Style ' + rep.pg : '');
+    /* On the Worker sheet the pill belongs to the sheet: its own month and its
+       own style. It never shows a line, because the sheet has no line of its
+       own and the one from a report opened earlier is not the sheet's. */
     if (document.body.getAttribute('data-tab') === 'sheet') {
-      var ms = null;
-      if (personView && window.MonthlyTab && window.MonthlyTab.personSelection) ms = window.MonthlyTab.personSelection();
-      else try { ms = JSON.parse(localStorage.getItem('alexMonthlySel_v1') || 'null'); } catch (e) {}
-      if (ms && (ms.pg || ms.line)) $('#repPickHall').textContent = (ms.line || 'No hall') + (ms.pg ? ' \u00b7 Style ' + ms.pg : '');
+      var ms = sheetSelection();
+      $('#repPickDate').textContent = ms && ms.month ? monthTitle(ms.month) : 'Worker sheet';
+      $('#repPickHall').textContent = 'Worker sheet';
     }
     $('#pg').value = rep.pg;
     $('#date').value = rep.date;
