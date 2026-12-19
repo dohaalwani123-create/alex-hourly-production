@@ -640,7 +640,10 @@
      nothing typed is lost. A dropped connection never signs anybody out: a
      claim only counts when it comes from the server, and only when it is
      newer than this device's own. */
-  var SID_KEY = 'alexSessionId_v1';
+  /* the key deliberately does not start with "alex": those keys are redirected
+     into a folder per device profile, and a device's session id must stay the
+     same when the same person opens their profile again */
+  var SID_KEY = 'xsess_v1';
   var mine = { sid: '', seq: 0, at: 0 };
   var liveStop = null, lostFn = null, lostFired = false, lostBusy = false;
 
