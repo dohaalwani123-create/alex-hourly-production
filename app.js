@@ -704,15 +704,17 @@
     parts.push(rep.name ? esc(rep.name) : '<em>No name</em>');
     $('#stripText').innerHTML = parts.join(' <span class="sep">·</span> ');
 
+    var hallEl = document.getElementById('repPickHall');
+    if (hallEl) hallEl.style.display = '';
     $('#repPickDate').textContent = rep.date ? fmtDate(rep.date) : 'No date';
     $('#repPickHall').textContent = (rep.hall || 'No hall') + (rep.line ? ' \u00b7 Line ' + rep.line : '') + (rep.pg ? ' \u00b7 Style ' + rep.pg : '');
-    /* On the Worker sheet the pill belongs to the sheet: its own month and its
-       own style. It never shows a line, because the sheet has no line of its
-       own and the one from a report opened earlier is not the sheet's. */
+    /* On the Worker sheet the pill carries the sheet's month and nothing else:
+       no hall, no line, no style from a report opened earlier. The line number
+       that used to sit next to the date there was never the sheet's own. */
     if (document.body.getAttribute('data-tab') === 'sheet') {
       var ms = sheetSelection();
       $('#repPickDate').textContent = ms && ms.month ? monthTitle(ms.month) : 'Worker sheet';
-      $('#repPickHall').textContent = 'Worker sheet';
+      if (hallEl) { hallEl.textContent = ''; hallEl.style.display = 'none'; }
     }
     $('#pg').value = rep.pg;
     $('#date').value = rep.date;
