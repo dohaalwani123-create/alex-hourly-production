@@ -1410,10 +1410,15 @@
   function hourlyRowsFor(r, w, s, iso, cache) {
     var fid = norm(s && s.fingerId), nm = norm(w.name);
     if (!fid && !nm) return [];
+    /* hours belong to one style on one line: a sheet with no line, or a report
+       from another line, is never used to fill this sheet */
+    var wantLine = norm(r.line), wantPg = norm(r.pg);
+    if (!wantLine) return [];
     var all = cache || hourlyReports(), byId = [], byName = [], best = 0, seen = {};
     Object.keys(all).forEach(function (k) {
       var rep = all[k];
       if (!rep || String(rep.date || '').slice(0, 10) !== iso) return;
+      if (norm(rep.pg) !== wantPg || norm(rep.hall) !== wantLine) return;
       (rep.rows || []).forEach(function (row) {
         var rid = norm(row.wid);
         /* the same row can sit in two reports of one day (the app keeps a copy
@@ -1842,9 +1847,12 @@
       ['Position', s.position || '', 'position'],
       ['Grade', s.grade || '', 'grade'],
       ['Styles', stylesOf(s, daysInMonth(r.month)).join(', '), 'styles'],
-      ['Month', monthLabel(r.month), 'month']
+      ['Sheet line', cur.line || '', 'sheetline'],
+      ['Month', r.month, 'month']
     ].map(function (f) {
-      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '" value="' + esc(f[1]) + '"' + (f[2] === 'month' || f[2] === 'line' || f[2] === 'position' || f[2] === 'grade' || f[2] === 'styles' ? ' readonly' : '') + ' dir="auto"></label>';
+      var ro = (f[2] === 'line' || f[2] === 'position' || f[2] === 'grade' || f[2] === 'styles') ? ' readonly' : '';
+      var type = f[2] === 'month' ? ' type="month"' : '';
+      return '<label class="fld"><span>' + f[0] + '</span><input data-f="' + f[2] + '"' + type + ' value="' + esc(f[1]) + '"' + ro + ' dir="auto"></label>';
     }).join('');
 
     var head = '<tr><th class="sh-date">DATE</th><th class="sh-op">OPERATION NAME</th><th class="sh-ht">HOUR TARGET</th>' +
@@ -2322,9 +2330,49 @@
       r.updated = Date.now();
       saveStore();
     });
+    /* the month and the line say which sheet is being edited: changing either
+       opens that sheet instead of quietly editing the old one */
+    function switchSheet(nextMonth, nextLine) {
+      if (personState) return;
+      var from = recKey(cur.month, cur.pg, cur.line);
+      var to = recKey(nextMonth, cur.pg, nextLine);
+      if (from === to) return;
+      var had = store[from];
+      cur.month = nextMonth;
+      cur.line = nextLine;
+      writeSel();
+      if (!store[to] && had) {
+        /* a sheet for that month or line does not exist yet: start it with the
+           same worker rows (names, IDs, targets) so she is not looking at an
+           empty form. The hours of the old sheet stay where they were; a new
+           month or line starts with no production of its own. */
+        var copy = { month: nextMonth, pg: cur.pg, line: nextLine, seq: had.seq, updated: Date.now(),
+          mode: {}, days: {}, workers: JSON.parse(JSON.stringify(had.workers || [])), sheets: {} };
+        Object.keys(had.sheets || {}).forEach(function (id) {
+          var src = had.sheets[id] || {};
+          copy.sheets[id] = { fingerId: src.fingerId || '', position: src.position || '', grade: src.grade || '',
+            reportLine: src.reportLine || '', start: src.start || '', jobStart: src.jobStart || '',
+            hours: {}, ops: {}, opsAuto: {}, autoH: {}, tgtOf: {} };
+        });
+        store[to] = copy;
+        saveStore();
+      }
+      sheetCur.w = 0;
+      render();
+      renderSheet();
+      try { document.dispatchEvent(new CustomEvent('alex-tab-change')); } catch (err) {}
+    }
+
     $('#sheetFields').addEventListener('change', function (e) {
       if (personState) return;
       var f = e.target.getAttribute('data-f');
+      if (f === 'month') {
+        var mv = String(e.target.value || '').trim();
+        if (!/^\d{4}-\d{2}$/.test(mv)) { renderSheet(); return; }
+        switchSheet(mv, cur.line);
+        return;
+      }
+      if (f === 'sheetline') { switchSheet(cur.month, String(e.target.value || '').trim()); return; }
       if (!f) return;
       var r = rec(), w = r.workers[sheetCur.w], s = sheetOf(r, w);
       /* name, ID and dates change nothing in the rows: refresh the bits that
@@ -2422,6 +2470,10 @@
       if (personState) return;
       var r = rec(), w = r.workers[sheetCur.w];
       if (!w) return;
+      if (!String(r.line || '').trim()) {
+        flash('This sheet has no line. Set the sheet line first \u2014 hours are only pulled from reports on that line.');
+        return;
+      }
       var s = sheetOf(r, w);
       var got = seedMissing(r, w, s);
       r.updated = Date.now();
