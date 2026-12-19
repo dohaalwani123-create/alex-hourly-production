@@ -432,6 +432,8 @@
   var saveRetry = null;
   var reviveAsk = Object.create(null);
   var saveQueue = [];
+  var forgotKeys = Object.create(null);
+  var revivedKeys = Object.create(null);
 
   /* a save that could not run because the account's state was being applied is
      kept with its own report and written when the way is clear, even if she has
@@ -494,7 +496,8 @@
         return;
       }
     }
-    if (revive) {
+    if (revive && !savedBefore && !revivedKeys[keyOf(rep)]) {
+      revivedKeys[keyOf(rep)] = 1;
       try { if (window.Cloud.revive) window.Cloud.revive(keyOf(rep)); } catch (e) {}
     }
     /* the edit time travels with the report so every device can tell which
@@ -507,15 +510,18 @@
     var k = curKey && all[curKey] === rep && curKey.indexOf(canonical + '#') === 0 ? curKey : canonical;
     if (hasContent(rep)) all[k] = rep;
     else {
-      /* the report has been emptied: it has to leave the account as well, or the
-         old copy comes back on the next sync */
       var had = !!all[k];
       delete all[k];
-      if (had) { try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', k); } catch (e) {} }
+      /* one delete per emptying, never a loop with the revive below */
+      if (had && !forgotKeys[k]) {
+        forgotKeys[k] = 1;
+        try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', k); } catch (e) {}
+      }
     }
     if (curKey && curKey !== k && !hasContent(all[curKey])) delete all[curKey];
     curKey = k;
     delete reviveAsk[k];
+    delete forgotKeys[k];
     try { localStorage.setItem('alexCurrentReport_v1', k); } catch (e) {}
     persist(false);
   }
