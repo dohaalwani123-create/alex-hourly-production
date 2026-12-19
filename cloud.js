@@ -281,8 +281,11 @@
        must not bring it back */
     var dead = tombstoneFor(key);
     if (dead && !newer(value.updated, dead)) { applyTombstone(key, dead); return; }
+    /* this copy is newer than the delete: the record is being entered again on
+       purpose, so the delete is lifted for this key instead of blocking it */
+    if (dead) clearTombstone(key);
     var id = docId(kind, key);
-    pending[id] = { kind: kind, key: String(key), data: value };
+    pending[id] = { kind: kind, key: String(key), data: value, revive: !!dead };
     schedule(CFG.debounceMs);
   }
 
@@ -333,8 +336,15 @@
           if (!acc.ok) return acc;
           var p = pending[id];
           var body = { kind: p.kind, key: p.key, payload: p.data, updated: Number(p.data && p.data.updated) || Date.now(), by: state.name || '', owner: state.uid || '' };
-          return guardedPut(b, id, body).then(function (w) {
-            if (!w.ok) { delete pending[id]; return { ok: true, skipped: true }; }
+          /* the delete written down for this key has to go before the record can
+             come back, otherwise the older tombstone refuses it every time */
+          var pre = p.revive && b.remove ? b.remove(tombDocId(p.key)).catch(function () {}) : Promise.resolve();
+          return pre.then(function () { return guardedPut(b, id, body); }).then(function (w) {
+            if (!w.ok) {
+              delete pending[id];
+              if (w.deleted) state.lastError = 'This report was deleted on another device.';
+              return { ok: true, skipped: true };
+            }
             delete pending[id];
             wrote++;
             wroteIds.push(id);
@@ -1004,6 +1014,14 @@
     ui: autoSync,
     watchAll: watchAll,
     tombstones: tombstones,
+    clearTombstone: clearTombstone,
+    revive: function (key) {
+      key = String(key);
+      clearTombstone(key);
+      ready().then(function (b) {
+        if (b && b.remove) return b.remove(tombDocId(key)).catch(function () {});
+      }).catch(function () {});
+    },
     reconcile: reconcile,
     busy: function () { return reconciling || applying; },
     __config: CFG,
