@@ -1000,12 +1000,11 @@
     var storeKey = kind === 'report' ? REPORT_KEY : (kind === 'sheet' ? SHEET_KEY : MANPOWER_KEY);
     var here = readJSON(storeKey, {})[key] || null;
     var queued = !!pending[id];
-    var sentBefore = (uploadedMarker().ids || []).indexOf(id) >= 0;
     /* A phone may only delete a record it has actually held. A phone that never
        saw a record - a fresh phone, or one still loading the account - must
        never be able to take that record out of the account. This is what wrote
        the stray markers that removed reports nobody had deleted. */
-    if (!here && !queued && !sentBefore) return Promise.resolve({ ok: false, reason: 'not-here' });
+    if (!here && !queued) return Promise.resolve({ ok: false, reason: 'not-here' });
     delete pending[id];
     var marker = uploadedMarker();
     var ids = (marker.ids || []).filter(function (x) { return x !== id; });
