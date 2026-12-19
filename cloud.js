@@ -997,26 +997,52 @@
   function forget(kind, key) {
     if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
     var id = docId(kind, key);
+    var storeKey = kind === 'report' ? REPORT_KEY : (kind === 'sheet' ? SHEET_KEY : MANPOWER_KEY);
+    var here = readJSON(storeKey, {})[key] || null;
+    var queued = !!pending[id];
+    var sentBefore = (uploadedMarker().ids || []).indexOf(id) >= 0;
+    /* A phone may only delete a record it has actually held. A phone that never
+       saw a record - a fresh phone, or one still loading the account - must
+       never be able to take that record out of the account. This is what wrote
+       the stray markers that removed reports nobody had deleted. */
+    if (!here && !queued && !sentBefore) return Promise.resolve({ ok: false, reason: 'not-here' });
     delete pending[id];
     var marker = uploadedMarker();
     var ids = (marker.ids || []).filter(function (x) { return x !== id; });
     writeJSON(UPLOADED_KEY, { at: Date.now(), ids: ids });
     var when = Date.now();
-    setTombstone(key, when);
-    if (!CFG.enabled || !CFG.firebase || !state.signedIn) return Promise.resolve({ ok: true, local: true });
+    var mineAt = Number((here && here.updated) || 0);
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn) {
+      /* nothing to delete where we cannot reach it; the delete still holds on
+         this phone, and the marker stays here until the record is gone here */
+      if (here) setTombstone(key, when);
+      return Promise.resolve({ ok: true, local: true });
+    }
     return ready().then(function (b) {
       if (!b || !b.remove) return { ok: false, reason: 'no-backend' };
-      /* the tombstone goes first: if the delete lands but the tombstone does
-         not, another phone could still push the record back */
-      var mark = b.put ? b.put(tombDocId(key), {
-        kind: 'tombstone', key: String(key), updated: when, by: state.name || '', owner: state.uid || ''
-      }) : Promise.resolve();
-      return mark.catch(function () {}).then(function () {
-        return b.remove(id).then(function () {
-          return { ok: true, deleted: true };
+      /* the account may hold a copy newer than the one this phone knew about.
+         Then this delete is out of date: the newer copy wins and nothing goes. */
+      var check = (b.listOwn && state.uid) ? b.listOwn(state.uid).catch(function () { return []; }) : Promise.resolve([]);
+      return check.then(function (docs) {
+        var remote = null;
+        (docs || []).forEach(function (d) { if (d && d.id === id) remote = d; });
+        if (remote && mineAt && (Number(remote.updated) || 0) > mineAt) {
+          clearTombstone(key);
+          return { ok: false, reason: 'newer-elsewhere' };
+        }
+        setTombstone(key, when);
+        /* the marker goes first: if the delete lands but the marker does not,
+           another phone could still push the record back */
+        var mark = b.put ? b.put(tombDocId(key), {
+          kind: 'tombstone', key: String(key), updated: when, by: state.name || '', owner: state.uid || ''
+        }) : Promise.resolve();
+        return mark.catch(function () {}).then(function () {
+          return b.remove(id).then(function () {
+            return { ok: true, deleted: true };
+          });
+        }).catch(function (e) {
+          return { ok: false, error: String(e && e.message || e) };
         });
-      }).catch(function (e) {
-        return { ok: false, error: String(e && e.message || e) };
       });
     }).catch(function (e) {
       return { ok: false, error: String(e && e.message || e) };
