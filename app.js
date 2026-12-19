@@ -360,6 +360,25 @@
     }
   }
 
+  function watchSaveState() {
+    setInterval(function () {
+      try {
+        var st = window.Cloud && window.Cloud.status ? window.Cloud.status() : null;
+        if (!st) return;
+        if (st.pending > 0) setSaveState('saving');
+      } catch (e) {}
+    }, 4000);
+    window.addEventListener('alex-cloud-error', function (e) {
+      setSaveState('error');
+      var d = (e && e.detail) || {};
+      toast('Not saved yet \u00b7 retrying' + (d.pending ? ' (' + d.pending + ' waiting)' : ''), { duration: 5000 });
+    });
+    window.addEventListener('alex-cloud-saved', function () {
+      try { if (!(window.Cloud && window.Cloud.status && window.Cloud.status().pending > 0)) setSaveState('saved'); } catch (e) {}
+    });
+  }
+  watchSaveState();
+
   function setSaveState(state) {
     var dot = $('#saveDot');
     if (dot) {
@@ -412,6 +431,42 @@
 
   var saveRetry = null;
   var reviveAsk = Object.create(null);
+  var saveQueue = [];
+
+  /* a save that could not run because the account's state was being applied is
+     kept with its own report and written when the way is clear, even if she has
+     moved to another report by then */
+  function flushSaveQueue() {
+    saveRetry = null;
+    if (!saveQueue.length) return;
+    try {
+      if (window.Cloud && window.Cloud.busy && window.Cloud.busy()) {
+        setSaveState('saving');
+        saveRetry = setTimeout(flushSaveQueue, 400);
+        return;
+      }
+    } catch (e) {}
+    var q = saveQueue.splice(0, saveQueue.length);
+    q.forEach(function (item) {
+      var r = item.rep, k = item.key;
+      if (!r || !k) return;
+      r.updated = item.at;
+      if (hasContent(r)) all[k] = r;
+      else if (all[k]) delete all[k];
+      try { if (window.Cloud && all[k]) window.Cloud.note('report', k, r); } catch (e) {}
+    });
+    try { localStorage.setItem(DB, JSON.stringify(all)); setSaveState('saved'); } catch (e) { setSaveState('error'); }
+  }
+
+  function queueSave(report, k) {
+    var at = Date.now();
+    var found = -1;
+    saveQueue.forEach(function (item, i) { if (item.key === k) found = i; });
+    if (found > -1) saveQueue[found] = { rep: report, key: k, at: at };
+    else saveQueue.push({ rep: report, key: k, at: at });
+    setSaveState('saving');
+    if (!saveRetry) saveRetry = setTimeout(flushSaveQueue, 400);
+  }
 
   function save() {
     if (!rep || readOnly) return;
@@ -420,8 +475,7 @@
        again in a moment and the screen keeps saying it is still saving. */
     try {
       if (window.Cloud && window.Cloud.busy && window.Cloud.busy()) {
-        setSaveState('saving');
-        if (!saveRetry) saveRetry = setTimeout(function () { saveRetry = null; save(); }, 400);
+        queueSave(rep, keyOf(rep));
         return;
       }
     } catch (e) {}
