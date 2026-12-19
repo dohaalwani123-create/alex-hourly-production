@@ -33,12 +33,8 @@
         cache = o; cache.bundled = false; return cache;
       }
     } catch (e) {}
-    /* nothing imported on this device yet: use the list that came with the app */
-    var b = window.MANPOWER_BUNDLED;
-    if (b && b.ids && typeof b.ids === 'object' && Object.keys(b.ids).length) {
-      cache = { ids: b.ids, updated: b.updated || 0, source: b.source || 'built in', bundled: true };
-      return cache;
-    }
+    /* the list lives in the account, not in a public file: it arrives with the
+       account sync and is kept on this device once it is here */
     cache = { ids: {}, updated: 0, source: '' };
     return cache;
   }
@@ -292,19 +288,6 @@
     if (!v) return null;
     if (typeof v === 'string') v = { n: v };
     var rec = { name: v.n || '', line: v.l || '', stage: v.s || '', hall: v.h || '', grade: v.g || '' };
-    /* a list imported on this device can be older than the one that ships with
-       the app and carry no pay grade: fill the gaps from the bundled list so a
-       worker never shows a blank grade */
-    if (!rec.grade || !rec.stage || !rec.line) {
-      var b = window.MANPOWER_BUNDLED;
-      var br = (b && b.ids && k) ? b.ids[k] : null;
-      if (br) {
-        if (!rec.grade) rec.grade = br.g || '';
-        if (!rec.stage) rec.stage = br.s || '';
-        if (!rec.line) rec.line = br.l || '';
-        if (!rec.name) rec.name = br.n || '';
-      }
-    }
     return rec;
   }
   function name(id) { var i = info(id); return i ? i.name : ''; }
@@ -404,11 +387,11 @@
         : 'No rows found. Each line needs an ID and a name.');
     });
     $('#mpClear').addEventListener('click', function () {
-      if (!confirm('Remove the imported manpower list from this device? The list that came with the app is used again, and saved reports keep the names they already have.')) return;
+      if (!confirm('Remove the manpower list from this device? It stays in the account, so it comes back on the next sync. Saved reports keep the names they already have.')) return;
       try { localStorage.removeItem(KEY); } catch (e) {}
       cache = null;
       paint();
-      toast('Imported list removed \u00b7 back to the list that came with the app');
+      toast('List removed from this device');
     });
     paint();
   }
