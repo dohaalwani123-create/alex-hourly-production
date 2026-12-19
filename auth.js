@@ -173,6 +173,51 @@
     finish();
   }
 
+  /* ---------------- one open device ---------------- */
+  /* The account is open somewhere else. Say so plainly, in Arabic, and close
+     this device. Nothing on this device is deleted, and anything not yet sent
+     is pushed before it closes, so no typed work is lost. */
+  function sessionLostNotice(info) {
+    if (document.getElementById('sessLost')) return;
+    var box = document.createElement('div');
+    box.id = 'sessLost';
+    box.setAttribute('dir', 'rtl');
+    box.style.cssText = 'position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;' +
+      'padding:18px;background:rgba(9,14,20,.55);font-family:inherit';
+    box.innerHTML =
+      '<div style="max-width:400px;width:100%;background:#fff;border-radius:16px;padding:20px 18px;' +
+        'box-shadow:0 24px 60px rgba(0,0,0,.35);text-align:right">' +
+        '<h2 style="margin:0 0 10px;font-size:18px;color:#0f1720">الحساب مفتوح على جهاز تاني</h2>' +
+        '<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#3a4750">' +
+          'حد سجّل دخول لحسابك من جهاز تاني، فالجهاز ده مش الجهاز النشط وهيتقفل دلوقتي. ' +
+          'كل اللي على الجهاز ده محفوظ زي ما هو، وأي شغل لسه ما اترفعش هيتحفظ ويرجع أول ما تدخلي تاني من هنا.' +
+        '</p>' +
+        '<button type="button" id="sessLostGo" style="display:block;width:100%;height:52px;border:0;border-radius:14px;' +
+          'background:#1f5eff;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer">' +
+          'تمام، اقفل الجهاز</button>' +
+      '</div>';
+    document.body.appendChild(box);
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      var b = document.getElementById('sessLostGo');
+      if (b) { b.disabled = true; b.textContent = 'بيتقفل…'; }
+      var finish = function () { signOut(); };
+      try {
+        if (window.Cloud && window.Cloud.flush) {
+          window.Cloud.flush().then(finish).catch(finish);
+          setTimeout(finish, 2500);
+          return;
+        }
+      } catch (e) {}
+      finish();
+    }
+    document.getElementById('sessLostGo').addEventListener('click', go);
+    setTimeout(go, 12000);
+  }
+  try { if (window.Cloud && window.Cloud.onSessionLost) window.Cloud.onSessionLost(sessionLostNotice); } catch (e) {}
+
   function style() {
     if (document.getElementById('gateStyle')) return;
     var st = document.createElement('style');
@@ -349,7 +394,12 @@
           if (moved) r.moved = moved;
           r.current = u.id;
           writeReg(r);
-          location.reload();
+          /* this device is the one open on the account now: the other device
+             is told and closes. The read-only admin view never claims. */
+          var claim = (window.Cloud && window.Cloud.claimSession)
+            ? window.Cloud.claimSession(!!(result && result.admin) || isRaga(name) || viewOnlyProfile(u))
+            : Promise.resolve(null);
+          return claim.catch(function () {}).then(function () { location.reload(); });
         });
       }
 
