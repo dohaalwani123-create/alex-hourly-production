@@ -173,6 +173,55 @@
     finish();
   }
 
+  /* ---------------- sign-in attempts ---------------- */
+  /* Five wrong passwords for one username start a cooldown: one minute, then
+     two, four, up to fifteen. It is kept on this device, so reloading the page
+     or closing the browser does not clear it. A right password after the wait
+     goes through normally. */
+  var TRIES_KEY = 'xlgtries_v1';
+  var MAX_TRIES = 5;
+
+  function triesAll() {
+    try {
+      var o = JSON.parse(localStorage.getItem(TRIES_KEY) || 'null');
+      return o && typeof o === 'object' ? o : {};
+    } catch (e) { return {}; }
+  }
+  function triesSave(o) {
+    try { localStorage.setItem(TRIES_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function triesKey(name) { return String(name || '').trim().toLowerCase(); }
+  function waitText(sec) {
+    if (sec >= 60) {
+      var m = Math.ceil(sec / 60);
+      return m + (m === 1 ? ' minute' : ' minutes');
+    }
+    return sec + (sec === 1 ? ' second' : ' seconds');
+  }
+  function lockLeft(name) {
+    var e = triesAll()[triesKey(name)];
+    if (!e || !e.until) return 0;
+    var left = Math.ceil((Number(e.until) - Date.now()) / 1000);
+    return left > 0 ? left : 0;
+  }
+  function noteWrong(name) {
+    var all = triesAll(), k = triesKey(name);
+    var e = all[k] || { fails: 0, until: 0, blocks: 0 };
+    e.fails = (Number(e.fails) || 0) + 1;
+    if (e.fails >= MAX_TRIES) {
+      e.blocks = (Number(e.blocks) || 0) + 1;
+      e.until = Date.now() + Math.min(900, 60 * Math.pow(2, e.blocks - 1)) * 1000;
+      e.fails = 0;
+    }
+    all[k] = e;
+    triesSave(all);
+    return e.until ? Math.ceil((e.until - Date.now()) / 1000) : 0;
+  }
+  function clearWrong(name) {
+    var all = triesAll(), k = triesKey(name);
+    if (all[k]) { delete all[k]; triesSave(all); }
+  }
+
   /* ---------------- one open device ---------------- */
   /* The account is open somewhere else. Say so plainly, in Arabic, and close
      this device. Nothing on this device is deleted, and anything not yet sent
@@ -372,6 +421,13 @@
       err.textContent = '';
       if (!name) { err.textContent = 'Type a username.'; nameIn.focus(); return; }
       if (!pass) { err.textContent = 'Type a password.'; passIn.focus(); return; }
+      var left0 = lockLeft(name);
+      if (left0 > 0) {
+        err.textContent = 'Too many wrong passwords for ' + name + '. Try again in ' + waitText(left0) + '.';
+        passIn.value = '';
+        passIn.focus();
+        return;
+      }
       go.disabled = true;
       go.textContent = 'Opening…';
       var code = codeIn ? String(codeIn.value || '').trim() : '';
@@ -414,48 +470,23 @@
       }
 
       if (!cloudOn) {
-        if (wantsAdmin) {
-          go.disabled = false; go.textContent = 'Enter';
-          err.textContent = 'The admin account needs an online sign-in. Check your connection and try again.';
-          return;
-        }
-        openDevice().catch(function () {
-          go.disabled = false;
-          go.textContent = 'Enter';
-          err.textContent = 'Could not set up the account on this device.';
-        });
+        go.disabled = false;
+        go.textContent = 'Enter';
+        err.textContent = 'The password is checked online, and the app cannot reach the account right now. ' +
+          'Check the connection and try again.';
         return;
       }
 
+      /* a failed account check never opens a device profile. The password is the
+         only way in; the data already on this phone stays locked behind it. */
       function stillLocal(why) {
         go.disabled = false;
         go.textContent = 'Enter';
         err.textContent = why;
-        /* the phone's own data always stays usable: this is a deliberate choice,
-           not a silent fallback, and it never deletes anything */
-        var old = d.querySelector('#gateLocal');
-        if (old) old.remove();
-        if (wantsAdmin) return;
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.id = 'gateLocal';
-        b.className = 'gate-go';
-        b.style.marginTop = '8px';
-        b.style.background = '#eef1f4';
-        b.style.color = '#0f1720';
-        b.textContent = 'Continue on this phone only';
-        b.addEventListener('click', function () {
-          b.disabled = true;
-          openDevice().catch(function () {
-            b.disabled = false;
-            err.textContent = 'Could not open the profile on this device.';
-          });
-        });
-        go.parentNode.insertBefore(b, go.nextSibling);
       }
 
       window.Cloud.signIn(name, pass, code).then(function (res) {
-        if (res && res.ok && (!wantsAdmin || res.admin)) return openDevice(res);
+        if (res && res.ok && (!wantsAdmin || res.admin)) { clearWrong(name); return openDevice(res); }
         if (wantsAdmin) {
           stillLocal('Could not open the online admin account. Check your username, password and connection, then try again.');
           return;
@@ -464,7 +495,15 @@
           stillLocal('Almost there. Type the team code once to finish setting up this phone.');
           if (codeIn) codeIn.focus();
         } else if (res && res.reason === 'signin-failed') {
-          stillLocal('That username already exists with a different password.');
+          var wait1 = noteWrong(name);
+          if (wait1 > 0) {
+            stillLocal('Too many wrong passwords for ' + name + '. Try again in ' + waitText(wait1) + '.');
+          } else {
+            var e1 = triesAll()[triesKey(name)] || {};
+            var leftN = Math.max(0, MAX_TRIES - (Number(e1.fails) || 0));
+            stillLocal('Wrong password for ' + name + '. ' + leftN + (leftN === 1 ? ' try' : ' tries') + ' left before a short wait.');
+          }
+          passIn.value = '';
           passIn.focus();
         } else {
           stillLocal('The shared account did not answer. Nothing on this phone was changed.');
