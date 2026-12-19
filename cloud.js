@@ -321,14 +321,35 @@
     });
   }
 
+  var flushing = false, flushStarted = 0;
+  /* queued writes must never sit unsent because a timer was lost or a flush
+     never came back: this checks the queue itself */
+  function startWatchdog() {
+    if (startWatchdog.done) return;
+    startWatchdog.done = true;
+    setInterval(function () {
+      try {
+        if (!CFG.enabled || !CFG.firebase || !state.signedIn) return;
+        if (flushing) return;
+        if (!Object.keys(pending).length) return;
+        if (flushing && flushStarted && Date.now() - flushStarted < 15000) return;
+        flushing = false;
+        flush();
+      } catch (e) {}
+    }, 4000);
+  }
+
   function flush() {
     if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    if (flushing) return Promise.resolve({ ok: true, wrote: 0, running: true });
     if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
     var ids = Object.keys(pending);
     if (!ids.length) return Promise.resolve({ ok: true, wrote: 0 });
+    flushing = true;
+    flushStarted = Date.now();
     return ready().then(function (b) {
-      if (!b || !state.signedIn) return { ok: false, reason: 'signed-out' };
+      if (!b || !state.signedIn) { flushing = false; return { ok: false, reason: 'signed-out' }; }
       var wrote = 0;
       var wroteIds = [];
       return ids.reduce(function (chain, id) {
@@ -362,14 +383,28 @@
           wroteIds.forEach(function (id) { if (have.indexOf(id) === -1) have.push(id); });
           writeJSON(UPLOADED_KEY, { at: Date.now(), ids: have });
         }
+        flushing = false;
+        try { window.dispatchEvent(new CustomEvent('alex-cloud-saved', { detail: { wrote: wrote } })); } catch (e) {}
         if (wrote) setTimeout(function () { reconcile(); }, 0);
         return { ok: res.ok, wrote: wrote };
       }).catch(function (e) {
+        flushing = false;
         state.lastError = String(e && e.message || e);
         attempt = Math.min(attempt + 1, CFG.retries.length);
         schedule(CFG.retries[attempt - 1]);
+        try {
+          window.dispatchEvent(new CustomEvent('alex-cloud-error', { detail: { error: state.lastError, pending: Object.keys(pending).length } }));
+        } catch (e2) {}
         return { ok: false, error: state.lastError, pending: Object.keys(pending).length };
       });
+    }).catch(function (e) {
+      flushing = false;
+      state.lastError = String(e && e.message || e);
+      schedule(CFG.retries[1] || 4000);
+      try {
+        window.dispatchEvent(new CustomEvent('alex-cloud-error', { detail: { error: state.lastError, pending: Object.keys(pending).length } }));
+      } catch (e2) {}
+      return { ok: false, error: state.lastError, pending: Object.keys(pending).length };
     });
   }
 
@@ -993,6 +1028,8 @@
       if (state.signedIn && !viewerDevice()) reconcile();
     }, 12000);
   }
+
+  startWatchdog();
 
   window.Cloud = {
     enabled: function () { return !!(CFG.enabled && CFG.firebase); },
