@@ -1512,12 +1512,16 @@
     if (!s.autoH) s.autoH = {};
     if (!s.tgtOf) s.tgtOf = {};
     var all = hourlyReports(), n = daysInMonth(r.month);
-    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '', kept = 0, otherDays = {};
+    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '', kept = 0, otherDays = {}, hallUsed = '', hallMany = {};
     for (var d = 1; d <= n; d++) {
       var rowsForDay = hourlyRowsFor(r, w, s, dateOf(r.month, d), all);
       var found = mergeHourlyRows(rowsForDay);
       if (found && rowsForDay.length && rowsForDay[0].__other && rowsForDay[0].__other.length) {
         otherDays[d] = rowsForDay[0].__other.slice();
+      }
+      if (found && rowsForDay.length) {
+        var h0 = String(rowsForDay[0].__hall || '').trim();
+        if (h0) { if (!hallUsed) hallUsed = h0; hallMany[norm(h0)] = h0; }
       }
       var auto = !!s.autoH[d];
       if (!found) {
@@ -1592,7 +1596,9 @@
     }
     if (matched) s.tgtHour = hourlyTarget;
     if (matched && !String(w.name || '').trim() && firstName) w.name = firstName;
-    return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged, matched: matched, kept: kept, otherDays: otherDays, line: String((s.reportLine || '')).trim() };
+    var halls = Object.keys(hallMany).map(function (k) { return hallMany[k]; });
+    return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged, matched: matched, kept: kept,
+      otherDays: otherDays, line: halls.length === 1 ? halls[0] : '', halls: halls };
   }
 
   /* the worker's own hourly entries for this month, PG and line */
