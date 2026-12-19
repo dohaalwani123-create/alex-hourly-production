@@ -1494,7 +1494,7 @@
     if (!s.autoH) s.autoH = {};
     if (!s.tgtOf) s.tgtOf = {};
     var all = hourlyReports(), n = daysInMonth(r.month);
-    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '';
+    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '', kept = 0;
     for (var d = 1; d <= n; d++) {
       var found = mergeHourlyRows(hourlyRowsFor(r, w, s, dateOf(r.month, d), all));
       var auto = !!s.autoH[d];
@@ -1553,6 +1553,9 @@
           delete s.autoH[d];
           cleared++;
         }
+      } else if (hasAny) {
+        /* she typed this day herself and the Hourly now differs: leave hers */
+        kept++;
       }
     }
     /* the hour target follows the Hourly report until she types one in the sheet,
@@ -1567,7 +1570,7 @@
     }
     if (matched) s.tgtHour = hourlyTarget;
     if (matched && !String(w.name || '').trim() && firstName) w.name = firstName;
-    return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged };
+    return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged, matched: matched, kept: kept };
   }
 
   /* the worker's own hourly entries for this month, PG and line */
@@ -2470,8 +2473,14 @@
       if (personState) return;
       var r = rec(), w = r.workers[sheetCur.w];
       if (!w) return;
+      var who = String(w.name || '').trim() || ('Worker ' + (sheetCur.w + 1));
       if (!String(r.line || '').trim()) {
         flash('This sheet has no line. Set the sheet line first \u2014 hours are only pulled from reports on that line.');
+        return;
+      }
+      var sf = sheetOf(r, w);
+      if (!String(w.name || '').trim() && !String(sf.fingerId || '').trim()) {
+        flash('Give this worker a name or a finger ID first, then pull.');
         return;
       }
       var s = sheetOf(r, w);
@@ -2479,14 +2488,19 @@
       r.updated = Date.now();
       saveStore();
       renderSheet();
+      if (!got.matched) {
+        flash('No Hourly report for ' + who + ' on ' + r.line + ' in ' + monthLabel(r.month) + '. Nothing was pulled.');
+        return;
+      }
       var bits = [];
       if (got.days) bits.push('filled ' + got.days + ' ' + (got.days === 1 ? 'day' : 'days'));
       if (got.ops) bits.push('updated ' + got.ops + ' operation ' + (got.ops === 1 ? 'name' : 'names'));
       if (got.cleared) bits.push('cleared ' + got.cleared + ' ' + (got.cleared === 1 ? 'day' : 'days') + ' deleted in Hourly');
       if (got.target) bits.push('target from Hourly');
+      var tail = got.kept ? ' Kept the ' + got.kept + ' ' + (got.kept === 1 ? 'day' : 'days') + ' you typed here.' : '';
       flash(bits.length
-        ? 'From the Hourly report: ' + bits.join(', ')
-        : 'Nothing new from the Hourly report for ' + (String(w.name || '').trim() || 'this worker') + ' in ' + monthLabel(r.month));
+        ? 'From the Hourly report for ' + who + ' on ' + r.line + ': ' + bits.join(', ') + '.' + tail
+        : 'Already up to date with the Hourly report for ' + who + ' on ' + r.line + '.' + tail);
     });
     $('#sheetPrintBtn').addEventListener('click', doPrintSheet);
     $('#sheetPdfBtn').addEventListener('click', function () {
