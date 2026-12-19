@@ -258,6 +258,20 @@
         livePut: function (uid, data) {
           return fb.db.collection(CFG.live).doc(uid).set(data, { merge: true });
         },
+        /* the claim is a transaction: the number is read and written in one
+           step, so two devices claiming at the same moment always end up with
+           two different numbers and the later one wins */
+        liveClaim: function (uid, make) {
+          var ref = fb.db.collection(CFG.live).doc(uid);
+          return fb.db.runTransaction(function (tx) {
+            return tx.get(ref).then(function (d) {
+              var cur = d.exists ? (d.data() || {}) : null;
+              var claim = make(cur);
+              tx.set(ref, claim, { merge: true });
+              return claim;
+            });
+          });
+        },
         liveWatch: function (uid, cb) {
           return fb.db.collection(CFG.live).doc(uid).onSnapshot(function (snap) {
             cb(snap.exists ? (snap.data() || {}) : null, !!(snap.metadata && snap.metadata.fromCache));
@@ -685,17 +699,16 @@
     readMine();
     return ready().then(function (b) {
       if (!b || !b.liveGet || !b.livePut) return { ok: false, reason: 'no-backend' };
-      return b.liveGet(uid).then(function (cur) {
-        var seq = (Number(cur && cur.seq) || 0) + 1;
-        var claim = { sid: mine.sid, seq: seq, at: Date.now(), by: state.name || '', dev: deviceName() };
-        return b.livePut(uid, claim).then(function () {
-          mine.seq = seq;
-          mine.at = claim.at;
-          writeMine();
-          lostFired = false;
-          watchLive();
-          return { ok: true, seq: seq };
-        });
+      if (!b.liveClaim) return { ok: false, reason: 'no-backend' };
+      return b.liveClaim(uid, function (cur) {
+        return { sid: mine.sid, seq: (Number(cur && cur.seq) || 0) + 1, at: Date.now(), by: state.name || '', dev: deviceName() };
+      }).then(function (claim) {
+        mine.seq = Number(claim.seq) || 0;
+        mine.at = Number(claim.at) || 0;
+        writeMine();
+        lostFired = false;
+        watchLive();
+        return { ok: true, seq: mine.seq };
       });
     }).catch(function () { return { ok: false, reason: 'failed' }; });
   }
