@@ -285,7 +285,7 @@ window.XLSXBuilder = (function () {
       if (i === snap.breakIndex) head.push({ v: snap.breakLabel, s: S.head });
       head.push({ v: snap.labels[h], s: S.head });
     });
-    head.push({ v: 'Total', s: S.head }, { v: 'Target total', s: S.head }, { v: 'Attain %', s: S.head });
+    head.push({ v: 'Total', s: S.head }, { v: 'Target total', s: S.head }, { v: 'Efficiency %', s: S.head });
     rows.push(rowXml(8, head, 30));
 
     /* rows */
@@ -331,7 +331,7 @@ window.XLSXBuilder = (function () {
     rr++;
     rows.push(rowXml(rr, [
       { v: 'Operation', s: S.head }, { v: 'Stage', s: S.head }, { v: 'Operator', s: S.head },
-      { v: 'Total', s: S.head }, { v: 'Target', s: S.head }, { v: 'Attain %', s: S.head }
+      { v: 'Total', s: S.head }, { v: 'Target', s: S.head }, { v: 'Efficiency %', s: S.head }
     ], 24));
     rr++;
     snap.rows.forEach(function (rd) {
@@ -416,7 +416,7 @@ window.XLSXBuilder = (function () {
     rows.push(rowXml(r, [{ v: 'By hour', s: S.h2 }], 22));
     r++;
     rows.push(rowXml(r, [
-      { v: 'Hour', s: S.head }, { v: 'Actual', s: S.head }, { v: 'Target', s: S.head }, { v: 'Attain %', s: S.head }
+      { v: 'Hour', s: S.head }, { v: 'Actual', s: S.head }, { v: 'Target', s: S.head }, { v: 'Efficiency %', s: S.head }
     ], 24));
     r++;
     snap.hours.forEach(function (h) {
