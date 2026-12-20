@@ -311,15 +311,19 @@
   function queueAll() {
     try { var o = JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
   }
-  function queuePut(id, item) {
+  /* keyed by kind + key, never by document id: while the phone is signed out
+     there is no account id to name the document with, and the id has to be
+     worked out again at sign-in time */
+  function queuePut(kind, key, item) {
     var q = queueAll();
-    var old = q[id];
-    if (!old || (Number(item.updated) || 0) >= (Number(old.updated) || 0)) q[id] = item;
+    var qk = kind + '|' + key;
+    var old = q[qk];
+    if (!old || (Number(item.updated) || 0) >= (Number(old.updated) || 0)) q[qk] = item;
     try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
   }
-  function queueDrop(id) {
+  function queueDrop(qk) {
     var q = queueAll();
-    if (q[id]) { delete q[id]; try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {} }
+    if (q[qk]) { delete q[qk]; try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {} }
   }
   function queueCount() { return Object.keys(queueAll()).length; }
   var flushTimer = null;
@@ -340,7 +344,7 @@
         var id0 = docId(kind, key);
         var left0 = (m0.ids || []).filter(function (x) { return x !== id0; });
         if (left0.length !== (m0.ids || []).length) writeJSON(UPLOADED_KEY, { at: Date.now(), ids: left0 });
-        queuePut(id0, { kind: kind, key: String(key), data: value, updated: Number(value.updated) || Date.now() });
+        queuePut(kind, String(key), { kind: kind, key: String(key), data: value, updated: Number(value.updated) || Date.now() });
       }
       return;
     }
@@ -415,11 +419,12 @@
        pull from the account can touch it */
     if (state.signedIn) {
       var q = queueAll();
-      Object.keys(q).forEach(function (id) {
-        var it = q[id];
+      Object.keys(q).forEach(function (qk) {
+        var it = q[qk];
         if (!it || !it.data) return;
-        if (!pending[id] || (Number(it.updated) || 0) >= (Number(pending[id].data && pending[id].data.updated) || 0)) {
-          pending[id] = { kind: it.kind, key: it.key, data: it.data, queued: true };
+        var qid = docId(it.kind, it.key);   /* the account's id, worked out now */
+        if (!pending[qid] || (Number(it.updated) || 0) >= (Number(pending[qid].data && pending[qid].data.updated) || 0)) {
+          pending[qid] = { kind: it.kind, key: it.key, data: it.data, queued: true, qkey: qk };
         }
       });
     }
@@ -444,13 +449,13 @@
               delete pending[id];
               /* the account refused this copy: keep it queued so it is never
                  reported as synced while it is still only on the phone */
-              if (w.stale) queuePut(id, { kind: p.kind, key: p.key, data: p.data, updated: Number(p.data && p.data.updated) || Date.now() });
-              else queueDrop(id);
+              if (w.stale) queuePut(p.kind, p.key, { kind: p.kind, key: p.key, data: p.data, updated: Number(p.data && p.data.updated) || Date.now() });
+              else queueDrop(p.qkey || (p.kind + '|' + p.key));
               if (w.deleted) state.lastError = 'This report was deleted on another device.';
               return { ok: true, skipped: true };
             }
             delete pending[id];
-            queueDrop(id);
+            queueDrop(p.qkey || (p.kind + '|' + p.key));
             wrote++;
             wroteIds.push(id);
             return { ok: true };
