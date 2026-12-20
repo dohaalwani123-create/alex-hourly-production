@@ -1051,6 +1051,7 @@ table.grid thead th.c-extra{background:#eef2f6;color:var(--warn)}
 .lc-remark span,.line-remark span{font-size:9px;letter-spacing:.07em;color:var(--ink-3);flex:0 0 auto}
 .lc-remark input,.line-remark input{flex:1 1 auto;min-width:0;height:34px;border:1px solid var(--line-2);border-radius:8px;padding:0 9px;background:var(--canvas-2);font-size:13px;font-weight:600}
 .op-remark{display:block;width:100%;height:22px;margin-top:2px;border:0;border-bottom:1px dashed var(--line-2);background:transparent;font-size:10.5px;font-style:italic;color:var(--ink-2);padding:0 2px}
+.op-remark-2{color:var(--ink-3);border-bottom-style:dotted}
 @media print{.op-remark{height:auto;border:0;font-size:7pt;color:#333}}
 table.grid td.op-grid input{height:26px}
 .stage-strip{position:relative}
