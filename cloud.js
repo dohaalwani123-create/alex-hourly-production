@@ -326,6 +326,41 @@
     if (q[qk]) { delete q[qk]; try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {} }
   }
   function queueCount() { return Object.keys(queueAll()).length; }
+
+  /* a delete made while the phone is signed out has to reach the account when
+     it signs in again: the phone copy is gone at once, and the marker that tells
+     every other device about it waits here */
+  var DELQ_KEY = 'alexCloudDeleteQueue_v1';
+  function delQueueAll() {
+    try { var o = JSON.parse(localStorage.getItem(DELQ_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+  }
+  function delQueuePut(kind, key, when) {
+    var q = delQueueAll(), qk = kind + '|' + key;
+    if (!q[qk] || (Number(when) || 0) > (Number(q[qk].when) || 0)) q[qk] = { kind: kind, key: String(key), when: Number(when) || Date.now() };
+    try { localStorage.setItem(DELQ_KEY, JSON.stringify(q)); } catch (e) {}
+  }
+  function delQueueDrop(qk) {
+    var q = delQueueAll();
+    if (q[qk]) { delete q[qk]; try { localStorage.setItem(DELQ_KEY, JSON.stringify(q)); } catch (e) {} }
+  }
+  function delQueueCount() { return Object.keys(delQueueAll()).length; }
+
+  function flushDeletes(b) {
+    if (!b || !b.remove || !state.signedIn) return;
+    var q = delQueueAll();
+    Object.keys(q).forEach(function (qk) {
+      var it = q[qk];
+      if (!it || it.key == null) { delQueueDrop(qk); return; }
+      var when = Number(it.when) || Date.now();
+      setTombstone(it.key, when);
+      var mark = b.put ? b.put(tombDocId(it.key), {
+        kind: 'tombstone', key: String(it.key), updated: when, by: state.name || '', owner: state.uid || ''
+      }) : Promise.resolve();
+      mark.catch(function () {}).then(function () {
+        return b.remove(docId(it.kind, it.key)).catch(function () {}).then(function () { delQueueDrop(qk); });
+      });
+    });
+  }
   var flushTimer = null;
   var attempt = 0;
   var state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 };
@@ -434,6 +469,7 @@
     flushStarted = Date.now();
     return ready().then(function (b) {
       if (!b || !state.signedIn) { flushing = false; return { ok: false, reason: 'signed-out' }; }
+      flushDeletes(b);
       var wrote = 0;
       var wroteIds = [];
       return ids.reduce(function (chain, id) {
@@ -1112,8 +1148,10 @@
     var mineAt = Number((here && here.updated) || (known && known.updated) || 0);
     if (!CFG.enabled || !CFG.firebase || !state.signedIn) {
       /* nothing to delete where we cannot reach it; the delete still holds on
-         this phone, and the marker stays here until the record is gone here */
+         this phone, and it is written down so it reaches the account the moment
+         this phone signs in again */
       if (here) setTombstone(key, when);
+      delQueuePut(kind, key, when);
       return Promise.resolve({ ok: true, local: true });
     }
     return ready().then(function (b) {
@@ -1354,7 +1392,7 @@
     session: function () { return { sid: mine.sid, seq: mine.seq, at: mine.at }; },
     uploadLocal: uploadLocal,
     unsynced: unsynced,
-    waiting: function () { try { return unsynced().length + queueCount(); } catch (e) { return 0; } },
+    waiting: function () { try { return unsynced().length + queueCount() + delQueueCount(); } catch (e) { return 0; } },
     restore: restore,
     forget: forget,
     sharedManpower: sharedManpower,
