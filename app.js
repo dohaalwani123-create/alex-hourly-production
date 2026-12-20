@@ -224,6 +224,7 @@
       wid: '',
       wline: '',
       target: '',
+      remark6s: '',
       remark: '',
       v: {}
     };
@@ -269,7 +270,7 @@
         }
         if (out.length) row.v[h] = out; else delete row.v[h];
       });
-      ['line', 'stage', 'worker', 'wid', 'wline', 'target', 'pg', 'remark'].forEach(function (f) {
+      ['line', 'stage', 'worker', 'wid', 'wline', 'target', 'pg', 'remark6s', 'remark'].forEach(function (f) {
         row[f] = row[f] == null ? '' : String(row[f]);
       });
       row.stage = stageText(row.stage);
@@ -308,7 +309,7 @@
     if (r.name || r.pg || (r.break && r.break !== DEFAULT_BREAK)) return true;
     if (r.dept && r.dept !== DEFAULT_DEPT) return true;
     return r.rows.some(function (row) {
-      return !!(row.line || row.stage || row.worker || row.wid || row.target || row.pg || row.remark) || Object.keys(row.v || {}).some(function (h) { return hasEntry(row.v[h]); });
+      return !!(row.line || row.stage || row.worker || row.wid || row.target || row.pg || row.remark6s || row.remark) || Object.keys(row.v || {}).some(function (h) { return hasEntry(row.v[h]); });
     });
   }
 
@@ -824,8 +825,11 @@
             '<label class="fld fld-ref"><span>Grade</span><input data-i="' + i + '" data-f="grade" dir="auto" readonly placeholder="—" aria-label="Grade" value="' + esc(r.grade || '') + '"></label>' +
           '</div>' +
           '<div class="hours">' + hours + '</div>' +
+          '<label class="lc-remark"><span>6S remarks</span>' +
+            '<input data-i="' + i + '" data-f="remark6s" dir="auto" placeholder="6S remarks" aria-label="6S remarks for operation ' + (i + 1) + '" value="' + esc(r.remark6s || '') + '">' +
+          '</label>' +
           '<label class="lc-remark"><span>Remark</span>' +
-            '<input data-i="' + i + '" data-f="remark" dir="auto" placeholder="Anything worth writing down" aria-label="Remark for operation ' + (i + 1) + '" value="' + esc(r.remark || '') + '">' +
+            '<input data-i="' + i + '" data-f="remark" dir="auto" placeholder="Absence, shortage, anything worth writing down" aria-label="Remark for operation ' + (i + 1) + '" value="' + esc(r.remark || '') + '">' +
           '</label>' +
         '</div>' +
       '</article>';
@@ -921,8 +925,11 @@
           '<label class="fld"><span>Target / h</span><input data-i="' + i + '" data-f="target" inputmode="numeric" placeholder="0" value="' + esc(r.target) + '"></label>' +
         '</div>' +
         '<div class="hours">' + hours + '</div>' +
+        '<label class="line-remark"><span>6S remarks</span>' +
+          '<input data-i="' + i + '" data-f="remark6s" dir="auto" placeholder="6S remarks" aria-label="6S remarks for operation ' + (i + 1) + '" value="' + esc(r.remark6s || '') + '">' +
+        '</label>' +
         '<label class="line-remark"><span>Remark</span>' +
-          '<input data-i="' + i + '" data-f="remark" dir="auto" placeholder="Anything worth writing down" aria-label="Remark for operation ' + (i + 1) + '" value="' + esc(r.remark || '') + '">' +
+          '<input data-i="' + i + '" data-f="remark" dir="auto" placeholder="Absence, shortage, anything worth writing down" aria-label="Remark for operation ' + (i + 1) + '" value="' + esc(r.remark || '') + '">' +
         '</label>' +
       '</article>';
     }).join('');
@@ -967,7 +974,8 @@
       });
       return '<tr data-i="' + i + '">' +
         '<td class="c-line op-grid"><span class="op-no">' + (i + 1) + '</span><input data-i="' + i + '" data-f="line" dir="auto" placeholder="—" aria-label="Operation name" value="' + esc(r.line) + '">' +
-          '<input class="op-remark" data-i="' + i + '" data-f="remark" dir="auto" placeholder="Remark" aria-label="Remark for operation ' + (i + 1) + '" value="' + esc(r.remark || '') + '"></td>' +
+          '<input class="op-remark" data-i="' + i + '" data-f="remark6s" dir="auto" placeholder="6S remarks" aria-label="6S remarks for operation ' + (i + 1) + '" value="' + esc(r.remark6s || '') + '">' +
+          '<input class="op-remark op-remark-2" data-i="' + i + '" data-f="remark" dir="auto" placeholder="Remark" aria-label="Remark for operation ' + (i + 1) + '" value="' + esc(r.remark || '') + '"></td>' +
         '<td class="c-stage-td">' + stageBtn(r, i, true) + '</td>' +
         '<td><input data-i="' + i + '" data-f="worker" dir="auto" placeholder="—" aria-label="Operator" value="' + esc(r.worker) + '"><i class="op-sub" data-sub="' + i + '">' + esc(subOf(r)) + '</i></td>' +
         '<td class="c-wid-td"><input data-i="' + i + '" data-f="wid" inputmode="numeric" autocomplete="off" placeholder="—" aria-label="Worker ID" value="' + esc(r.wid) + '"></td>' +
