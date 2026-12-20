@@ -378,6 +378,29 @@
     window.addEventListener('alex-cloud-saved', function () {
       try { if (!(window.Cloud && window.Cloud.status && window.Cloud.status().pending > 0)) setSaveState('saved'); } catch (e) {}
     });
+    /* work that is only on this phone has to say so: a phone signed out, or one
+       that has not reached the account yet, shows how many records are waiting */
+    setInterval(function () {
+      try {
+        if (!window.Cloud || !window.Cloud.waiting) return;
+        var n = window.Cloud.waiting();
+        var st = window.Cloud.status ? window.Cloud.status() : {};
+        if (n > 0 && !st.signedIn) markLocalOnly(n);
+        else if (n === 0) clearLocalOnly();
+      } catch (e) {}
+    }, 4000);
+  }
+
+  function markLocalOnly(n) {
+    var note = $('#footNote');
+    if (note) note.textContent = 'Saved on this phone only \u00b7 ' + n + (n === 1 ? ' record is' : ' records are') + ' not synced \u00b7 sign in to send ' + (n === 1 ? 'it' : 'them');
+    var dot = $('#saveDot');
+    if (dot) { dot.dataset.state = 'local'; dot.title = 'On this phone only, not synced'; }
+  }
+
+  function clearLocalOnly() {
+    var dot = $('#saveDot');
+    if (dot && dot.dataset.state === 'local') { dot.dataset.state = 'saved'; dot.title = 'Saved'; }
   }
   watchSaveState();
 
