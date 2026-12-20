@@ -545,7 +545,9 @@
     sheet.id = 'sheetView';
     sheet.innerHTML = [
       '<section class="card spick">',
-      '  <div class="mrow one"><label class="fld"><span>Worker</span><select id="sheetWho"></select></label>',
+      '  <div class="mrow one"><label class="fld"><span>Worker</span><input id="sheetWhoSearch" type="search" dir="auto" autocomplete="off" placeholder="Search a worker by name or ID"></label>',
+      '  </div>',
+      '  <div class="mrow one"><label class="fld"><span>Pick a worker</span><select id="sheetWho"></select></label>',
       '    <div class="swk-btns"><button type="button" class="btn" id="sheetAddWorker">+ Worker</button><button type="button" class="btn" id="sheetDelWorker">Remove</button></div>',
       '  </div>',
       '  <div class="mrow" id="sheetFields"></div>',
@@ -1698,6 +1700,101 @@
     return { keys: keys, vals: vals };
   }
 
+  /* every worker who has data: the slots of this sheet, the workers who have
+     hours in this month's Hourly reports for this line and style, and the
+     workers saved in this month's other sheets. Picking one opens their sheet
+     ready instead of asking her to type an ID. */
+  function dataWorkers(r, s) {
+    var out = [], seen = {};
+    function add(name, fid, from) {
+      var nm = String(name || '').trim(), id = String(fid || '').trim();
+      if (!nm && !id) return;
+      var key = nm ? 'n:' + norm(nm) : 'i:' + id;
+      if (seen[key]) { if (from && out[seen[key] - 1].from.indexOf(from) < 0) out[seen[key] - 1].from.push(from); return; }
+      seen[key] = out.length + 1;
+      out.push({ name: nm, fid: id, from: [from || ''] });
+    }
+    (r.workers || []).forEach(function (w) {
+      var sw = sheetOf(r, w);
+      var hasHours = sw && sw.hours && Object.keys(sw.hours).some(function (d) { return (sw.hours[d] || []).some(function (x) { return x !== '' && x != null; }); });
+      if (String(w.name || '').trim() || String(sw.fingerId || '').trim() || hasHours) add(w.name, sw.fingerId, 'this sheet');
+    });
+    var all = hourlyReports();
+    Object.keys(all).forEach(function (k) {
+      var rep = all[k];
+      if (!rep || String(rep.date || '').slice(0, 7) !== String(r.month || '')) return;
+      if (norm(rep.pg) !== norm(r.pg)) return;
+      if (norm(rep.hall) !== norm(r.line)) return;
+      (rep.rows || []).forEach(function (row) {
+        var any = Object.keys(row.v || {}).some(function (h) { var a = row.v[h]; return a != null && a !== ''; });
+        if (!any) return;
+        add(row.worker, row.wid, 'Hourly');
+      });
+    });
+    Object.keys(store).forEach(function (k) {
+      var other = store[k];
+      if (!other || other === r || String(other.month || '') !== String(r.month || '')) return;
+      (other.workers || []).forEach(function (w) {
+        var sw = (other.sheets || {})[w.id] || {};
+        add(w.name, sw.fingerId, 'another sheet');
+      });
+    });
+    return out;
+  }
+
+  /* the workers in the picker who are not one of this sheet's slots yet */
+  function pickerOptions(r, s) {
+    var list = dataWorkers(r, s), have = {};
+    (r.workers || []).forEach(function (w, i) {
+      var sw = sheetOf(r, w);
+      if (String(w.name || '').trim()) have['n:' + norm(w.name)] = 1;
+      if (String(sw.fingerId || '').trim()) have['i:' + String(sw.fingerId).trim()] = 1;
+    });
+    return list.filter(function (p) {
+      return !have['n:' + norm(p.name)] && !have['i:' + p.fid];
+    });
+  }
+
+  /* a worker picked from the list who is not in this sheet yet: take a free slot
+     (or add one), put their name and ID in it, and pull their hours */
+  /* typing in the search box hides the names that do not match, so a long list
+     stays usable */
+  function filterWho(q) {
+    var sel = $('#sheetWho');
+    if (!sel) return;
+    var needle = norm(q || '');
+    [].slice.call(sel.querySelectorAll('option')).forEach(function (o) {
+      var hit = !needle || norm(o.textContent).indexOf(needle) > -1;
+      o.hidden = !hit;
+      o.disabled = !hit;
+    });
+    var groups = [].slice.call(sel.querySelectorAll('optgroup'));
+    groups.forEach(function (g) {
+      var any = [].slice.call(g.querySelectorAll('option')).some(function (o) { return !o.hidden; });
+      g.hidden = !any;
+    });
+  }
+
+  function addPickedWorker(payload) {
+    var r = rec(), parts = String(payload || '').split('|');
+    var name = String(parts[0] || '').trim(), fid = String(parts[1] || '').trim();
+    if (!name && !fid) return;
+    var idx = -1;
+    for (var i = 0; i < r.workers.length; i++) {
+      var w0 = r.workers[i], s0 = sheetOf(r, w0);
+      var hasHours = s0.hours && Object.keys(s0.hours).some(function (d) { return (s0.hours[d] || []).some(function (x) { return x !== '' && x != null; }); });
+      if (!String(w0.name || '').trim() && !String(s0.fingerId || '').trim() && !hasHours) { idx = i; break; }
+    }
+    if (idx < 0) { r.workers.push({ id: 'w' + (++r.seq), name: '', stage: '', target: 0 }); idx = r.workers.length - 1; }
+    var w = r.workers[idx], sw = sheetOf(r, w);
+    if (name) w.name = name;
+    if (fid) sw.fingerId = fid;
+    r.updated = Date.now();
+    saveStore();
+    sheetCur.w = idx;
+    renderSheet();
+  }
+
   function sheetDay(w, s, d, r, wi) {
     var packed = sheetSlots(s.hours[d]);
     var vals = packed.vals.map(function (v) { return num(v); });
@@ -1980,9 +2077,22 @@
       if (pulled.days || pulled.ops || pulled.cleared || pulled.remarks || pulled.target) { r.updated = Date.now(); saveStore(); }
     }
 
-    $('#sheetWho').innerHTML = r.workers.map(function (x, i) {
-      return '<option value="' + i + '"' + (i === sheetCur.w ? ' selected' : '') + '>' + esc(String(x.name || '').trim() || 'Worker ' + (i + 1)) + '</option>';
-    }).join('');
+    var whoHtml = '<optgroup label="In this sheet">' + r.workers.map(function (x, i) {
+      var sw0 = sheetOf(r, x);
+      var idBit = String(sw0.fingerId || '').trim();
+      return '<option value="' + i + '"' + (i === sheetCur.w ? ' selected' : '') + '>' +
+        esc(String(x.name || '').trim() || 'Worker ' + (i + 1)) + (idBit ? ' \u00b7 ' + esc(idBit) : '') + '</option>';
+    }).join('') + '</optgroup>';
+    var picks = pickerOptions(r, s);
+    if (picks.length) {
+      whoHtml += '<optgroup label="Workers with data">' + picks.map(function (p) {
+        var label = (p.name || 'No name') + (p.fid ? ' \u00b7 ' + p.fid : '') + (p.from.length ? ' \u00b7 ' + p.from.join(', ') : '');
+        return '<option value="n:' + esc(p.name) + '|' + esc(p.fid) + '">' + esc(label) + '</option>';
+      }).join('') + '</optgroup>';
+    }
+    $('#sheetWho').innerHTML = whoHtml;
+    var searchEl = $('#sheetWhoSearch');
+    if (searchEl && searchEl.value) filterWho(searchEl.value);
 
     /* a worker with an ID but no name yet takes the name from the manpower list */
     /* an earlier version filled the stage from the manpower list; undo only that,
@@ -2186,7 +2296,7 @@
 
       /* meta block: 4 boxes x 2 rows */
       var items = [
-        ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', cur.line || ''],
+        ['WORKER NAME', String(w.name || '').trim()], ['FINGER ID', s.fingerId || ''], ['LINE', s.reportLine || cur.line || ''],
         ['HOUR TARGET', hourTargetLabel(w, s, n)],
         ['POSITION', s.position || ''], ['GRADE', s.grade || ''], ['STYLES', stylesOf(s, n).join(', ')]
       ];
@@ -2536,7 +2646,13 @@
     window.addEventListener('beforeprint', function () { if (isSheet) prepareSheetPrint(); });
 
     /* worker sheet */
-    $('#sheetWho').addEventListener('change', function () { sheetCur.w = +this.value || 0; renderSheet(); });
+    $('#sheetWho').addEventListener('change', function () {
+      var v = String(this.value || '');
+      if (v.indexOf('n:') === 0) { addPickedWorker(v.slice(2)); return; }
+      sheetCur.w = +v || 0; renderSheet();
+    });
+    var whoSearch = $('#sheetWhoSearch');
+    if (whoSearch) whoSearch.addEventListener('input', function () { filterWho(this.value); });
     var sheetPgIn = $('#sheetPg');
     if (sheetPgIn) sheetPgIn.addEventListener('change', function () {
       if (personState) return;
