@@ -973,7 +973,7 @@
     hs.forEach(function (h, i) {
       head += '<th class="c-h' + (isExtraHour(h) ? ' c-extra' : '') + '">' + hourLabel(h) + (isExtraHour(h) ? '*' : '') + '</th>';
     });
-    head += '<th>Total</th><th>Attain</th><th class="c-x"></th></tr>';
+    head += '<th>Total</th><th>Efficiency</th><th class="c-x"></th></tr>';
     $('#gridHead').innerHTML = head;
 
     var body = rep.rows.map(function (r, i) {
@@ -1977,7 +1977,7 @@
     push([]);
     push(['Operation no', 'Operation', 'Operator', 'Target / hour'].concat(
       snap.hours.map(function (h) { return snap.labels[h]; }),
-      ['Total', 'Target total', 'Attainment %']));
+      ['Total', 'Target total', 'Efficiency %']));
     snap.rows.forEach(function (r) {
       push(['#' + r.no, r.op, r.worker, r.target || ''].concat(
         snap.hours.map(function (h) { return r.cells[h] ? r.cells[h].total : ''; }),
@@ -1990,7 +1990,7 @@
     ));
     push([]);
     push(['Operation summary']);
-    push(['Operation', 'Total', 'Target', 'Attainment %']);
+    push(['Operation', 'Total', 'Target', 'Efficiency %']);
     snap.rows.forEach(function (r) {
       push([operationName(r), r.total, r.targetTotal || '', r.attain == null ? '' : Math.round(r.attain * 100)]);
     });
