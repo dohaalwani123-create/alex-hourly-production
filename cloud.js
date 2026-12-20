@@ -39,6 +39,7 @@
     members: 'members',
     data: 'data',
     live: 'live',           /* one small document per account: which device is open */
+    shared: 'shared',       /* one copy of a thing the whole factory needs */
     debounceMs: 2500,
     retries: [5000, 15000, 60000, 300000]
   };
@@ -211,6 +212,14 @@
             });
             return out;
           });
+        },
+        getShared: function (id) {
+          return fb.db.collection(CFG.shared).doc(id).get().then(function (d) {
+            return d && d.exists ? d.data() : null;
+          }).catch(function () { return null; });
+        },
+        putShared: function (id, data) {
+          return fb.db.collection(CFG.shared).doc(id).set(data);
         },
         listMembers: function () {
           return fb.db.collection(CFG.members).get({ source: 'server' }).then(function (snap) {
@@ -797,6 +806,38 @@
 
   function onSessionLost(fn) { lostFn = typeof fn === 'function' ? fn : null; }
 
+  /* ---------------- the worker list, for every account ---------------- */
+  /* One copy for the whole factory. Any member can read it, so a phone signed in
+     as anyone has names, positions and grades without importing anything, and her
+     account is the one that keeps it up to date. */
+  var MANPOWER_OWNER = 'Wj1XWxyMUJXQavaWDqECbxFm0UX2';
+  var sharedTried = false;
+
+  function sharedManpower() {
+    if (!CFG.enabled || !CFG.firebase || !state.signedIn || viewerDevice()) return Promise.resolve({ ok: false });
+    return ready().then(function (b) {
+      if (!b || !b.getShared) return { ok: false, reason: 'no-backend' };
+      return b.getShared('manpower').then(function (doc) {
+        var local = readJSON(MANPOWER_KEY, null) || {};
+        var localN = Object.keys(local.ids || {}).length;
+        var remoteIds = (doc && doc.payload && doc.payload.ids) || null;
+        var remoteN = remoteIds ? Object.keys(remoteIds).length : 0;
+        if (remoteN > localN) {
+          writeJSON(MANPOWER_KEY, doc.payload);
+          try { if (window.Manpower && window.Manpower.paint) window.Manpower.paint(); } catch (e) {}
+          notifyChange();
+          return { ok: true, loaded: remoteN };
+        }
+        if (state.uid === MANPOWER_OWNER && localN > remoteN && b.putShared) {
+          return b.putShared('manpower', { kind: 'manpower', updated: Date.now(), by: state.name || '', owner: MANPOWER_OWNER, payload: local })
+            .then(function () { return { ok: true, wrote: localN }; })
+            .catch(function () { return { ok: true, kept: localN }; });
+        }
+        return { ok: true, kept: localN };
+      }).catch(function (e) { return { ok: false, error: String(e && e.message || e) }; });
+    }).catch(function (e) { return { ok: false, error: String(e && e.message || e) }; });
+  }
+
   /* ---------------- reconcile ---------------- */
   /* Listeners are the fast path; this is the guarantee. Every few seconds the
      phone asks the account what it holds and makes the phone match it: add what
@@ -1233,6 +1274,13 @@
       if (document.hidden) return;
       if (state.signedIn && !viewerDevice()) reconcile();
     }, 12000);
+    /* the worker list arrives by itself, without anyone importing it */
+    setInterval(function () {
+      if (!state.signedIn) { sharedTried = false; return; }
+      if (sharedTried || document.hidden) return;
+      sharedTried = true;
+      sharedManpower();
+    }, 3000);
   }
 
   startWatchdog();
@@ -1250,6 +1298,7 @@
     unsynced: unsynced,
     restore: restore,
     forget: forget,
+    sharedManpower: sharedManpower,
     isAdmin: isAdmin,
     signOut: signOut,
     all: allDocs,
