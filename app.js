@@ -2058,7 +2058,9 @@
   /* ---------------- wiring ---------------- */
   function wire() {
     document.addEventListener('click', function (e) {
-      if (!personView || !e.target.closest || !e.target.closest('#btnAdd,#btnExport,#btnPrint,#pgSwitch button,[data-stage],[data-brk],.hr[data-h],[data-del],[data-mv],#sheetAddWorker,#sheetDelWorker,#sheetPullBtn,#sheetPdfBtn,#sheetXlsBtn,#sheetPrintBtn,#repNew,#repDup,#dupGo,[data-rdel],#ieViewBtn')) return;
+      /* an admin reading someone's record cannot change it. Taking a PDF or an
+         Excel of the worker sheet only reads it, so those two are let through. */
+      if (!personView || !e.target.closest || !e.target.closest('#btnAdd,#btnExport,#btnPrint,#pgSwitch button,[data-stage],[data-brk],.hr[data-h],[data-del],[data-mv],#sheetAddWorker,#sheetDelWorker,#sheetPullBtn,#sheetPrintBtn,#repNew,#repDup,#dupGo,[data-rdel],#ieViewBtn')) return;
       e.preventDefault(); e.stopImmediatePropagation();
     }, true);
     $('#stripToggle').addEventListener('click', function () {
