@@ -339,7 +339,7 @@
   function build() {
     /* the row sits under the sheet's hint line */
     var anchor = $('#sheetHint');
-    if (!anchor || $('#mpImport')) return;
+    if (!anchor || $('#mpRow')) return;
     var row = anchor.closest('.mhint') || anchor.parentNode;
     var box = document.createElement('div');
     box.className = 'mrow one';
@@ -348,8 +348,11 @@
       '<div class="mp-box">' +
       '  <span id="mpStatus" class="sub">Manpower list: not loaded yet</span>' +
       '  <div class="mp-btns">' +
-      '    <button type="button" class="btn" id="mpImport">Import manpower file</button>' +
-      '    <button type="button" class="btn" id="mpPaste">Paste list</button>' +
+      /* the list loads by itself from the account now, so the import and paste
+         buttons are gone from the screen; their handlers stay below for an
+         older cached page that still shows them */
+      '    <button type="button" class="btn" id="mpImport" hidden>Import manpower file</button>' +
+      '    <button type="button" class="btn" id="mpPaste" hidden>Paste list</button>' +
       '    <button type="button" class="btn btn-ghost" id="mpClear">Clear list</button>' +
       '  </div>' +
       '  <input type="file" id="mpFile" accept=".xlsx,.csv,.tsv,.txt" hidden>' +
@@ -415,8 +418,8 @@
   function boot() {
     injectStyle();
     build();
-    if (!document.getElementById('mpImport')) setTimeout(build, 400);
-    if (!document.getElementById('mpImport')) setTimeout(build, 1500);
+    if (!document.getElementById('mpRow')) setTimeout(build, 400);
+    if (!document.getElementById('mpRow')) setTimeout(build, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
