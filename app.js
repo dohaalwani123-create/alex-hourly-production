@@ -1800,13 +1800,24 @@
     if (personView) return;
     var r = all[k];
     if (!r) return;
-    /* what this phone knew about the record, kept before the local copy goes:
-       the account copy must be deleted too, or the next sync brings it back */
-    var known = { had: true, updated: Number(r.updated) || 0 };
-    delete all[k];
+    /* one report can be kept under more than one key: the plain one and copies
+       numbered #2, #3 when two different reports met. They all show the same
+       day, line and style in the list, so a delete that takes only the one she
+       tapped leaves the others looking exactly like the report coming back.
+       Every copy goes, and each one's account record with it. */
+    var base = String(k).split('#')[0];
+    var keys = Object.keys(all).filter(function (x) { return x === base || x.indexOf(base + '#') === 0; });
+    if (keys.indexOf(k) < 0) keys.push(k);
+    keys.forEach(function (x) {
+      var rec = all[x];
+      if (!rec) return;
+      /* what this phone knew about the record, kept before the local copy goes:
+         the account copy must be deleted too, or the next sync brings it back */
+      var known = { had: true, updated: Number(rec.updated) || 0 };
+      delete all[x];
+      try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', x, known); } catch (e) {}
+    });
     persist(true);
-    /* the account copy goes with it, otherwise a fresh phone pulls it back */
-    try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', k, known); } catch (e) {}
     if (k === curKey) {
       var rest = Object.keys(all).filter(function (x) { return hasContent(all[x]); });
       if (rest.length) openReport(rest[0]);
