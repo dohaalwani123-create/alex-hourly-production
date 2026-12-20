@@ -182,6 +182,19 @@
     return { rows: rows, sheets: sheets };
   }
 
+  /* a report with nothing in it is not a report: it must never be counted or
+     listed as one. It is kept, never deleted - only the count ignores it. */
+  function reportHasData(p) {
+    if (!p) return false;
+    var rows = p.rows || [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      if (r.v && Object.keys(r.v).length) return true;
+      if (String(r.stage || '').trim() || String(r.worker || '').trim() || String(r.wid || '').trim() || String(r.line || '').trim()) return true;
+    }
+    return false;
+  }
+
   function peopleMap(members, docs) {
     var map = Object.create(null);
     members.forEach(function (m) {
@@ -191,6 +204,7 @@
       if (!d || !d.payload || !map[d.owner]) return;
       var p = map[d.owner];
       if (d.kind === 'report') {
+        if (!reportHasData(d.payload)) return;
         p.reports.push(d);
         if (d.payload.date && d.payload.date > p.last) p.last = d.payload.date;
         if (d.payload.hall) p.halls[d.payload.hall] = 1;
