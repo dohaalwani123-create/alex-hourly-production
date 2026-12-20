@@ -437,7 +437,7 @@
       try {
         if (!CFG.enabled || !CFG.firebase || !state.signedIn) return;
         if (flushing) return;
-        if (!Object.keys(pending).length) return;
+        if (!Object.keys(pending).length && !queueCount() && !delQueueCount()) return;
         if (flushing && flushStarted && Date.now() - flushStarted < 15000) return;
         flushing = false;
         flush();
@@ -1349,6 +1349,8 @@
       if (b.onUser) b.onUser(adopt);
       else adopt(b.currentUser && b.currentUser());
       sessionAttached = true;
+      /* work saved before this sign-in goes up straight away, not on the next timer */
+      setTimeout(function () { if (state.signedIn) flush(); }, 700);
     }).catch(function () {}).then(function () { attachingSession = false; });
   }
 
@@ -1363,7 +1365,7 @@
     });
     /* back online, or simply still open with something unsent: go again */
     window.addEventListener('online', function () { attachSession(); retryStep = 0; autoSync(); reconcile(); });
-    setInterval(function () { if (!viewerDevice() && state.signedIn && unsynced().length) autoSync(); }, 45000);
+    setInterval(function () { if (!viewerDevice() && state.signedIn && (unsynced().length || queueCount() || delQueueCount())) flush(); }, 45000);
     /* the reconcile loop: what makes a phone converge even when it missed an
        event, and catches up a phone that was offline */
     setInterval(function () {
