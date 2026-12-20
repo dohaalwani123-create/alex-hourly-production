@@ -304,6 +304,24 @@
 
   /* ---------------- pending writes ---------------- */
   var pending = {};      /* id -> {kind, key, data} */
+  /* work saved while the phone is signed out is kept here, on the phone, and
+     pushed the moment the phone signs in again. It holds the exact payload that
+     was typed, so a pull from the account can never win over it. */
+  var QUEUE_KEY = 'alexCloudQueue_v1';
+  function queueAll() {
+    try { var o = JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+  }
+  function queuePut(id, item) {
+    var q = queueAll();
+    var old = q[id];
+    if (!old || (Number(item.updated) || 0) >= (Number(old.updated) || 0)) q[id] = item;
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
+  }
+  function queueDrop(id) {
+    var q = queueAll();
+    if (q[id]) { delete q[id]; try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {} }
+  }
+  function queueCount() { return Object.keys(queueAll()).length; }
   var flushTimer = null;
   var attempt = 0;
   var state = { signedIn: false, name: '', uid: '', lastError: '', uploading: false, uploaded: 0, total: 0 };
@@ -322,6 +340,7 @@
         var id0 = docId(kind, key);
         var left0 = (m0.ids || []).filter(function (x) { return x !== id0; });
         if (left0.length !== (m0.ids || []).length) writeJSON(UPLOADED_KEY, { at: Date.now(), ids: left0 });
+        queuePut(id0, { kind: kind, key: String(key), data: value, updated: Number(value.updated) || Date.now() });
       }
       return;
     }
@@ -392,6 +411,18 @@
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
     if (flushing) return Promise.resolve({ ok: true, wrote: 0, running: true });
     if (!CFG.enabled || !CFG.firebase) return Promise.resolve({ ok: false, reason: 'off' });
+    /* anything typed while this phone was signed out goes up first, before any
+       pull from the account can touch it */
+    if (state.signedIn) {
+      var q = queueAll();
+      Object.keys(q).forEach(function (id) {
+        var it = q[id];
+        if (!it || !it.data) return;
+        if (!pending[id] || (Number(it.updated) || 0) >= (Number(pending[id].data && pending[id].data.updated) || 0)) {
+          pending[id] = { kind: it.kind, key: it.key, data: it.data, queued: true };
+        }
+      });
+    }
     var ids = Object.keys(pending);
     if (!ids.length) return Promise.resolve({ ok: true, wrote: 0 });
     flushing = true;
@@ -411,10 +442,15 @@
           return pre.then(function () { return guardedPut(b, id, body); }).then(function (w) {
             if (!w.ok) {
               delete pending[id];
+              /* the account refused this copy: keep it queued so it is never
+                 reported as synced while it is still only on the phone */
+              if (w.stale) queuePut(id, { kind: p.kind, key: p.key, data: p.data, updated: Number(p.data && p.data.updated) || Date.now() });
+              else queueDrop(id);
               if (w.deleted) state.lastError = 'This report was deleted on another device.';
               return { ok: true, skipped: true };
             }
             delete pending[id];
+            queueDrop(id);
             wrote++;
             wroteIds.push(id);
             return { ok: true };
@@ -1310,7 +1346,7 @@
     session: function () { return { sid: mine.sid, seq: mine.seq, at: mine.at }; },
     uploadLocal: uploadLocal,
     unsynced: unsynced,
-    waiting: function () { try { return unsynced().length; } catch (e) { return 0; } },
+    waiting: function () { try { return unsynced().length + queueCount(); } catch (e) { return 0; } },
     restore: restore,
     forget: forget,
     sharedManpower: sharedManpower,
