@@ -1940,6 +1940,8 @@
   /* demo records made by an earlier version are removed once, quietly; a real
      record is never touched */
   function purgeDemo() {
+    /* switched off: her rule is that nothing is deleted except by her hand */
+    return;
     var list = [];
     try { list = JSON.parse(localStorage.getItem('alexDemoReports_v1') || '[]') || []; } catch (e) { list = []; }
     if (!Array.isArray(list)) list = [];
