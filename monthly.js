@@ -2087,8 +2087,8 @@
   function sheetPageHtml(r, w, idx, last, total) {
     var s = sheetOf(r, w);
     var n = daysInMonth(r.month);
-    var head = ['DATE', 'OPERATION NAME', '6S REMARKS', 'REMARK', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
-    var widths = [6, 9, 9, 9, 5].concat([3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8], [5, 6, 5.5, 5.5, 7, 7]);
+    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE', '6S REMARKS', 'REMARK']);
+    var widths = [6, 9, 5].concat([3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8], [5, 6, 5.5, 5.5, 7, 7, 9, 9]);
     var sum = widths.reduce(function (a, b) { return a + b; }, 0);
     var html = '<div class="paper-sheet' + (last ? '' : ' pb') + '">' +
       '<div class="ps-top">' +
@@ -2110,15 +2110,15 @@
       var x = sheetDay(w, s, d, r, idx);
       html += '<tr class="' + (isWeekend(r, d) ? 'we' : '') + '">' +
         '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(x.op) + '</td>' +
-        '<td class="lft">' + esc(x.remark6s || '') + '</td><td class="lft">' + esc(x.remark || '') + '</td>' +
         '<td>' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
         x.vals.map(function (v) { return '<td>' + (v == null ? '' : fmt(v)) + '</td>'; }).join('') +
         '<td>' + (x.worked ? fmt(x.tgt) : '') + '</td><td>' + (x.worked ? fmt(x.prod) : '') + '</td>' +
         '<td>' + (x.worked ? (x.diff > 0 ? '+' : '') + fmt(x.diff) : '') + '</td>' +
-        '<td>' + (x.eff == null ? '' : Math.round(x.eff) + '%') + '</td><td></td><td></td></tr>';
+        '<td>' + (x.eff == null ? '' : Math.round(x.eff) + '%') + '</td><td></td><td></td>' +
+        '<td class="lft">' + esc(x.remark6s || '') + '</td><td class="lft">' + esc(x.remark || '') + '</td></tr>';
     }
     var T = sheetMonth(r, w, s, n, idx);
-    html += '</tbody><tfoot><tr class="sh-tot"><td>TOTAL</td><td>' + T.days + ' days</td><td></td><td></td><td></td>' +
+    html += '</tbody><tfoot><tr class="sh-tot"><td>TOTAL</td><td>' + T.days + ' days</td><td></td>' +
       SHEET_HEAD.map(function () { return '<td></td>'; }).join('') +
       '<td>' + (T.tgt ? fmt(T.tgt) : '') + '</td><td>' + (T.prod ? fmt(T.prod) : '') + '</td>' +
       '<td>' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
@@ -2158,8 +2158,8 @@
     var avail = PAGE_W - M * 2;
     var n = daysInMonth(r.month);
 
-    var head = ['DATE', 'OPERATION NAME', '6S REMARKS', 'REMARK', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
-    var weights = [6, 9, 9, 9, 5].concat([3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8], [5, 6, 5.5, 5.5, 7, 7]);
+    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE', '6S REMARKS', 'REMARK']);
+    var weights = [6, 9, 5].concat([3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8], [5, 6, 5.5, 5.5, 7, 7, 9, 9]);
     var sumW = weights.reduce(function (a, b) { return a + b; }, 0);
     var x = M, cols = weights.map(function (w) { var c = { x: x, w: (w / sumW) * avail }; x += c.w; return c; });
     /* a remark that does not fit its column goes on a second line inside the
@@ -2225,17 +2225,17 @@
         T.draw(page, day.op, { x: cols[1].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, maxW: cols[1].w - 4 });
         [day.remark6s, day.remark].forEach(function (txt, ri) {
           if (!txt) return;
-          var c = cols[2 + ri], lines = wrapLines(txt, regular, 4.4, c.w - 3, 2);
+          var c = cols[18 + ri], lines = wrapLines(txt, regular, 4.4, c.w - 3, 2);
           lines.forEach(function (ln, li) {
             T.draw(page, ln, { x: c.x + 1.5, y: y - rowH + (lines.length > 1 ? 8.4 - li * 4.2 : 5.2), size: 4.4, font: regular, color: MUTED, maxW: c.w - 3 });
           });
         });
-        T.draw(page, day.hourly ? fmt(day.hourly) : '', { x: cols[4].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[4].w, align: 'center' });
+        T.draw(page, day.hourly ? fmt(day.hourly) : '', { x: cols[2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[2].w, align: 'center' });
         day.vals.forEach(function (v, i2) {
           if (v == null) return;
-          T.draw(page, fmt(v), { x: cols[5 + i2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[5 + i2].w, align: 'center' });
+          T.draw(page, fmt(v), { x: cols[3 + i2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[3 + i2].w, align: 'center' });
         });
-        var cT = cols[14], cP = cols[15], cD = cols[16], cE = cols[17];
+        var cT = cols[12], cP = cols[13], cD = cols[14], cE = cols[15];
         if (day.worked) {
           T.draw(page, fmt(day.tgt), { x: cT.x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cT.w, align: 'center' });
           T.draw(page, fmt(day.prod), { x: cP.x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cP.w, align: 'center' });
@@ -2249,10 +2249,10 @@
       var TM = sheetMonth(r, w, s, n, wi);
       page.drawRectangle({ x: M, y: y - footH, width: avail, height: footH, color: HEAD_BG });
       T.draw(page, 'TOTAL \u00b7 ' + TM.days + ' days', { x: cols[0].x + 2, y: y - footH + 5, size: 5.8, font: bold, color: INK });
-      T.draw(page, TM.tgt ? fmt(TM.tgt) : '', { x: cols[14].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[14].w, align: 'center' });
-      T.draw(page, TM.prod ? fmt(TM.prod) : '', { x: cols[15].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[15].w, align: 'center' });
-      T.draw(page, TM.days ? (TM.diff > 0 ? '+' : '') + fmt(TM.diff) : '', { x: cols[16].x, y: y - footH + 5, size: 5.8, font: bold, color: TM.diff >= 0 ? GOOD : BAD, w: cols[16].w, align: 'center' });
-      T.draw(page, TM.eff == null ? '' : TM.eff.toFixed(1) + '%', { x: cols[17].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[17].w, align: 'center' });
+      T.draw(page, TM.tgt ? fmt(TM.tgt) : '', { x: cols[12].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[12].w, align: 'center' });
+      T.draw(page, TM.prod ? fmt(TM.prod) : '', { x: cols[13].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[13].w, align: 'center' });
+      T.draw(page, TM.days ? (TM.diff > 0 ? '+' : '') + fmt(TM.diff) : '', { x: cols[14].x, y: y - footH + 5, size: 5.8, font: bold, color: TM.diff >= 0 ? GOOD : BAD, w: cols[14].w, align: 'center' });
+      T.draw(page, TM.eff == null ? '' : TM.eff.toFixed(1) + '%', { x: cols[15].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[15].w, align: 'center' });
 
       /* grid */
       var gridTop = tableTop, gridBottom = y - footH;
