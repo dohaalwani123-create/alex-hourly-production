@@ -1035,7 +1035,7 @@
      next fresh phone would pull the deleted report straight back. The id also
      comes out of the uploaded marker, so an Undo leaves it waiting to upload
      again instead of being mistaken for already-sent work. */
-  function forget(kind, key) {
+  function forget(kind, key, known) {
     if (viewerDevice()) return Promise.resolve({ ok: false, reason: 'read-only' });
     var id = docId(kind, key);
     var storeKey = kind === 'report' ? REPORT_KEY : (kind === 'sheet' ? SHEET_KEY : MANPOWER_KEY);
@@ -1045,13 +1045,16 @@
        saw a record - a fresh phone, or one still loading the account - must
        never be able to take that record out of the account. This is what wrote
        the stray markers that removed reports nobody had deleted. */
-    if (!here && !queued) return Promise.resolve({ ok: false, reason: 'not-here' });
+    /* a caller that has just removed its own copy still knows it held the
+       record, and says so; a phone that never had it cannot say so */
+    var held = !!here || !!(known && known.had);
+    if (!held && !queued) return Promise.resolve({ ok: false, reason: 'not-here' });
     delete pending[id];
     var marker = uploadedMarker();
     var ids = (marker.ids || []).filter(function (x) { return x !== id; });
     writeJSON(UPLOADED_KEY, { at: Date.now(), ids: ids });
     var when = Date.now();
-    var mineAt = Number((here && here.updated) || 0);
+    var mineAt = Number((here && here.updated) || (known && known.updated) || 0);
     if (!CFG.enabled || !CFG.firebase || !state.signedIn) {
       /* nothing to delete where we cannot reach it; the delete still holds on
          this phone, and the marker stays here until the record is gone here */
