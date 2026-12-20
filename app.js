@@ -1973,7 +1973,7 @@
     if (snap.hours.length > snap.winCount) push(['* Kept entries outside the selected schedule are included in actual output.']);
     push(['Department', snap.dept || '', 'Style', snap.pg || '', 'Name', snap.name || '']);
     push(['Actual output', snap.totals.actual, 'Day target', snap.totals.target,
-      'Achievement', snap.totals.attain == null ? 'no target' : Math.round(snap.totals.attain * 100) + '%']);
+      'Efficiency', snap.totals.attain == null ? 'no target' : Math.round(snap.totals.attain * 100) + '%']);
     push([]);
     push(['Operation no', 'Operation', 'Operator', 'Target / hour'].concat(
       snap.hours.map(function (h) { return snap.labels[h]; }),
