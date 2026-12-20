@@ -403,6 +403,7 @@
       '.sh-op-in{width:100%;height:26px;border:0;background:transparent;font-family:inherit;font-size:8.6px;color:var(--ink-2);padding:0 4px;text-align:start}',
       '.sh-op-in:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2px rgba(31,94,255,.35)}',
       '.sh-rm{display:block;font-size:7.6px;line-height:1.25;font-style:italic;color:var(--ink-3);padding:0 4px 2px;word-break:break-word}',
+      '.sh-rm-2{color:#8a6d3b}',
       '.mhint .sub.warn{color:#a0522d}',
       '#grid col.c-line{width:10.5%}#grid col.c-wid{width:5.8%}.fld-wid{max-width:120px}',
       'table.grid col.c-wid{width:5.8%}',
@@ -1467,7 +1468,7 @@
     if (!rows || !rows.length) return null;
     if (rows.length === 1) return rows[0];
     var out = { v: {}, line: '', stage: '', worker: '', wid: '', target: '', __hall: '', __pg: '' };
-    var ops = [], stages = [], halls = [], pgs = [], rems = [], tgt = 0, name = '', wid = '';
+    var ops = [], stages = [], halls = [], pgs = [], rems = [], rems6 = [], tgt = 0, name = '', wid = '';
     rows.forEach(function (row) {
       Object.keys(row.v || {}).forEach(function (h) {
         var add = numOf(row.v[h]);
@@ -1487,6 +1488,8 @@
       if (!wid && String(row.wid || '').trim()) wid = String(row.wid).trim();
       var rm = String(row.remark || '').trim();
       if (rm && rems.indexOf(rm) === -1) rems.push(rm);
+      var r6 = String(row.remark6s || '').trim();
+      if (r6 && rems6.indexOf(r6) === -1) rems6.push(r6);
     });
     out.line = ops.join(' / ');
     out.stage = stages.join(' / ');
@@ -1496,6 +1499,7 @@
     out.worker = name;
     out.wid = wid;
     out.remark = rems.join(' / ');
+    out.remark6s = rems6.join(' / ');
     return out;
   }
 
@@ -1520,6 +1524,8 @@
     var days = 0, ops = 0, cleared = 0, remarks = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '', kept = 0, otherDays = {}, hallUsed = '', hallMany = {};
     if (!s.remarks) s.remarks = {};
     if (!s.remarksAuto) s.remarksAuto = {};
+    if (!s.remarks6s) s.remarks6s = {};
+    if (!s.remarks6sAuto) s.remarks6sAuto = {};
     for (var d = 1; d <= n; d++) {
       var rowsForDay = hourlyRowsFor(r, w, s, dateOf(r.month, d), all);
       var found = mergeHourlyRows(rowsForDay);
@@ -1536,6 +1542,7 @@
         if (auto && s.opsAuto[d]) { delete s.ops[d]; delete s.opsAuto[d]; }
         if (s.tgtOf[d] != null) delete s.tgtOf[d];
         if (s.remarks[d] != null) { delete s.remarks[d]; delete s.remarksAuto[d]; remarks++; }
+        if (s.remarks6s[d] != null) { delete s.remarks6s[d]; delete s.remarks6sAuto[d]; remarks++; }
         continue;
       }
       matched = true;
@@ -1566,6 +1573,13 @@
         if (mineRem !== rem) { s.remarks[d] = rem; s.remarksAuto[d] = 1; remarks++; }
       } else if (s.remarksAuto[d] || s.remarks[d] != null) {
         delete s.remarks[d]; delete s.remarksAuto[d]; remarks++;
+      }
+      var rem6 = String(found.remark6s || '').trim();
+      var mineRem6 = String(s.remarks6s[d] || '').trim();
+      if (rem6) {
+        if (mineRem6 !== rem6) { s.remarks6s[d] = rem6; s.remarks6sAuto[d] = 1; remarks++; }
+      } else if (s.remarks6sAuto[d] || s.remarks6s[d] != null) {
+        delete s.remarks6s[d]; delete s.remarks6sAuto[d]; remarks++;
       }
       if (!opName && s.opsAuto[d]) {
         /* the operation was removed from that day's hourly row, so drop the copy */
@@ -1665,10 +1679,11 @@
     var op = String((s.ops && s.ops[d]) || '').trim();
     var style = String((s.styleOf && s.styleOf[d]) || '').trim();
     var remark = String((s.remarks && s.remarks[d]) || '').trim();
+    var remark6s = String((s.remarks6s && s.remarks6s[d]) || '').trim();
     /* a day with no hours shows nothing at all: no hour target, no target, no
        difference, no efficiency. The hour target belongs to a day that was worked. */
     var shownHourly = worked ? hourly : 0;
-    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: shownHourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op, style: style, remark: remark };
+    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: shownHourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op, style: style, remark: remark, remark6s: remark6s };
   }
 
   function sheetMonth(r, w, s, n, wi) {
@@ -1917,7 +1932,8 @@
         '<td class="sh-date">' + dateShort(r, d) +
           (x.style && norm(x.style) !== norm(cur.pg) ? '<i class="sh-st">' + esc(x.style) + '</i>' : '') + '</td>' +
         '<td class="sh-op"><input class="sh-op-in" data-d="' + d + '" dir="auto" aria-label="Day ' + d + ' operation" value="' + esc(x.op) + '">' +
-          (x.remark ? '<i class="sh-rm" dir="auto" title="' + esc(x.remark) + '">' + esc(x.remark) + '</i>' : '') + '</td>' +
+          (x.remark6s ? '<i class="sh-rm" dir="auto" title="' + esc(x.remark6s) + '">' + esc(x.remark6s) + '</i>' : '') +
+          (x.remark ? '<i class="sh-rm sh-rm-2" dir="auto" title="' + esc(x.remark) + '">' + esc(x.remark) + '</i>' : '') + '</td>' +
         '<td class="sh-ht">' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
         x.vals.map(function (v, i) {
           return '<td class="sh-h"><input class="sh-in" data-d="' + d + '" data-i="' + i + '" inputmode="numeric" value="' + (v == null ? '' : fmt(v)) + '" aria-label="Day ' + d + ' hour ' + (i + 1) + '"></td>';
@@ -1954,8 +1970,8 @@
   function sheetPageHtml(r, w, idx, last, total) {
     var s = sheetOf(r, w);
     var n = daysInMonth(r.month);
-    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
-    var widths = [7, 11, 5.5].concat([4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4], [5.5, 6.5, 6, 6, 8, 8]);
+    var head = ['DATE', 'OPERATION NAME', '6S REMARKS', 'REMARK', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
+    var widths = [6, 9, 9, 9, 5].concat([3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8], [5, 6, 5.5, 5.5, 7, 7]);
     var sum = widths.reduce(function (a, b) { return a + b; }, 0);
     var html = '<div class="paper-sheet' + (last ? '' : ' pb') + '">' +
       '<div class="ps-top">' +
@@ -1976,8 +1992,8 @@
     for (var d = 1; d <= n; d++) {
       var x = sheetDay(w, s, d, r, idx);
       html += '<tr class="' + (isWeekend(r, d) ? 'we' : '') + '">' +
-        '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(x.op) +
-          (x.remark ? '<i class="ps-rm" dir="auto">' + esc(x.remark) + '</i>' : '') + '</td>' +
+        '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(x.op) + '</td>' +
+        '<td class="lft">' + esc(x.remark6s || '') + '</td><td class="lft">' + esc(x.remark || '') + '</td>' +
         '<td>' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
         x.vals.map(function (v) { return '<td>' + (v == null ? '' : fmt(v)) + '</td>'; }).join('') +
         '<td>' + (x.worked ? fmt(x.tgt) : '') + '</td><td>' + (x.worked ? fmt(x.prod) : '') + '</td>' +
@@ -1985,7 +2001,7 @@
         '<td>' + (x.eff == null ? '' : Math.round(x.eff) + '%') + '</td><td></td><td></td></tr>';
     }
     var T = sheetMonth(r, w, s, n, idx);
-    html += '</tbody><tfoot><tr class="sh-tot"><td>TOTAL</td><td>' + T.days + ' days</td><td></td>' +
+    html += '</tbody><tfoot><tr class="sh-tot"><td>TOTAL</td><td>' + T.days + ' days</td><td></td><td></td><td></td>' +
       SHEET_HEAD.map(function () { return '<td></td>'; }).join('') +
       '<td>' + (T.tgt ? fmt(T.tgt) : '') + '</td><td>' + (T.prod ? fmt(T.prod) : '') + '</td>' +
       '<td>' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
@@ -2025,10 +2041,24 @@
     var avail = PAGE_W - M * 2;
     var n = daysInMonth(r.month);
 
-    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
-    var weights = [7, 11, 5.5].concat([4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4, 4.4], [5.5, 6.5, 6, 6, 8, 8]);
+    var head = ['DATE', 'OPERATION NAME', '6S REMARKS', 'REMARK', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
+    var weights = [6, 9, 9, 9, 5].concat([3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8], [5, 6, 5.5, 5.5, 7, 7]);
     var sumW = weights.reduce(function (a, b) { return a + b; }, 0);
     var x = M, cols = weights.map(function (w) { var c = { x: x, w: (w / sumW) * avail }; x += c.w; return c; });
+    /* a remark that does not fit its column goes on a second line inside the
+       same cell rather than being cut off */
+    function wrapLines(txt, font, size, maxW, maxLines) {
+      var words = String(txt == null ? '' : txt).split(/\s+/), lines = [], cur = '';
+      for (var i = 0; i < words.length; i++) {
+        var t = cur ? cur + ' ' + words[i] : words[i];
+        if (T.measure(t, font, size) <= maxW) { cur = t; continue; }
+        if (cur) lines.push(cur);
+        cur = words[i];
+        if (lines.length >= maxLines - 1) break;
+      }
+      if (cur && lines.length < maxLines) lines.push(cur);
+      return lines.length ? lines : [''];
+    }
 
     liveWorkers(r).forEach(function (item) {
       var w = item.w, wi = item.wi;
@@ -2075,14 +2105,20 @@
         var day = sheetDay(w, s, d, r, wi);
         if (isWeekend(r, d)) page.drawRectangle({ x: M, y: y - rowH, width: avail, height: rowH, color: WE });
         T.draw(page, dateShort(r, d), { x: cols[0].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK });
-        T.draw(page, day.op, { x: cols[1].x + 2, y: y - rowH + (day.remark ? 6.4 : 3.6), size: day.remark ? 5.2 : 5.6, font: regular, color: INK, maxW: cols[1].w - 4 });
-        if (day.remark) T.draw(page, day.remark, { x: cols[1].x + 2, y: y - rowH + 1.7, size: 4.1, font: regular, color: MUTED, maxW: cols[1].w - 4 });
-        T.draw(page, day.hourly ? fmt(day.hourly) : '', { x: cols[2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[2].w, align: 'center' });
+        T.draw(page, day.op, { x: cols[1].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, maxW: cols[1].w - 4 });
+        [day.remark6s, day.remark].forEach(function (txt, ri) {
+          if (!txt) return;
+          var c = cols[2 + ri], lines = wrapLines(txt, regular, 4.4, c.w - 3, 2);
+          lines.forEach(function (ln, li) {
+            T.draw(page, ln, { x: c.x + 1.5, y: y - rowH + (lines.length > 1 ? 8.4 - li * 4.2 : 5.2), size: 4.4, font: regular, color: MUTED, maxW: c.w - 3 });
+          });
+        });
+        T.draw(page, day.hourly ? fmt(day.hourly) : '', { x: cols[4].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[4].w, align: 'center' });
         day.vals.forEach(function (v, i2) {
           if (v == null) return;
-          T.draw(page, fmt(v), { x: cols[3 + i2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[3 + i2].w, align: 'center' });
+          T.draw(page, fmt(v), { x: cols[5 + i2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[5 + i2].w, align: 'center' });
         });
-        var cT = cols[12], cP = cols[13], cD = cols[14], cE = cols[15];
+        var cT = cols[14], cP = cols[15], cD = cols[16], cE = cols[17];
         if (day.worked) {
           T.draw(page, fmt(day.tgt), { x: cT.x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cT.w, align: 'center' });
           T.draw(page, fmt(day.prod), { x: cP.x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cP.w, align: 'center' });
@@ -2096,10 +2132,10 @@
       var TM = sheetMonth(r, w, s, n, wi);
       page.drawRectangle({ x: M, y: y - footH, width: avail, height: footH, color: HEAD_BG });
       T.draw(page, 'TOTAL \u00b7 ' + TM.days + ' days', { x: cols[0].x + 2, y: y - footH + 5, size: 5.8, font: bold, color: INK });
-      T.draw(page, TM.tgt ? fmt(TM.tgt) : '', { x: cols[12].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[12].w, align: 'center' });
-      T.draw(page, TM.prod ? fmt(TM.prod) : '', { x: cols[13].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[13].w, align: 'center' });
-      T.draw(page, TM.days ? (TM.diff > 0 ? '+' : '') + fmt(TM.diff) : '', { x: cols[14].x, y: y - footH + 5, size: 5.8, font: bold, color: TM.diff >= 0 ? GOOD : BAD, w: cols[14].w, align: 'center' });
-      T.draw(page, TM.eff == null ? '' : TM.eff.toFixed(1) + '%', { x: cols[15].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[15].w, align: 'center' });
+      T.draw(page, TM.tgt ? fmt(TM.tgt) : '', { x: cols[14].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[14].w, align: 'center' });
+      T.draw(page, TM.prod ? fmt(TM.prod) : '', { x: cols[15].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[15].w, align: 'center' });
+      T.draw(page, TM.days ? (TM.diff > 0 ? '+' : '') + fmt(TM.diff) : '', { x: cols[16].x, y: y - footH + 5, size: 5.8, font: bold, color: TM.diff >= 0 ? GOOD : BAD, w: cols[16].w, align: 'center' });
+      T.draw(page, TM.eff == null ? '' : TM.eff.toFixed(1) + '%', { x: cols[17].x, y: y - footH + 5, size: 5.8, font: bold, color: INK, w: cols[17].w, align: 'center' });
 
       /* grid */
       var gridTop = tableTop, gridBottom = y - footH;
@@ -2159,7 +2195,7 @@
 
   function sheetMatrix(r) {
     var rows = [], n = daysInMonth(r.month);
-    var head = ['DATE', 'OPERATION NAME', 'REMARK', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
+    var head = ['DATE', 'OPERATION NAME', '6S REMARKS', 'REMARK', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
     var list = liveWorkers(r);
     list.forEach(function (item, k) {
       var w = item.w, wi = item.wi;
@@ -2171,14 +2207,14 @@
       rows.push(head);
       for (var d = 1; d <= n; d++) {
         var x = sheetDay(w, s, d, r, wi);
-        rows.push([dateShort(r, d), x.op, x.remark || '', x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
+        rows.push([dateShort(r, d), x.op, x.remark6s || '', x.remark || '', x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
           x.vals.map(function (v) { return v == null ? '' : v; }),
           [x.worked ? Math.round(x.tgt * 100) / 100 : '', x.worked ? Math.round(x.prod * 100) / 100 : '',
            x.worked ? Math.round(x.diff * 100) / 100 : '', x.eff == null ? '' : Math.round(x.eff * 10) / 10, '', '']
         ));
       }
       var T = sheetMonth(r, w, s, n, wi);
-      rows.push(['TOTAL', T.days + ' days', '', ''].concat(new Array(9).fill(''),
+      rows.push(['TOTAL', T.days + ' days', '', '', ''].concat(new Array(9).fill(''),
         [Math.round(T.tgt * 100) / 100, Math.round(T.prod * 100) / 100, Math.round(T.diff * 100) / 100, T.eff == null ? '' : Math.round(T.eff * 10) / 10, '', '']));
       if (k < list.length - 1) { rows.push([]); rows.push([]); }
     });
