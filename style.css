@@ -1129,8 +1129,10 @@ body.ro #main input,body.ro #main select,body.ro #main textarea{background:#f6f8
 .view-person #roBanner .btn{background:#fff;border:1px solid #d5b875;color:#513607;min-height:34px;white-space:nowrap}
 .view-person #btnAdd,.view-person #btnExport,.view-person #btnPrint,.view-person #ieViewBtn,.view-person #pgSwitch button,
 .view-person #repNew,.view-person #repDup,.view-person .rep-del,.view-person [data-del],.view-person [data-mv],
-.view-person #sheetAddWorker,.view-person #sheetDelWorker,.view-person #sheetPullBtn,.view-person #sheetPdfBtn,
-.view-person #sheetXlsBtn,.view-person #sheetPrintBtn,.view-person .mbar{display:none!important}
+.view-person #sheetAddWorker,.view-person #sheetDelWorker,.view-person #sheetPullBtn,.view-person #sheetPrintBtn{display:none!important}
+/* an admin reading someone's sheet may take a PDF or an Excel of it. Both only
+   read the sheet; nothing on that person's record can be changed from here. */
+body.view-person[data-tab="sheet"] .mbar{display:flex!important}
 .view-person .hr,.view-person .bb-opt,.view-person .stage-btn{cursor:default}
 .view-person #main #personSheets,.view-person #main #sheetWho{background:#fff;color:inherit}
 .view-person #personSheetPicker select{width:100%}
