@@ -1723,8 +1723,9 @@
     Object.keys(all).forEach(function (k) {
       var rep = all[k];
       if (!rep || String(rep.date || '').slice(0, 7) !== String(r.month || '')) return;
-      if (norm(rep.pg) !== norm(r.pg)) return;
-      if (norm(rep.hall) !== norm(r.line)) return;
+      /* hours follow the worker, not the line, so only the style narrows the
+         list - and only when the sheet itself carries a style */
+      if (norm(r.pg) && norm(rep.pg) !== norm(r.pg)) return;
       (rep.rows || []).forEach(function (row) {
         var any = Object.keys(row.v || {}).some(function (h) { var a = row.v[h]; return a != null && a !== ''; });
         if (!any) return;
