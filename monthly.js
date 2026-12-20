@@ -74,6 +74,24 @@
     } catch (e) { store = {}; }
   }
   var personState = null;
+  /* a sheet holds something once a worker has a name, an ID or hours, or a day
+     has a number in it. Opening the tab must not create an empty sheet in the
+     account, so nothing is sent until this is true. */
+  function sheetHasData(r) {
+    if (!r) return false;
+    var days = r.days || {};
+    if (Object.keys(days).length) return true;
+    var workers = r.workers || [], sheets = r.sheets || {};
+    for (var i = 0; i < workers.length; i++) {
+      var w = workers[i] || {}, st = sheets[w.id] || {};
+      if (String(w.name || '').trim() || String(st.fingerId || '').trim()) return true;
+      var hrs = st.hours || {};
+      var any = Object.keys(hrs).some(function (d) { return (hrs[d] || []).some(function (x) { return x !== '' && x != null; }); });
+      if (any) return true;
+    }
+    return false;
+  }
+
   function saveStore() {
     if (personState) return true;
     try {
@@ -81,7 +99,7 @@
       /* a second, debounced copy for the shared account (off by default) */
       try {
         var k = recKey(cur.month, cur.pg, cur.line);
-        if (window.Cloud && store[k]) window.Cloud.note('sheet', k, store[k]);
+        if (window.Cloud && store[k] && sheetHasData(store[k])) window.Cloud.note('sheet', k, store[k]);
       } catch (e2) {}
       return true;
     }
