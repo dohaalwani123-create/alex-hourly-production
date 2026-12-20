@@ -149,6 +149,54 @@
 
   function hasHourlyDay(iso) { return Object.keys(hourlyDay(iso)).length > 0; }
 
+  /* hours actually worked: how many of the nine hour slots that day's Hourly
+     row carries for each worker. Two rows for one worker on one day (the line
+     switched style mid-day) are counted once per slot, never twice. */
+  function hourlyHoursDay(iso) {
+    var sets = {}, out = {};
+    var all = hourlyReports();
+    Object.keys(all).forEach(function (k) {
+      var r = all[k];
+      if (!r || !r.date) return;
+      if (String(r.date).slice(0, 10) !== iso) return;
+      if (norm(r.pg) !== norm(cur.pg)) return;
+      if (norm(r.hall) !== norm(cur.line)) return;
+      (r.rows || []).forEach(function (row) {
+        var nm = norm(row.worker);
+        if (!nm) return;
+        if (!sets[nm]) sets[nm] = {};
+        var v = row.v || {};
+        Object.keys(v).forEach(function (h) {
+          var a = v[h];
+          if (a == null || a === '') return;
+          if (Array.isArray(a) && !a.some(function (p) { return Array.isArray(p) && num(p[1]); })) return;
+          sets[nm][h] = 1;
+        });
+      });
+    });
+    Object.keys(sets).forEach(function (nm) { out[nm] = Object.keys(sets[nm]).length; });
+    return out;
+  }
+
+  /* one day's worked hours for one worker of the monthly grid */
+  var hoursDayCache = {};
+  function hoursOf(w, iso) {
+    var nm = norm(w && w.name);
+    if (!nm) return 0;
+    if (!hoursDayCache[iso]) hoursDayCache[iso] = hourlyHoursDay(iso);
+    return hoursDayCache[iso][nm] || 0;
+  }
+
+  /* the target one worker's day is measured against: the nine-hour day target
+     split into hours, times the hours actually worked. A day with no Hourly
+     row keeps the whole day target. */
+  function dayTargetFor(w, iso) {
+    var t = num(w && w.target);
+    if (!t) return 0;
+    var hrs = hoursOf(w, iso);
+    return hrs ? t / SHIFT_HOURS * hrs : t;
+  }
+
   function seedWorkers(month, pg, line) {
     var out = [], seen = {};
     var all = hourlyReports();
@@ -236,7 +284,6 @@
   function workerTotals(r, i) {
     var n = daysInMonth(r.month), auto = {}, total = 0, tgt = 0, days = 0;
     var w = r.workers[i] || {};
-    var t = num(w.target);
     for (var d = 1; d <= n; d++) {
       var iso = dateOf(r.month, d);
       if (!auto[iso]) auto[iso] = hourlyDay(iso);
@@ -244,7 +291,8 @@
       if (!c) continue;
       total += c.v;
       days++;
-      tgt += t;
+      /* prorated: five hours worked is measured against five hours, not nine */
+      tgt += dayTargetFor(w, iso);
     }
     return { total: total, days: days, target: tgt, eff: tgt ? total / tgt * 100 : null };
   }
@@ -606,7 +654,7 @@
 
   function cellHtml(r, d, i, auto) {
     var w = r.workers[i] || {};
-    var t = num(w.target);
+    var t = dayTargetFor(w, dateOf(r.month, d));
     var cell = valueOf(r, d, i, auto);
     if (!cell) return '<td class="mcell off" data-d="' + d + '" data-w="' + i + '"><b>&mdash;</b><i></i></td>';
     var p = t ? cell.v / t * 100 : null;
@@ -620,6 +668,7 @@
     var r = rec();
     var n = daysInMonth(r.month);
     var autoMap = {};
+    hoursDayCache = {};
 
     $('#monMonth').value = r.month;
     $('#monPg').value = cur.pg;
@@ -720,7 +769,7 @@
 
   function updateCellEff() {
     var r = rec(), w = r.workers[dayCur.i] || {};
-    var t = num(w.target);
+    var t = dayTargetFor(w, dateOf(r.month, dayCur.d));
     var raw = digits($('#mcInput').value).trim();
     if (raw === '') { $('#mcEff').innerHTML = ''; return; }
     var v = num(raw);
@@ -2263,7 +2312,7 @@
 
   function sheetMatrix(r) {
     var rows = [], n = daysInMonth(r.month);
-    var head = ['DATE', 'OPERATION NAME', '6S REMARKS', 'REMARK', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
+    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE', '6S REMARKS', 'REMARK']);
     var list = liveWorkers(r);
     list.forEach(function (item, k) {
       var w = item.w, wi = item.wi;
@@ -2275,15 +2324,16 @@
       rows.push(head);
       for (var d = 1; d <= n; d++) {
         var x = sheetDay(w, s, d, r, wi);
-        rows.push([dateShort(r, d), x.op, x.remark6s || '', x.remark || '', x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
+        rows.push([dateShort(r, d), x.op, x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
           x.vals.map(function (v) { return v == null ? '' : v; }),
           [x.worked ? Math.round(x.tgt * 100) / 100 : '', x.worked ? Math.round(x.prod * 100) / 100 : '',
-           x.worked ? Math.round(x.diff * 100) / 100 : '', x.eff == null ? '' : Math.round(x.eff * 10) / 10, '', '']
+           x.worked ? Math.round(x.diff * 100) / 100 : '', x.eff == null ? '' : Math.round(x.eff * 10) / 10, '', '',
+           x.remark6s || '', x.remark || '']
         ));
       }
       var T = sheetMonth(r, w, s, n, wi);
-      rows.push(['TOTAL', T.days + ' days', '', '', ''].concat(new Array(9).fill(''),
-        [Math.round(T.tgt * 100) / 100, Math.round(T.prod * 100) / 100, Math.round(T.diff * 100) / 100, T.eff == null ? '' : Math.round(T.eff * 10) / 10, '', '']));
+      rows.push(['TOTAL', T.days + ' days', ''].concat(new Array(9).fill(''),
+        [Math.round(T.tgt * 100) / 100, Math.round(T.prod * 100) / 100, Math.round(T.diff * 100) / 100, T.eff == null ? '' : Math.round(T.eff * 10) / 10, '', '', '', '']));
       if (k < list.length - 1) { rows.push([]); rows.push([]); }
     });
     return rows;
