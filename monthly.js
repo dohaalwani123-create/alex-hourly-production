@@ -84,7 +84,6 @@
     var workers = r.workers || [], sheets = r.sheets || {};
     for (var i = 0; i < workers.length; i++) {
       var w = workers[i] || {}, st = sheets[w.id] || {};
-      if (String(w.name || '').trim() || String(st.fingerId || '').trim()) return true;
       var hrs = st.hours || {};
       var any = Object.keys(hrs).some(function (d) { return (hrs[d] || []).some(function (x) { return x !== '' && x != null; }); });
       if (any) return true;
