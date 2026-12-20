@@ -1800,10 +1800,13 @@
     if (personView) return;
     var r = all[k];
     if (!r) return;
+    /* what this phone knew about the record, kept before the local copy goes:
+       the account copy must be deleted too, or the next sync brings it back */
+    var known = { had: true, updated: Number(r.updated) || 0 };
     delete all[k];
     persist(true);
     /* the account copy goes with it, otherwise a fresh phone pulls it back */
-    try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', k); } catch (e) {}
+    try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', k, known); } catch (e) {}
     if (k === curKey) {
       var rest = Object.keys(all).filter(function (x) { return hasContent(all[x]); });
       if (rest.length) openReport(rest[0]);
