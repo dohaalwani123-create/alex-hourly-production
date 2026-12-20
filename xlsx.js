@@ -259,7 +259,7 @@ window.XLSXBuilder = (function () {
     var kpis = [
       ['Actual output', snap.totals.actual, S.bigNum],
       ['Day target', snap.totals.target || 0, S.bigNum],
-      ['Achievement', snap.totals.attain == null ? '—' : snap.totals.attain, snap.totals.attain == null ? S.bigNum : S.bigPct],
+      ['Efficiency', snap.totals.attain == null ? '—' : snap.totals.attain, snap.totals.attain == null ? S.bigNum : S.bigPct],
       ['Remaining', snap.totals.target ? Math.max(0, snap.totals.target - snap.totals.actual) : '—', S.bigNum],
       ['Pace', snap.pace ? snap.pace.text : '—', S.bigNum]
     ];
@@ -401,7 +401,7 @@ window.XLSXBuilder = (function () {
 
     r = 3;
     rows.push(rowXml(r, [
-      { v: 'Actual', s: S.head }, { v: 'Day target', s: S.head }, { v: 'Achievement', s: S.head },
+      { v: 'Actual', s: S.head }, { v: 'Day target', s: S.head }, { v: 'Efficiency', s: S.head },
       { v: 'Remaining', s: S.head }, { v: 'Pace', s: S.head }
     ], 26));
     rows.push(rowXml(r + 1, [
