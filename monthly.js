@@ -402,6 +402,7 @@
       '.sh-in:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2px rgba(31,94,255,.35)}',
       '.sh-op-in{width:100%;height:26px;border:0;background:transparent;font-family:inherit;font-size:8.6px;color:var(--ink-2);padding:0 4px;text-align:start}',
       '.sh-op-in:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 2px rgba(31,94,255,.35)}',
+      '.sh-rm{display:block;font-size:7.6px;line-height:1.25;font-style:italic;color:var(--ink-3);padding:0 4px 2px;word-break:break-word}',
       '.mhint .sub.warn{color:#a0522d}',
       '#grid col.c-line{width:10.5%}#grid col.c-wid{width:5.8%}.fld-wid{max-width:120px}',
       'table.grid col.c-wid{width:5.8%}',
@@ -426,6 +427,7 @@
       '.ps-grid{border-collapse:collapse;table-layout:fixed;width:100%;font-size:6.2pt}',
       '.ps-grid th,.ps-grid td{border:.5pt solid #9aa5b1;padding:.55mm .3mm;text-align:center;line-height:1.18;overflow-wrap:anywhere;break-inside:avoid}',
       '.ps-grid th{background:#edf0f3;font-size:5.4pt;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}',
+      '.ps-rm{display:block;font-style:italic;font-size:5.2pt;color:#444;margin-top:.4mm}',
       '.ps-grid td.lft{text-align:start}',
       '.ps-grid tr.we td{background:#d9e0e6;print-color-adjust:exact;-webkit-print-color-adjust:exact}',
       '.ps-grid tfoot td{background:#edf0f3;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}',
@@ -1465,7 +1467,7 @@
     if (!rows || !rows.length) return null;
     if (rows.length === 1) return rows[0];
     var out = { v: {}, line: '', stage: '', worker: '', wid: '', target: '', __hall: '', __pg: '' };
-    var ops = [], stages = [], halls = [], pgs = [], tgt = 0, name = '', wid = '';
+    var ops = [], stages = [], halls = [], pgs = [], rems = [], tgt = 0, name = '', wid = '';
     rows.forEach(function (row) {
       Object.keys(row.v || {}).forEach(function (h) {
         var add = numOf(row.v[h]);
@@ -1483,6 +1485,8 @@
       if (!tgt && num(row.target)) tgt = num(row.target);
       if (!name && String(row.worker || '').trim()) name = String(row.worker).trim();
       if (!wid && String(row.wid || '').trim()) wid = String(row.wid).trim();
+      var rm = String(row.remark || '').trim();
+      if (rm && rems.indexOf(rm) === -1) rems.push(rm);
     });
     out.line = ops.join(' / ');
     out.stage = stages.join(' / ');
@@ -1491,6 +1495,7 @@
     out.target = tgt;
     out.worker = name;
     out.wid = wid;
+    out.remark = rems.join(' / ');
     return out;
   }
 
@@ -1512,7 +1517,9 @@
     if (!s.autoH) s.autoH = {};
     if (!s.tgtOf) s.tgtOf = {};
     var all = hourlyReports(), n = daysInMonth(r.month);
-    var days = 0, ops = 0, cleared = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '', kept = 0, otherDays = {}, hallUsed = '', hallMany = {};
+    var days = 0, ops = 0, cleared = 0, remarks = 0, hourlyTarget = 0, tgtChanged = false, matched = false, firstName = '', kept = 0, otherDays = {}, hallUsed = '', hallMany = {};
+    if (!s.remarks) s.remarks = {};
+    if (!s.remarksAuto) s.remarksAuto = {};
     for (var d = 1; d <= n; d++) {
       var rowsForDay = hourlyRowsFor(r, w, s, dateOf(r.month, d), all);
       var found = mergeHourlyRows(rowsForDay);
@@ -1528,6 +1535,7 @@
         if (auto && s.hours[d]) { delete s.hours[d]; delete s.autoH[d]; cleared++; }
         if (auto && s.opsAuto[d]) { delete s.ops[d]; delete s.opsAuto[d]; }
         if (s.tgtOf[d] != null) delete s.tgtOf[d];
+        if (s.remarks[d] != null) { delete s.remarks[d]; delete s.remarksAuto[d]; remarks++; }
         continue;
       }
       matched = true;
@@ -1549,7 +1557,17 @@
         if (mine !== opName) ops++;
         s.ops[d] = opName;
         s.opsAuto[d] = 1;
-      } else if (!opName && s.opsAuto[d]) {
+      }
+      /* the remark written under that day's operation comes across as it stands.
+         She never types it in the sheet, so an empty Hourly remark clears it. */
+      var rem = String(found.remark || '').trim();
+      var mineRem = String(s.remarks[d] || '').trim();
+      if (rem) {
+        if (mineRem !== rem) { s.remarks[d] = rem; s.remarksAuto[d] = 1; remarks++; }
+      } else if (s.remarksAuto[d] || s.remarks[d] != null) {
+        delete s.remarks[d]; delete s.remarksAuto[d]; remarks++;
+      }
+      if (!opName && s.opsAuto[d]) {
         /* the operation was removed from that day's hourly row, so drop the copy */
         delete s.ops[d];
         delete s.opsAuto[d];
@@ -1597,7 +1615,7 @@
     if (matched) s.tgtHour = hourlyTarget;
     if (matched && !String(w.name || '').trim() && firstName) w.name = firstName;
     var halls = Object.keys(hallMany).map(function (k) { return hallMany[k]; });
-    return { days: days, ops: ops, cleared: cleared, target: !!tgtChanged, matched: matched, kept: kept,
+    return { days: days, ops: ops, cleared: cleared, remarks: remarks, target: !!tgtChanged, matched: matched, kept: kept,
       otherDays: otherDays, line: halls.length === 1 ? halls[0] : '', halls: halls };
   }
 
@@ -1646,10 +1664,11 @@
        operation repeated down the month */
     var op = String((s.ops && s.ops[d]) || '').trim();
     var style = String((s.styleOf && s.styleOf[d]) || '').trim();
+    var remark = String((s.remarks && s.remarks[d]) || '').trim();
     /* a day with no hours shows nothing at all: no hour target, no target, no
        difference, no efficiency. The hour target belongs to a day that was worked. */
     var shownHourly = worked ? hourly : 0;
-    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: shownHourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op, style: style };
+    return { vals: vals, keys: packed.keys, worked: worked, prod: prod, hourly: shownHourly, tgt: tgt, diff: prod - tgt, eff: tgt ? prod / tgt * 100 : null, op: op, style: style, remark: remark };
   }
 
   function sheetMonth(r, w, s, n, wi) {
@@ -1828,7 +1847,7 @@
        pull them the first time this worker is shown with nothing in it */
     if (String(w.name || '').trim() || String(s.fingerId || '').trim()) {
       var pulled = seedMissing(r, w, s);
-      if (pulled.days || pulled.ops || pulled.cleared || pulled.target) { r.updated = Date.now(); saveStore(); }
+      if (pulled.days || pulled.ops || pulled.cleared || pulled.remarks || pulled.target) { r.updated = Date.now(); saveStore(); }
     }
 
     $('#sheetWho').innerHTML = r.workers.map(function (x, i) {
@@ -1897,7 +1916,8 @@
       body += '<tr class="' + (we ? 'we' : '') + '">' +
         '<td class="sh-date">' + dateShort(r, d) +
           (x.style && norm(x.style) !== norm(cur.pg) ? '<i class="sh-st">' + esc(x.style) + '</i>' : '') + '</td>' +
-        '<td class="sh-op"><input class="sh-op-in" data-d="' + d + '" dir="auto" aria-label="Day ' + d + ' operation" value="' + esc(x.op) + '"></td>' +
+        '<td class="sh-op"><input class="sh-op-in" data-d="' + d + '" dir="auto" aria-label="Day ' + d + ' operation" value="' + esc(x.op) + '">' +
+          (x.remark ? '<i class="sh-rm" dir="auto" title="' + esc(x.remark) + '">' + esc(x.remark) + '</i>' : '') + '</td>' +
         '<td class="sh-ht">' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
         x.vals.map(function (v, i) {
           return '<td class="sh-h"><input class="sh-in" data-d="' + d + '" data-i="' + i + '" inputmode="numeric" value="' + (v == null ? '' : fmt(v)) + '" aria-label="Day ' + d + ' hour ' + (i + 1) + '"></td>';
@@ -1956,7 +1976,8 @@
     for (var d = 1; d <= n; d++) {
       var x = sheetDay(w, s, d, r, idx);
       html += '<tr class="' + (isWeekend(r, d) ? 'we' : '') + '">' +
-        '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(x.op) + '</td>' +
+        '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(x.op) +
+          (x.remark ? '<i class="ps-rm" dir="auto">' + esc(x.remark) + '</i>' : '') + '</td>' +
         '<td>' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
         x.vals.map(function (v) { return '<td>' + (v == null ? '' : fmt(v)) + '</td>'; }).join('') +
         '<td>' + (x.worked ? fmt(x.tgt) : '') + '</td><td>' + (x.worked ? fmt(x.prod) : '') + '</td>' +
@@ -2054,7 +2075,8 @@
         var day = sheetDay(w, s, d, r, wi);
         if (isWeekend(r, d)) page.drawRectangle({ x: M, y: y - rowH, width: avail, height: rowH, color: WE });
         T.draw(page, dateShort(r, d), { x: cols[0].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK });
-        T.draw(page, day.op, { x: cols[1].x + 2, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, maxW: cols[1].w - 4 });
+        T.draw(page, day.op, { x: cols[1].x + 2, y: y - rowH + (day.remark ? 6.4 : 3.6), size: day.remark ? 5.2 : 5.6, font: regular, color: INK, maxW: cols[1].w - 4 });
+        if (day.remark) T.draw(page, day.remark, { x: cols[1].x + 2, y: y - rowH + 1.7, size: 4.1, font: regular, color: MUTED, maxW: cols[1].w - 4 });
         T.draw(page, day.hourly ? fmt(day.hourly) : '', { x: cols[2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[2].w, align: 'center' });
         day.vals.forEach(function (v, i2) {
           if (v == null) return;
@@ -2137,7 +2159,7 @@
 
   function sheetMatrix(r) {
     var rows = [], n = daysInMonth(r.month);
-    var head = ['DATE', 'OPERATION NAME', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
+    var head = ['DATE', 'OPERATION NAME', 'REMARK', 'HOUR TARGET'].concat(SHEET_HEAD, ['TARGET', 'PRODUCTION', 'DIFFERENCE', 'EFFICIENCY %', 'WORKER SIGNATURE', 'SV SIGNATURE']);
     var list = liveWorkers(r);
     list.forEach(function (item, k) {
       var w = item.w, wi = item.wi;
@@ -2149,14 +2171,14 @@
       rows.push(head);
       for (var d = 1; d <= n; d++) {
         var x = sheetDay(w, s, d, r, wi);
-        rows.push([dateShort(r, d), x.op, x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
+        rows.push([dateShort(r, d), x.op, x.remark || '', x.hourly ? Math.round(x.hourly * 100) / 100 : ''].concat(
           x.vals.map(function (v) { return v == null ? '' : v; }),
           [x.worked ? Math.round(x.tgt * 100) / 100 : '', x.worked ? Math.round(x.prod * 100) / 100 : '',
            x.worked ? Math.round(x.diff * 100) / 100 : '', x.eff == null ? '' : Math.round(x.eff * 10) / 10, '', '']
         ));
       }
       var T = sheetMonth(r, w, s, n, wi);
-      rows.push(['TOTAL', T.days + ' days', ''].concat(new Array(9).fill(''),
+      rows.push(['TOTAL', T.days + ' days', '', ''].concat(new Array(9).fill(''),
         [Math.round(T.tgt * 100) / 100, Math.round(T.prod * 100) / 100, Math.round(T.diff * 100) / 100, T.eff == null ? '' : Math.round(T.eff * 10) / 10, '', '']));
       if (k < list.length - 1) { rows.push([]); rows.push([]); }
     });
@@ -2579,6 +2601,7 @@
       if (got.days) bits.push('filled ' + got.days + ' ' + (got.days === 1 ? 'day' : 'days'));
       if (got.ops) bits.push('updated ' + got.ops + ' operation ' + (got.ops === 1 ? 'name' : 'names'));
       if (got.cleared) bits.push('cleared ' + got.cleared + ' ' + (got.cleared === 1 ? 'day' : 'days') + ' deleted in Hourly');
+      if (got.remarks) bits.push('carried ' + got.remarks + ' ' + (got.remarks === 1 ? 'remark' : 'remarks'));
       if (got.target) bits.push('target from Hourly');
       var tail = got.kept ? ' Kept the ' + got.kept + ' ' + (got.kept === 1 ? 'day' : 'days') + ' you typed here.' : '';
       var od = got.otherDays || {}, oks = Object.keys(od);
