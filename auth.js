@@ -492,18 +492,7 @@
       window.Cloud.signIn(name, pass, code).then(function (res) {
         if (res && res.ok && (!wantsAdmin || res.admin)) { clearWrong(name); return openDevice(res); }
         if (wantsAdmin) {
-          /* the admin sign-in is checked by the same account, so a wrong password
-             here counts exactly like any other and earns the same wait */
-          var waitA = noteWrong(name);
-          if (waitA > 0) {
-            stillLocal('Too many wrong passwords for ' + name + '. Try again in ' + waitText(waitA) + '.');
-          } else {
-            var eA = triesAll()[triesKey(name)] || {};
-            var leftA = Math.max(0, MAX_TRIES - (Number(eA.fails) || 0));
-            stillLocal('Wrong password for ' + name + '. ' + leftA + (leftA === 1 ? ' try' : ' tries') + ' left before a short wait.');
-          }
-          passIn.value = '';
-          passIn.focus();
+          stillLocal('Could not open the online admin account. Check your username, password and connection, then try again.');
           return;
         }
         /* This SDK reports a wrong password as "invalid credential", the same
