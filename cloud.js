@@ -313,7 +313,18 @@
   function note(kind, key, value) {
     if (viewerDevice()) return;
     if (!CFG.enabled || !CFG.firebase) return;
-    if (!state.signedIn || !value) return;
+    /* saved while this phone is signed out: nothing goes up now, but the record
+       must not stay marked as already-backed-up either, or signing in later
+       would skip it. Taking the id out of the marker puts it back in the queue. */
+    if (!state.signedIn || !value) {
+      if (value) {
+        var m0 = uploadedMarker();
+        var id0 = docId(kind, key);
+        var left0 = (m0.ids || []).filter(function (x) { return x !== id0; });
+        if (left0.length !== (m0.ids || []).length) writeJSON(UPLOADED_KEY, { at: Date.now(), ids: left0 });
+      }
+      return;
+    }
     /* a report deleted on another device stays deleted: an old phone editing it
        must not bring it back */
     var dead = tombstoneFor(key);
@@ -1299,6 +1310,7 @@
     session: function () { return { sid: mine.sid, seq: mine.seq, at: mine.at }; },
     uploadLocal: uploadLocal,
     unsynced: unsynced,
+    waiting: function () { try { return unsynced().length; } catch (e) { return 0; } },
     restore: restore,
     forget: forget,
     sharedManpower: sharedManpower,
