@@ -1604,6 +1604,13 @@
         (r.docs || []).forEach(function (d) {
           if (!d || d.kind !== 'report' || !d.payload) return;
           if (d.owner === uid) return;              /* my own come from this phone */
+          /* a report with nothing in it is not counted or listed as a report */
+          var rr = d.payload.rows || [], hasData = false;
+          for (var i = 0; i < rr.length; i++) {
+            var rw = rr[i] || {};
+            if ((rw.v && Object.keys(rw.v).length) || String(rw.stage || '').trim() || String(rw.worker || '').trim() || String(rw.wid || '').trim() || String(rw.line || '').trim()) { hasData = true; break; }
+          }
+          if (!hasData) return;
           /* two people can have the same date, hall and style, so the entry is
              keyed by the record's own document id, never by that trio */
           var id = d.id || (String(d.owner || '') + '__' + String(d.key || ''));
