@@ -937,6 +937,9 @@
         adopt('report', st.reports);
         adopt('sheet', st.sheets);
         function sweep(kind, store, write) {
+          /* switched off: a record on this phone is never dropped on its own,
+             not even when the account no longer has it */
+          return;
           Object.keys(store).forEach(function (k) {
             if (remote[kind + '|' + k]) return;
             var id = docId(kind, k);
