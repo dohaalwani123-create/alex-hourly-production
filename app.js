@@ -478,9 +478,8 @@
       var r = item.rep, k = item.key;
       if (!r || !k) return;
       r.updated = item.at;
-      if (hasContent(r)) all[k] = r;
-      else if (all[k]) delete all[k];
-      try { if (window.Cloud && all[k]) window.Cloud.note('report', k, r); } catch (e) {}
+      all[k] = r;
+      try { if (window.Cloud) window.Cloud.note('report', k, r); } catch (e) {}
     });
     try { localStorage.setItem(DB, JSON.stringify(all)); setSaveState('saved'); } catch (e) { setSaveState('error'); }
   }
@@ -533,17 +532,9 @@
     rep.name = $('#name').value;
     var canonical = keyOf(rep);
     var k = curKey && all[curKey] === rep && curKey.indexOf(canonical + '#') === 0 ? curKey : canonical;
-    if (hasContent(rep)) all[k] = rep;
-    else {
-      var had = !!all[k];
-      delete all[k];
-      /* one delete per emptying, never a loop with the revive below */
-      if (had && !forgotKeys[k]) {
-        forgotKeys[k] = 1;
-        try { if (window.Cloud && window.Cloud.forget) window.Cloud.forget('report', k); } catch (e) {}
-      }
-    }
-    if (curKey && curKey !== k && !hasContent(all[curKey])) delete all[curKey];
+    /* an emptied report stays until she deletes it herself: nothing in the app
+       removes a record on its own */
+    all[k] = rep;
     curKey = k;
     delete reviveAsk[k];
     delete forgotKeys[k];
