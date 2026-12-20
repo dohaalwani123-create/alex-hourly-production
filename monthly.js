@@ -548,8 +548,6 @@
       '  <div class="mrow one"><label class="fld"><span>Worker</span><select id="sheetWho"></select></label>',
       '    <div class="swk-btns"><button type="button" class="btn" id="sheetAddWorker">+ Worker</button><button type="button" class="btn" id="sheetDelWorker">Remove</button></div>',
       '  </div>',
-      '  <div class="mrow one"><label class="fld"><span>Style</span><input id="sheetPg" dir="auto" list="sheetPgList" autocomplete="off" placeholder="No style"></label></div>',
-      '  <datalist id="sheetPgList"></datalist>',
       '  <div class="mrow" id="sheetFields"></div>',
       '  <div class="mhint"><span>One page per worker in the PDF, the Excel and Print</span><span class="sub" id="sheetHint">the hourly numbers come from that worker&rsquo;s Hourly entries and stay editable</span></div>',
       '</section>',
@@ -2588,6 +2586,16 @@
       var from = recKey(cur.month, cur.pg, cur.line);
       var to = recKey(nextMonth, cur.pg, nextLine);
       if (from === to) return;
+      /* the style is no longer picked in the sheet header: when a sheet already
+         exists for that month and line, open it as it is - whatever style it
+         carries - instead of starting a second empty sheet beside it */
+      if (!store[to]) {
+        var alt = Object.keys(store).filter(function (k) {
+          var x = store[k];
+          return x && String(x.month || '') === nextMonth && norm(x.line) === norm(nextLine);
+        }).sort(function (a, b) { return (Number(store[b].updated) || 0) - (Number(store[a].updated) || 0); })[0];
+        if (alt) { cur.pg = String(store[alt].pg || ''); to = alt; }
+      }
       var had = store[from];
       cur.month = nextMonth;
       cur.line = nextLine;
