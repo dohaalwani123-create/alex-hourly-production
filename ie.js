@@ -122,12 +122,29 @@
     document.head.appendChild(st);
   }
 
+  /* a sheet counts only when it holds something: a worker with a name or an ID,
+     or hours in a day. Opening the sheet tab used to leave an empty document
+     behind, and those must not show up in the directory. */
+  function sheetHasData(p) {
+    if (!p) return false;
+    if (p.days && Object.keys(p.days).length) return true;
+    var workers = Array.isArray(p.workers) ? p.workers : [], sheets = p.sheets || {};
+    for (var i = 0; i < workers.length; i++) {
+      var w = workers[i] || {}, st = sheets[w.id] || {};
+      if (String(w.name || '').trim() || String(st.fingerId || '').trim()) return true;
+      var hrs = st.hours || {};
+      var any = Object.keys(hrs).some(function (d) { return (hrs[d] || []).some(function (x) { return x !== '' && x != null; }); });
+      if (any) return true;
+    }
+    return false;
+  }
+
   /* ---------------- turning the account's records into rows ---------------- */
   function shape(docs, accounts) {
     var rows = [], sheets = 0;
     (docs || []).forEach(function (d) {
       if (!d) return;
-      if (d.kind === 'sheet') { sheets++; return; }
+      if (d.kind === 'sheet') { if (sheetHasData(d.payload)) sheets++; return; }
       if (d.kind !== 'report' || !d.payload) return;
       var p = d.payload;
       var list = Array.isArray(p.rows) ? p.rows : [];
@@ -179,6 +196,7 @@
         if (d.payload.date && d.payload.date > p.last) p.last = d.payload.date;
         if (d.payload.hall) p.halls[d.payload.hall] = 1;
       } else if (d.kind === 'sheet') {
+        if (!sheetHasData(d.payload)) return;
         p.sheets.push(d);
         if (d.payload.month && d.payload.month > p.last) p.last = d.payload.month;
         if (d.payload.line) p.halls[d.payload.line] = 1;
