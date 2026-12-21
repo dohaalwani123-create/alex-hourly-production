@@ -500,7 +500,7 @@
            For a name this phone already knows, that means a wrong password, and
            it counts. A failed sign-up for a name that already exists counts too. */
         if (res && res.reason === 'not-on-list') {
-          stillLocal('This name is not on the team list. Ask Doha to add you, then try again.');
+          stillLocal('Wrong username or password.');
           passIn.value = '';
           return;
         }
