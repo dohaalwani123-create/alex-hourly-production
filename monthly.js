@@ -2412,9 +2412,22 @@
         T.draw(page, h, { x: cols[i].x, y: tableTop - 8.4, size: 4.9, font: bold, color: INK, w: cols[i].w, align: 'center', maxW: cols[i].w - 2 });
       });
 
+      /* the hours' own remarks for this worker: a small reference in the hour
+         cell and a block under the grid, so no column changes width */
+      var remList = [];
+      for (var rd = 1; rd <= n; rd++) {
+        var hrem0 = sheetHourRemarks(w, s, rd);
+        Object.keys(hrem0).forEach(function (h) { remList.push({ d: rd, h: h, text: String(hrem0[h]).trim() }); });
+      }
+      var remH = 0;
+      if (remList.length) {
+        remH = 12;
+        remList.forEach(function (q) { remH += 6.2 + wrapLines(q.text, regular, 5.2, avail - 78, 2).length * 5.6; });
+      }
+
       var footH = 16;
       var rowsTop = tableTop - headH;
-      var rowH = Math.min(13.4, (rowsTop - (M + footH)) / (n + 1));
+      var rowH = Math.min(13.4, (rowsTop - (M + footH + remH)) / (n + 1));
 
       var y = rowsTop;
       for (var d = 1; d <= n; d++) {
@@ -2433,6 +2446,14 @@
         day.vals.forEach(function (v, i2) {
           if (v == null) return;
           T.draw(page, fmt(v), { x: cols[3 + i2].x, y: y - rowH + 3.6, size: 5.6, font: regular, color: INK, w: cols[3 + i2].w, align: 'center' });
+          var hk2 = SHEET_HOURS[day.keys[i2]];
+          if (!hk2) return;
+          for (var q2 = 0; q2 < remList.length; q2++) {
+            if (remList[q2].d === d && remList[q2].h === hk2) {
+              T.draw(page, String(q2 + 1), { x: cols[3 + i2].x + cols[3 + i2].w - 7, y: y - rowH + 9.4, size: 3.4, font: bold, color: INK, w: 6, align: 'right' });
+              break;
+            }
+          }
         });
         var cT = cols[12], cP = cols[13], cD = cols[14], cE = cols[15];
         if (day.worked) {
@@ -2467,6 +2488,23 @@
       }
       page.drawLine({ start: { x: M, y: gridBottom }, end: { x: M + avail, y: gridBottom }, thickness: 0.6, color: LINE });
 
+      /* hour remarks for this worker, under the grid */
+      if (remList.length) {
+        var by2 = gridBottom - 9;
+        T.draw(page, 'HOUR REMARKS', { x: M, y: by2, size: 5.4, font: bold, color: MUTED });
+        by2 -= 7.2;
+        remList.forEach(function (q, qi) {
+          if (by2 < M + 3) return;
+          var head2 = (qi + 1) + '   ' + dateShort(r, q.d) + ' \u00b7 ' + hourText(q.h);
+          T.draw(page, head2, { x: M, y: by2, size: 5.2, font: bold, color: INK, maxW: 74 });
+          var lines = wrapLines(q.text, regular, 5.2, avail - 78, 2);
+          lines.forEach(function (ln, li) {
+            T.draw(page, ln, { x: M + 78, y: by2 - li * 5.6, size: 5.2, font: regular, color: INK, maxW: avail - 78 });
+          });
+          by2 -= 6.2 + (lines.length - 1) * 5.6;
+        });
+      }
+
       T.draw(page, 'Page ' + (wi + 1) + ' of ' + r.workers.length + ' \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target',
         { x: M, y: M - 4, size: 5.4, font: regular, color: MUTED });
     });
@@ -2475,6 +2513,7 @@
   }
 
   function buildSheetPdf(r) {
+    sheetHourIdx = hourRemarkIndex(r);
     return pdfLibsReady().then(function (libs) {
       var PDFLib = libs.PDFLib;
       return PDFLib.PDFDocument.create().then(function (doc) {
