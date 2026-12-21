@@ -488,8 +488,8 @@
       '.ps-brand span{display:block;font-size:6pt;letter-spacing:.12em;text-transform:uppercase;color:#444;margin-top:.5mm}',
       '.ps-meta{border-collapse:collapse;font-size:6.2pt}',
       '.ps-meta td{border:.5pt solid #9aa5b1;padding:.8mm 1.8mm;min-width:24mm}',
-      '.ps-meta i{display:block;font-style:normal;font-size:4.8pt;letter-spacing:.08em;color:#666;font-weight:700}',
-      '.ps-meta b{font-weight:700}',
+      '.ps-meta i{display:block;font-style:normal;font-size:4.8pt;letter-spacing:.08em;color:#666;font-weight:700;margin-bottom:.4mm}',
+      '.ps-meta b{display:block;font-weight:700;line-height:1.3}',
       '.ps-grid{border-collapse:collapse;table-layout:fixed;width:100%;font-size:6.2pt}',
       '.ps-grid th,.ps-grid td{border:.5pt solid #9aa5b1;padding:.55mm .3mm;text-align:center;line-height:1.18;overflow-wrap:anywhere;break-inside:avoid}',
       '.ps-grid th{background:#edf0f3;font-size:5.4pt;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}',
@@ -2533,6 +2533,19 @@
       var T = sheetMonth(r, w, s, n, wi);
       rows.push(['TOTAL', T.days + ' days', ''].concat(new Array(9).fill(''),
         [Math.round(T.tgt * 100) / 100, Math.round(T.prod * 100) / 100, Math.round(T.diff * 100) / 100, T.eff == null ? '' : Math.round(T.eff * 10) / 10, '', '', '', '']));
+      /* the hours' own remarks sit under the rows, so no hour column changes
+         width and every total stays under its own header */
+      var hrRows = [];
+      for (var hd = 1; hd <= n; hd++) {
+        var hrem = sheetHourRemarks(w, s, hd);
+        Object.keys(hrem).forEach(function (h) { hrRows.push([dateShort(r, hd), hourText(h), hrem[h]]); });
+      }
+      if (hrRows.length) {
+        rows.push([]);
+        rows.push(['HOUR REMARKS']);
+        rows.push(['NO', 'DATE', 'HOUR', 'REMARK']);
+        hrRows.forEach(function (q, qi) { rows.push([qi + 1, q[0], q[1], q[2]]); });
+      }
       if (k < list.length - 1) { rows.push([]); rows.push([]); }
     });
     return rows;
@@ -2953,7 +2966,9 @@
     });
     $('#sheetXlsBtn').addEventListener('click', function () {
       try {
-        var bytes = xlsxFromRows(sheetMatrix(rec()), 'Sheet');
+        var r0 = rec();
+        sheetHourIdx = hourRemarkIndex(r0);
+        var bytes = xlsxFromRows(sheetMatrix(r0), 'Sheet');
         if (saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), sheetFileName('xlsx'))) flash('Excel saved \u00b7 if it opens read-only, tap Edit a Copy once');
       } catch (e) { flash('Excel export failed: ' + e.message); }
     });
