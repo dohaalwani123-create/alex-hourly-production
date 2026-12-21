@@ -184,6 +184,31 @@ window.PDFBuilder = (function () {
 
     var pageObjs = [];
 
+    /* an hour's own remark: a small reference in the hour cell and a spelled-out
+       block under the table, so no column ever has to grow for it */
+    var remRefs = [], remMap = {};
+    snap.rows.forEach(function (r, ri) {
+      var order = snap.hours.slice();
+      Object.keys(r.rem || {}).forEach(function (h) { if (order.indexOf(h) === -1) order.push(h); });
+      order.forEach(function (h) {
+        var t = r.rem && r.rem[h] ? String(r.rem[h]).trim() : '';
+        if (!t) return;
+        remRefs.push({ n: remRefs.length + 1, row: r, ri: ri, h: h, text: t });
+        remMap[ri + '|' + h] = remRefs.length;
+      });
+    });
+    function wrapPdf(txt, font, size, maxW) {
+      var words = String(txt == null ? '' : txt).split(/\s+/), lines = [], cur = '';
+      for (var i = 0; i < words.length; i++) {
+        var t = cur ? cur + ' ' + words[i] : words[i];
+        if (T.measure(t, font, size) <= maxW || !cur) cur = t;
+        else { lines.push(cur); cur = words[i]; }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+
+    var pageStart = 0;
     pages.forEach(function (chunk, pi) {
       var page = doc.addPage([PAGE_W, PAGE_H]);
       pageObjs.push(page);
@@ -228,6 +253,7 @@ window.PDFBuilder = (function () {
       }
 
       chunk.forEach(function (r, ri) {
+        var gi = pageStart + ri;
         var ry = y - ROW_H;
         if (ri % 2 === 1) {
           page.drawRectangle({ x: M, y: ry, width: avail, height: ROW_H, color: STRIPE });
@@ -247,7 +273,11 @@ window.PDFBuilder = (function () {
             text = cell ? cell.total.toLocaleString('en-US') : '';
             if (!cell) color = rgb(0.7, 0.73, 0.76);
           }
-          if (!text) return;
+          var refNo = c.hour ? remMap[gi + '|' + c.hour] : 0;
+          if (!text) {
+            if (refNo) T.draw(page, String(refNo), { x: c.x + c.px - 8, y: ry + ROW_H - 9, size: 5, font: bold, color: INK, w: 7, align: 'right' });
+            return;
+          }
           var size = 8.2, max = c.px - 8;
           var lines = [text];
           if (c.k === 'worker' || c.k === 'stage' || c.k === 'line') {
@@ -267,6 +297,7 @@ window.PDFBuilder = (function () {
               size: size, font: f, color: color, w: c.align === 'left' ? max : c.px,
               align: c.k === 'worker' && AR.test(line.charAt(0)) ? 'right' : c.align, maxW: max });
           });
+          if (refNo) T.draw(page, String(refNo), { x: c.x + c.px - 8, y: ry + ROW_H - 9, size: 5, font: bold, color: INK, w: 7, align: 'right' });
         });
         /* grid line */
         page.drawLine({ start: { x: M, y: ry }, end: { x: M + avail, y: ry }, thickness: 0.5, color: LINE });
@@ -280,6 +311,27 @@ window.PDFBuilder = (function () {
         page.drawLine({ start: { x: c.x, y: top }, end: { x: c.x, y: y }, thickness: 0.5, color: LINE });
       });
       page.drawRectangle({ x: M, y: y, width: avail, height: top - y, borderColor: LINE, borderWidth: 0.7 });
+
+      /* hour remarks for the rows on this page */
+      var pageRefs = remRefs.filter(function (q) { return q.ri >= pageStart && q.ri < pageStart + chunk.length; });
+      if (pageRefs.length) {
+        y -= 13;
+        T.draw(page, 'HOUR REMARKS', { x: M, y: y, size: 6.4, font: bold, color: MUTED });
+        y -= 9;
+        pageRefs.forEach(function (q) {
+          if (y < FOOT_Y + 26) return;
+          var head = q.n + '   #' + q.row.no + ' \u00b7 ' + (snap.labels[q.h] || q.h) + ' \u00b7 ' + (q.row.worker || 'no name');
+          T.draw(page, head, { x: M, y: y, size: 6.6, font: bold, color: INK, maxW: avail });
+          var lines = wrapPdf(q.text, regular, 6.8, avail - 12);
+          y -= 8;
+          lines.forEach(function (ln) {
+            if (y < FOOT_Y + 22) return;
+            T.draw(page, ln, { x: M + 8, y: y, size: 6.8, font: regular, color: INK, maxW: avail - 12 });
+            y -= 8;
+          });
+        });
+      }
+      pageStart += chunk.length;
 
       /* signature block on the last page */
       if (pi === pages.length - 1 && y - 60 > FOOT_Y + 20) {
