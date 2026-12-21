@@ -346,6 +346,45 @@ window.XLSXBuilder = (function () {
       rr++;
     });
 
+    /* hour remarks: a block under the rows, so no hour column changes width and
+       every total stays where it was */
+    var hrRows = [];
+    snap.rows.forEach(function (rd) {
+      var rem = rd.rem || {};
+      var order = snap.hours.slice();
+      Object.keys(rem).forEach(function (h) { if (order.indexOf(h) === -1) order.push(h); });
+      order.forEach(function (h) {
+        var t = rem[h] ? String(rem[h]).trim() : '';
+        if (t) hrRows.push({ row: rd, h: h, text: t });
+      });
+    });
+    if (hrRows.length) {
+      var lastCol = colName(nCols - 1);
+      rr++;
+      rows.push(rowXml(rr, [{ v: 'Hour remarks', s: S.h2 }], 22));
+      rr++;
+      rows.push(rowXml(rr, [
+        { v: 'No', s: S.head },
+        { v: 'Operation', s: S.head },
+        { v: 'Operator', s: S.head },
+        { v: 'Hour', s: S.head },
+        { v: 'Remark', s: S.head }
+      ], 22));
+      merges.push('E' + rr + ':' + lastCol + rr);
+      rr++;
+      hrRows.forEach(function (x, i) {
+        rows.push(rowXml(rr, [
+          { v: i + 1, s: S.num },
+          { v: '#' + x.row.no + (x.row.op ? ' ' + x.row.op : ''), s: S.text },
+          { v: x.row.worker || '', s: S.text },
+          { v: snap.labels[x.h] || x.h, s: S.center },
+          { v: x.text, s: S.text }
+        ], 16));
+        merges.push('E' + rr + ':' + lastCol + rr);
+        rr++;
+      });
+    }
+
     var noteRow = rr + 1;
     rows.push(rowXml(noteRow, [{ v: 'Generated ' + stamp(snap) + ' · Alex Apparels hourly production', s: S.note }], 16));
 
