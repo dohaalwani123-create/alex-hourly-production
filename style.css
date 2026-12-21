@@ -1202,3 +1202,32 @@ body.alex-admin-viewer:not(.view-person) > dialog{display:none!important}
 .carry-note .cn-txt span{font-size:12px;color:#4a5b6b;line-height:1.35}
 .carry-note .btn{margin-left:auto;flex:none}
 @media print{.carry-note{display:none !important}}
+
+/* ---------------- a remark for one hour ---------------- */
+/* On screen an hour that carries a remark shows a small dot in its corner, so
+   she can see at a glance which hours have one without opening them. */
+.hr[data-rem="1"]::after{
+  content:"";position:absolute;top:5px;right:5px;width:4px;height:4px;border-radius:50%;
+  background:var(--brand);opacity:.75;
+}
+table.grid .hr[data-rem="1"]::after{top:1px;right:1px;width:3px;height:3px}
+/* In print the remark never widens an hour column: the cell keeps its number and
+   gets a small reference, and every remark is spelled out under the table. */
+.paper-remarks{display:none}
+@media print{
+  .paper-remarks{display:block;margin-top:3.5mm;break-inside:avoid}
+  .pr-h{display:block;font-size:7pt;letter-spacing:.12em;text-transform:uppercase;color:#444;margin-bottom:1.2mm;font-weight:700}
+  .pr-list{list-style:none;margin:0;padding:0;columns:2;column-gap:9mm;font-size:7.5pt;line-height:1.35}
+  .pr-list li{break-inside:avoid;margin:0 0 1mm}
+  .pr-list li b{display:inline-block;min-width:4mm;font-weight:800;color:#0f1720}
+  .pr-list li span{color:#333}
+  .pr-list li em{display:block;font-style:italic;color:#111;margin-left:4mm}
+  sup.pr-ref{font-size:5.5pt;vertical-align:super;font-weight:800;margin-left:.2mm}
+  /* the worker sheet prints one page per worker: its remarks sit under the grid */
+  .ps-remarks{margin-top:2.5mm;break-inside:avoid;font-size:7pt;color:#222}
+  .ps-remarks b.ps-rm-h{display:block;font-size:6.4pt;letter-spacing:.12em;text-transform:uppercase;color:#444;margin-bottom:.8mm}
+  .ps-remarks ul{list-style:none;margin:0;padding:0;columns:2;column-gap:8mm}
+  .ps-remarks li{break-inside:avoid;margin:0 0 .6mm}
+  .ps-remarks li b{display:inline-block;min-width:3.6mm;font-weight:800}
+  .ps-remarks li em{font-style:italic;color:#111}
+}
