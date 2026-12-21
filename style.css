@@ -1217,7 +1217,7 @@ table.grid .hr[data-rem="1"]::after{top:1px;right:1px;width:3px;height:3px}
 @media print{
   .paper-remarks{display:block;margin-top:3.5mm;break-inside:avoid}
   .pr-h{display:block;font-size:7pt;letter-spacing:.12em;text-transform:uppercase;color:#444;margin-bottom:1.2mm;font-weight:700}
-  .pr-list{list-style:none;margin:0;padding:0;columns:2;column-gap:9mm;font-size:7.5pt;line-height:1.35}
+  .pr-list{list-style:none;margin:0;padding:0;font-size:7.5pt;line-height:1.35}
   .pr-list li{break-inside:avoid;margin:0 0 1mm}
   .pr-list li b{display:inline-block;min-width:4mm;font-weight:800;color:#0f1720}
   .pr-list li span{color:#333}
@@ -1226,7 +1226,7 @@ table.grid .hr[data-rem="1"]::after{top:1px;right:1px;width:3px;height:3px}
   /* the worker sheet prints one page per worker: its remarks sit under the grid */
   .ps-remarks{margin-top:2.5mm;break-inside:avoid;font-size:7pt;color:#222}
   .ps-remarks b.ps-rm-h{display:block;font-size:6.4pt;letter-spacing:.12em;text-transform:uppercase;color:#444;margin-bottom:.8mm}
-  .ps-remarks ul{list-style:none;margin:0;padding:0;columns:2;column-gap:8mm}
+  .ps-remarks ul{list-style:none;margin:0;padding:0}
   .ps-remarks li{break-inside:avoid;margin:0 0 .6mm}
   .ps-remarks li b{display:inline-block;min-width:3.6mm;font-weight:800}
   .ps-remarks li em{font-style:italic;color:#111}
