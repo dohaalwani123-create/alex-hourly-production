@@ -669,32 +669,6 @@
     if (!m[k]) { m[k] = 1; writeJSON(REMOTE_KEY, m); }
   }
 
-  /* a record that holds nothing must never win over one that holds work: a
-     phone that opened the same day and touched it, but typed nothing, would
-     otherwise keep its empty copy for ever and never show what the account has */
-  function payloadHasData(kind, p) {
-    if (!p) return false;
-    if (kind === 'report') {
-      var rows = p.rows || [];
-      for (var i = 0; i < rows.length; i++) {
-        var r = rows[i] || {};
-        if (r.v && Object.keys(r.v).length) return true;
-        if (String(r.stage || '').trim() || String(r.worker || '').trim() || String(r.wid || '').trim() || String(r.line || '').trim()) return true;
-      }
-      return false;
-    }
-    if (kind === 'sheet') {
-      var hours = p.hours || {}, ops = p.ops || {}, days = Object.keys(hours).concat(Object.keys(ops));
-      for (var j = 0; j < days.length; j++) {
-        var d = days[j];
-        if (hours[d] != null && String(hours[d]) !== '') return true;
-        if (ops[d] && Object.keys(ops[d]).length) return true;
-      }
-      return false;
-    }
-    return false;
-  }
-
   function mergeDocs(docs, quiet) {
     if (!docs || !docs.length) return { added: 0, updated: 0, removed: 0 };
     var st = localStore();
@@ -713,11 +687,11 @@
       if (d.kind === 'report') {
         var have = st.reports[d.key];
         if (!have) { st.reports[d.key] = d.payload; added++; }
-        else if (newer(at, have.updated) || (!payloadHasData('report', have) && payloadHasData('report', d.payload))) { st.reports[d.key] = d.payload; updated++; }
+        else if (newer(at, have.updated)) { st.reports[d.key] = d.payload; updated++; }
       } else if (d.kind === 'sheet') {
         var hs = st.sheets[d.key];
         if (!hs) { st.sheets[d.key] = d.payload; added++; }
-        else if (newer(at, hs.updated) || (!payloadHasData('sheet', hs) && payloadHasData('sheet', d.payload))) { st.sheets[d.key] = d.payload; updated++; }
+        else if (newer(at, hs.updated)) { st.sheets[d.key] = d.payload; updated++; }
       } else if (d.kind === 'manpower') {
         if (!st.manpower) { st.manpower = d.payload; added++; }
       }
