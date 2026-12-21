@@ -499,6 +499,11 @@
            error as an unknown account, so the app asks for the team code first.
            For a name this phone already knows, that means a wrong password, and
            it counts. A failed sign-up for a name that already exists counts too. */
+        if (res && res.reason === 'not-on-list') {
+          stillLocal('This name is not on the team list. Ask Doha to add you, then try again.');
+          passIn.value = '';
+          return;
+        }
         var knownHere = !!userByName(readReg(), name);
         var wrongPass = !!(res && (res.reason === 'signin-failed' || res.reason === 'create-failed' ||
           (res.reason === 'needs-code' && knownHere)));
