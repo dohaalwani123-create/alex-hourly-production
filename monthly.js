@@ -2211,6 +2211,57 @@
     } else sheetIdNote(w, s);
   }
 
+  /* ---------------- per-hour remarks, for the printed sheet ---------------- */
+  /* The Hourly tab is where an hour's remark is written, and it belongs to that
+     day's row. The printed sheet reads them straight from the reports (one pass
+     over the month) instead of copying them into the sheet, so nothing can go
+     stale and nothing has to be typed twice. */
+  var sheetHourIdx = null;
+
+  function hourRemarkIndex(r) {
+    var idx = { byId: {}, byName: {} };
+    var month = String((r && r.month) || '').slice(0, 7);
+    var all = hourlyReports();
+    Object.keys(all).forEach(function (k) {
+      var rep = all[k];
+      if (!rep) return;
+      var day = String(rep.date || '').slice(0, 10);
+      if (month && day.slice(0, 7) !== month) return;
+      var dn = String(Number(day.slice(8, 10)));
+      (rep.rows || []).forEach(function (row) {
+        var hr = row && row.hr;
+        if (!hr || typeof hr !== 'object') return;
+        var keys = Object.keys(hr).filter(function (h) { return String(hr[h] || '').trim(); });
+        if (!keys.length) return;
+        var wid = norm(row.wid), nm = norm(row.worker), spots = [];
+        if (wid) spots.push([idx.byId, wid]);
+        if (nm) spots.push([idx.byName, nm]);
+        spots.forEach(function (spot) {
+          var store = spot[0], id = spot[1];
+          if (!store[id]) store[id] = {};
+          if (!store[id][dn]) store[id][dn] = {};
+          keys.forEach(function (h) {
+            var txt = String(hr[h]).trim();
+            var cur = store[id][dn][h];
+            if (!cur) store[id][dn][h] = txt;
+            else if (cur !== txt && cur.split(' / ').indexOf(txt) === -1) store[id][dn][h] = cur + ' / ' + txt;
+          });
+        });
+      });
+    });
+    return idx;
+  }
+
+  function sheetHourRemarks(w, s, d) {
+    var idx = sheetHourIdx;
+    if (!idx) return {};
+    var fid = norm(s && s.fingerId), nm = norm(w && w.name);
+    var got = (fid && idx.byId[fid] && idx.byId[fid][d]) || (nm && idx.byName[nm] && idx.byName[nm][d]) || null;
+    return got || {};
+  }
+
+  function hourText(h) { return String(h || '').replace('.', ':'); }
+
   /* ---------------- sheet print (one page per worker) ---------------- */
   function sheetPageHtml(r, w, idx, last, total) {
     var s = sheetOf(r, w);
@@ -2234,12 +2285,24 @@
       '</tr></table></div>' +
       '<table class="ps-grid"><colgroup>' + widths.map(function (x) { return '<col style="width:' + (x / sum * 100) + '%">'; }).join('') + '</colgroup>' +
       '<thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+    /* the hour columns keep their width: a remark is a small number in the cell
+       and a line under the grid, never extra text inside the column */
+    var remSeq = [];
+    function remSup(dayNo, hk, txt) {
+      remSeq.push({ d: dayNo, h: hk, t: txt });
+      return '<sup class="pr-ref">' + remSeq.length + '</sup>';
+    }
     for (var d = 1; d <= n; d++) {
       var x = sheetDay(w, s, d, r, idx);
+      var hrem = sheetHourRemarks(w, s, d);
       html += '<tr class="' + (isWeekend(r, d) ? 'we' : '') + '">' +
         '<td>' + dateShort(r, d) + '</td><td class="lft">' + esc(x.op) + '</td>' +
         '<td>' + (x.hourly ? fmt(x.hourly) : '') + '</td>' +
-        x.vals.map(function (v) { return '<td>' + (v == null ? '' : fmt(v)) + '</td>'; }).join('') +
+        x.vals.map(function (v, i) {
+          var hk = SHEET_HOURS[x.keys[i]];
+          var txt = hk ? String(hrem[hk] || '').trim() : '';
+          return '<td>' + (v == null ? '' : fmt(v)) + (txt ? remSup(d, hk, txt) : '') + '</td>';
+        }).join('') +
         '<td>' + (x.worked ? fmt(x.tgt) : '') + '</td><td>' + (x.worked ? fmt(x.prod) : '') + '</td>' +
         '<td>' + (x.worked ? (x.diff > 0 ? '+' : '') + fmt(x.diff) : '') + '</td>' +
         '<td>' + (x.eff == null ? '' : Math.round(x.eff) + '%') + '</td><td></td><td></td>' +
@@ -2251,6 +2314,11 @@
       '<td>' + (T.tgt ? fmt(T.tgt) : '') + '</td><td>' + (T.prod ? fmt(T.prod) : '') + '</td>' +
       '<td>' + (T.days ? (T.diff > 0 ? '+' : '') + fmt(T.diff) : '') + '</td>' +
       '<td>' + (T.eff == null ? '' : T.eff.toFixed(1) + '%') + '</td><td></td><td></td></tr></tfoot></table>' +
+      (remSeq.length
+        ? '<div class="ps-remarks"><b class="ps-rm-h">Hour remarks</b><ul>' + remSeq.map(function (q, j) {
+            return '<li><b>' + (j + 1) + '</b><span>' + dateShort(r, q.d) + ' \u00b7 ' + esc(hourText(q.h)) + '</span> <em dir="auto">' + esc(q.t) + '</em></li>';
+          }).join('') + '</ul></div>'
+        : '') +
       '<p class="ps-note">Page ' + (idx + 1) + ' of ' + (total || r.workers.length) + ' \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target</p>' +
       '</div>';
     return html;
@@ -2258,6 +2326,9 @@
 
   function prepareSheetPrint() {
     var r = rec();
+    sheetHourIdx = hourRemarkIndex(r);
+    var hrBox = document.getElementById('paperRemarks');
+    if (hrBox) { hrBox.innerHTML = ''; hrBox.hidden = true; }
     var brand = $('.print-head .ph-brand span');
     if (brand) brand.textContent = 'Monthly worker sheet';
     var box = $('#phMeta');
