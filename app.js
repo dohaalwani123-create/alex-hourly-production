@@ -273,6 +273,13 @@
       ['line', 'stage', 'worker', 'wid', 'wline', 'target', 'pg', 'remark6s', 'remark'].forEach(function (f) {
         row[f] = row[f] == null ? '' : String(row[f]);
       });
+      /* a remark written for one hour sits beside that hour's number, keyed the
+         same way, so it travels with the report and prints with the hour */
+      if (!row.hr || typeof row.hr !== 'object' || Array.isArray(row.hr)) row.hr = {};
+      Object.keys(row.hr).forEach(function (h) {
+        var t = row.hr[h] == null ? '' : String(row.hr[h]).trim();
+        if (t) row.hr[h] = t; else delete row.hr[h];
+      });
       row.stage = stageText(row.stage);
       return row;
     });
@@ -298,6 +305,7 @@
         if (!free) return;
         delete v[k];
         v[free] = val;
+        if (row.hr && row.hr[k] != null) { row.hr[free] = row.hr[k]; delete row.hr[k]; }
         r.migrated = 1;
       });
     });
@@ -309,7 +317,7 @@
     if (r.name || r.pg || (r.break && r.break !== DEFAULT_BREAK)) return true;
     if (r.dept && r.dept !== DEFAULT_DEPT) return true;
     return r.rows.some(function (row) {
-      return !!(row.line || row.stage || row.worker || row.wid || row.target || row.pg || row.remark6s || row.remark) || Object.keys(row.v || {}).some(function (h) { return hasEntry(row.v[h]); });
+      return !!(row.line || row.stage || row.worker || row.wid || row.target || row.pg || row.remark6s || row.remark) || Object.keys(row.v || {}).some(function (h) { return hasEntry(row.v[h]); }) || Object.keys(row.hr || {}).some(function (h) { return String(row.hr[h] || '').trim(); });
     });
   }
 
@@ -810,7 +818,7 @@
         var arr = r.v && r.v[h];
         var has = hasEntry(arr);
         var ex = isExtraHour(h);
-        return '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
+        return '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '" data-rem="' + ((r.hr && r.hr[h]) ? 1 : 0) + '" title="' + esc((r.hr && r.hr[h]) || '') + '">' +
           '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
           '<span class="hr-b"></span></button>';
@@ -909,8 +917,8 @@
         var arr = r.v && r.v[h];
         var has = hasEntry(arr);
         var ex = isExtraHour(h);
-        return '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '"' +
-          (ex ? ' title="Kept from the other break window"' : '') + '>' +
+        return '<button type="button" class="hr' + (ex ? ' hr-extra' : '') + '" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '" data-rem="' + ((r.hr && r.hr[h]) ? 1 : 0) + '"' +
+          (ex ? ' title="Kept from the other break window"' : (r.hr && r.hr[h]) ? ' title="' + esc(r.hr[h]) + '"' : '') + '>' +
           '<span class="hr-t">' + hourLabel(h) + (ex ? '*' : '') + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '+') + '</span>' +
           '<span class="hr-b"></span></button>';
@@ -981,7 +989,7 @@
       hs.forEach(function (h, j) {
         var arr = r.v && r.v[h];
         var has = hasEntry(arr);
-        cells += '<td class="c-num' + (isExtraHour(h) ? ' c-extra' : '') + '"><button type="button" class="hr" data-view="grid" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '">' +
+        cells += '<td class="c-num' + (isExtraHour(h) ? ' c-extra' : '') + '"><button type="button" class="hr" data-view="grid" data-i="' + i + '" data-h="' + h + '" data-empty="' + (has ? 0 : 1) + '" data-rem="' + ((r.hr && r.hr[h]) ? 1 : 0) + '" title="' + esc((r.hr && r.hr[h]) || '') + '">' +
           '<span class="hr-t">' + hourLabel(h) + '</span>' +
           '<span class="hr-v">' + (has ? fmt(cellTotal(arr)) : '') + '</span>' +
           '<span class="hr-b"></span></button></td>';
@@ -1434,6 +1442,8 @@
     var row = rep.rows[i];
     var arr = row.v && row.v[h];
     $('#hOutput').value = hasEntry(arr) ? String(cellTotal(arr)) : '';
+    var rEl = $('#hRemark');
+    if (rEl) rEl.value = (row.hr && row.hr[h]) || '';
     $('#hTitle').textContent = hourLabel(h);
     $('#hSub').textContent = rowLabel(row, i);
     var tgt = $('#hTarget');
@@ -1471,6 +1481,15 @@
     var old = row.v[hCur.h];
     if (raw === '') delete row.v[hCur.h];
     else if (!hasEntry(old) || Number(raw) !== cellTotal(old)) row.v[hCur.h] = Number(raw);
+    /* the remark for this hour is saved with the hour itself, so typing the
+       number alone behaves exactly as before and nothing extra has to be pressed */
+    var remEl = $('#hRemark');
+    if (remEl) {
+      var remTxt = String(remEl.value || '').trim();
+      if (!row.hr) row.hr = {};
+      if (remTxt) row.hr[hCur.h] = remTxt;
+      else if (row.hr[hCur.h] != null) delete row.hr[hCur.h];
+    }
     save();
     refresh();
     return true;
@@ -1893,6 +1912,7 @@
           worker: r.worker,
           target: num(r.target),
           cells: cells,
+          rem: r.hr || {},
           total: rowTotal(r),
           targetTotal: rowTarget(r),
           attain: rowTarget(r) ? rowTotal(r) / rowTarget(r) : null
@@ -2024,15 +2044,38 @@
     var html = '<table class="paper-grid"><colgroup>' + widths.map(function (w) { return '<col style="width:' + (w * 100 / totalWidth) + '%">'; }).join('') + '</colgroup>' +
       '<thead><tr>' + headers.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
     function td(value) { return '<td dir="auto">' + esc(value) + '</td>'; }
+    /* an hour's own remark is printed as a small number in the hour's cell and
+       spelled out under the table, so a column never has to grow for it */
+    var remList = [];
+    function remRef(row, h) {
+      var t = row.rem && row.rem[h] ? String(row.rem[h]).trim() : '';
+      if (!t) return '';
+      remList.push({ n: remList.length + 1, row: row, h: h, text: t });
+      return '<sup class="pr-ref">' + remList.length + '</sup>';
+    }
     snap.rows.forEach(function (r) {
       html += '<tr>' + td('#' + r.no) + td(r.worker) + td(r.op) + td(r.target || '');
       snap.hours.forEach(function (h, i) {
         if (i === snap.breakIndex) html += '<td class="paper-break"></td>';
-        html += td(r.cells[h] ? fmt(r.cells[h].total) : '');
+        html += '<td dir="auto">' + (r.cells[h] ? fmt(r.cells[h].total) : '') + remRef(r, h) + '</td>';
+      });
+      /* an hour kept outside the printed schedule still shows its remark */
+      Object.keys(r.rem || {}).forEach(function (h) {
+        if (snap.hours.indexOf(h) === -1) remRef(r, h);
       });
       html += td(fmt(r.total)) + '</tr>';
     });
     $('#paperTable').innerHTML = html + '</tbody></table>';
+    var remBox = document.getElementById('paperRemarks');
+    if (remBox) {
+      if (!remList.length) { remBox.innerHTML = ''; remBox.hidden = true; }
+      else {
+        remBox.hidden = false;
+        remBox.innerHTML = '<b class="pr-h">Hour remarks</b><ul class="pr-list">' + remList.map(function (x) {
+          return '<li><b>' + x.n + '</b><span>#' + x.row.no + ' \u00b7 ' + esc((snap.labels && snap.labels[x.h]) || hourLabel(x.h)) + ' \u00b7 ' + esc(x.row.worker || 'no name') + '</span><em dir="auto">' + esc(x.text) + '</em></li>';
+        }).join('') + '</ul>';
+      }
+    }
 
     $('#printNote').textContent = (snap.hours.length > snap.winCount ? '* Kept entries outside the selected schedule are included in actual output. ' : '') + 'Generated ' + new Date().toLocaleString('en-GB', {
       day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
@@ -2265,6 +2308,10 @@
     });
     $('#hOutput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); saveHour(hCur.i + 1 < rep.rows.length); }
+    });
+    /* the remark box is reached with Tab or a tap; Enter in it saves the hour */
+    if ($('#hRemark')) $('#hRemark').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveHour(false); }
     });
 
     $('#hSave').addEventListener('click', saveHour);
