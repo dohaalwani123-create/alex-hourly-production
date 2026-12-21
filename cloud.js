@@ -538,24 +538,17 @@
      document is what the invite code buys. Doing this on every sign-in means a
      half-finished signup (created in Auth, refused by the rules) is repaired on
      the next attempt instead of leaving a dead account behind. */
+  /* Only a name that is already on the team list can open the app. The list is
+     the members collection, one document per person keyed by their account id;
+     a name that is not there is refused here and the account rules refuse it
+     again at the data, so a refused name can neither read nor write anything. */
   function ensureMember(b, user, name, code) {
-    var join = function () {
-      return b.join(user.uid, name, code).then(function () {
-        return { ok: true, created: true };
-      }).catch(function (e) {
-        return { ok: false, reason: 'create-failed', error: String(e && e.message || e) };
-      });
-    };
-    if (!b.getMember) return code ? join() : Promise.resolve({ ok: false, reason: 'needs-code' });
+    if (!b.getMember) return Promise.resolve({ ok: false, reason: 'not-on-list' });
     return b.getMember(user.uid).then(function (m) {
       if (m && typeof m === 'object') return { ok: true, created: false, admin: m.role === 'admin' };
-      if (!code) return { ok: false, reason: 'needs-code' };
-      return join();
+      return { ok: false, reason: 'not-on-list' };
     }).catch(function () {
-      /* the rules are not published yet, so the member document cannot be read:
-         try to create it, which is the only useful thing left to do */
-      if (!code) return { ok: false, reason: 'needs-code' };
-      return join();
+      return { ok: false, reason: 'not-on-list' };
     });
   }
 
@@ -587,22 +580,12 @@
           return { ok: true, created: m.created, uid: user.uid, admin: !!m.admin };
         });
       }).catch(function (err) {
-        /* an unknown account is created here, once, with the invite code */
-        if (!/user-not-found|invalid-credential|invalid-login/i.test(String(err && err.code || err))) {
-          return { ok: false, reason: 'signin-failed', error: String(err && err.message || err) };
+        /* no account is ever created here: a new name is refused, and adding a
+           person stays with the account owner */
+        if (/user-not-found|invalid-credential|invalid-login/i.test(String(err && err.code || err))) {
+          return { ok: false, reason: 'not-on-list' };
         }
-        if (!code) return { ok: false, reason: 'needs-code' };
-        return b.signUp(name, pass).then(function (user) {
-          return ensureMember(b, user, name, code).then(function (m) {
-            if (!m.ok) return m;
-            state.signedIn = true;
-            state.name = String(name || '');
-            state.uid = String(user.uid || '');
-            return { ok: true, created: true, uid: user.uid };
-          });
-        }).catch(function (e2) {
-          return { ok: false, reason: 'create-failed', error: String(e2 && e2.message || e2) };
-        });
+        return { ok: false, reason: 'signin-failed', error: String(err && err.message || err) };
       });
     }).catch(function (e) {
       return { ok: false, reason: 'unavailable', error: String(e && e.message || e) };
