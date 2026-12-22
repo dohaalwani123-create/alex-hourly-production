@@ -234,7 +234,7 @@
     if (!out.length) {
       for (var i = 0; i < 5; i++) out.push({ name: '', stage: '', target: 0 });
     }
-    return out.slice(0, 10);
+    return out;
   }
 
   /* ---------------- values ---------------- */
@@ -842,7 +842,7 @@
     });
     ['Shoulder', 'Neck', 'Sleeves', 'Side seam', 'Hemming', 'Collar', 'Cuff', 'Placket', 'Bottom hem', 'QC', 'Ironing', 'Packing']
       .forEach(add);
-    return out.slice(0, 24);
+    return out;
   }
 
   function openStage(i) {
@@ -1444,6 +1444,7 @@
   var SHEET_HOURS = ['8.30', '9.30', '10.30', '11.30', '12.30', '2.30', '3.30', '4.30', '5.30'];
   var SHEET_HEAD = ['1st H', '2nd H', '3rd H', '4th H', '5th H', '6th H', '7th H', '8th H', '9th H'];
   var sheetCur = { w: 0 };
+  var sheetWhoSig = '';
 
   function numOf(v) {
     if (!Array.isArray(v)) return num(v);
@@ -2110,7 +2111,13 @@
         return '<option value="n:' + esc(p.name) + '|' + esc(p.fid) + '">' + esc(label) + '</option>';
       }).join('') + '</optgroup>';
     }
-    $('#sheetWho').innerHTML = whoHtml;
+    /* with a long list the dropdown is only rebuilt when the list itself
+       changes, so typing in the sheet never waits for hundreds of options */
+    var whoSig = r.workers.map(function (x) {
+      var sx = sheetOf(r, x) || {};
+      return String(x && x.id) + '|' + String((x && x.name) || '') + '|' + String(sx.fingerId || '');
+    }).join('\u0001');
+    if (whoSig !== sheetWhoSig) { sheetWhoSig = whoSig; $('#sheetWho').innerHTML = whoHtml; }
     var searchEl = $('#sheetWhoSearch');
     if (searchEl && searchEl.value) filterWho(searchEl.value);
 
@@ -2319,7 +2326,7 @@
             return '<li><b>' + (j + 1) + '</b><span>' + dateShort(r, q.d) + ' \u00b7 ' + esc(hourText(q.h)) + '</span> <em dir="auto">' + esc(q.t) + '</em></li>';
           }).join('') + '</ul></div>'
         : '') +
-      '<p class="ps-note">Page ' + (idx + 1) + ' of ' + (total || r.workers.length) + ' \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target</p>' +
+      '<p class="ps-note">Page 1 of 1 \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target</p>' +
       '</div>';
     return html;
   }
@@ -2335,10 +2342,9 @@
     if (box) box.innerHTML = '';
     var ph = $('.print-head');
     if (ph) ph.style.display = 'none';
-    var list = liveWorkers(r);
-    $('#paperTable').innerHTML = list.map(function (item, k) {
-      return sheetPageHtml(r, item.w, item.wi, k === list.length - 1, list.length);
-    }).join('');
+    /* the sheet prints the worker she picked, on his own page */
+    var only = r.workers[sheetCur.w];
+    $('#paperTable').innerHTML = only ? sheetPageHtml(r, only, sheetCur.w, true, 1) : '';
     $('#printNote').textContent = '';
   }
 
@@ -2376,7 +2382,9 @@
       return lines.length ? lines : [''];
     }
 
-    liveWorkers(r).forEach(function (item) {
+    /* one page: the worker she picked */
+    var onlyOne = r.workers[sheetCur.w];
+    (onlyOne ? [{ w: onlyOne, wi: sheetCur.w }] : []).forEach(function (item) {
       var w = item.w, wi = item.wi;
       var s = sheetOf(r, w);
       var page = doc.addPage([PAGE_W, PAGE_H]);
@@ -2505,7 +2513,7 @@
         });
       }
 
-      T.draw(page, 'Page ' + (wi + 1) + ' of ' + r.workers.length + ' \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target',
+      T.draw(page, 'Page 1 of 1 \u00b7 grey rows are Fridays \u00b7 target = hour target \u00d7 hours worked \u00b7 efficiency = production \u00f7 target',
         { x: M, y: M - 4, size: 5.4, font: regular, color: MUTED });
     });
 
@@ -2629,7 +2637,7 @@
   /* ---------------- workers ---------------- */
   function addWorker() {
     var r = rec();
-    if (r.workers.length >= 10) { flash('10 workers is the most one month holds'); return; }
+    /* no ceiling on the number of workers: a sheet can hold the whole line */
     r.workers.push({ id: 'w' + (++r.seq), name: '', stage: '', target: 0 });
     r.updated = Date.now();
     saveStore();
